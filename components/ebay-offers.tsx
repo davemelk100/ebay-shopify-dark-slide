@@ -1,11 +1,11 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, type EbayOffer } from '@/app/actions/ebay'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { RefreshCw, Clock, DollarSign, User, MessageSquare, AlertCircle } from 'lucide-react'
+import { RefreshCw, Clock, DollarSign, User, MessageSquare, AlertCircle, Bell } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 
 export function EbayOffers() {
@@ -14,6 +14,9 @@ export function EbayOffers() {
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [autoRefresh, setAutoRefresh] = useState(true)
+  const [newOfferIds, setNewOfferIds] = useState<Set<string>>(new Set())
+  const previousOfferIds = useRef<Set<string>>(new Set())
+  const isFirstLoad = useRef(true)
 
   const fetchOffers = useCallback(async () => {
     try {
@@ -22,7 +25,47 @@ export function EbayOffers() {
       const result = await getEbayOffers()
       
       if (result.success) {
-        setOffers(result.offers)
+        // Detect new offers (not on first load)
+        if (!isFirstLoad.current) {
+          const currentIds = new Set(result.offers.map(o => o.offerId))
+          const newIds = new Set<string>()
+          
+          result.offers.forEach(offer => {
+            if (!previousOfferIds.current.has(offer.offerId)) {
+              newIds.add(offer.offerId)
+            }
+          })
+          
+          if (newIds.size > 0) {
+            setNewOfferIds(newIds)
+            // Play notification sound for new offers
+            try {
+              const audio = new Audio('/notification.mp3')
+              audio.volume = 0.5
+              audio.play().catch(() => {}) // Ignore autoplay restrictions
+            } catch {}
+            
+            // Clear "new" highlight after 10 seconds
+            setTimeout(() => {
+              setNewOfferIds(new Set())
+            }, 10000)
+          }
+          
+          previousOfferIds.current = currentIds
+        } else {
+          previousOfferIds.current = new Set(result.offers.map(o => o.offerId))
+          isFirstLoad.current = false
+        }
+        
+        // Sort offers: pending first, then by creation time (newest first)
+        const sortedOffers = [...result.offers].sort((a, b) => {
+          const aIsPending = a.offerStatus?.toLowerCase() === 'pending' ? 0 : 1
+          const bIsPending = b.offerStatus?.toLowerCase() === 'pending' ? 0 : 1
+          if (aIsPending !== bIsPending) return aIsPending - bIsPending
+          return new Date(b.createdTime).getTime() - new Date(a.createdTime).getTime()
+        })
+        
+        setOffers(sortedOffers)
         setLastUpdated(new Date())
       } else {
         setError(result.error || 'Failed to fetch offers')
@@ -38,13 +81,13 @@ export function EbayOffers() {
     fetchOffers()
   }, [fetchOffers])
 
-  // Auto-refresh every 30 seconds
+  // Auto-refresh every 10 seconds for real-time updates
   useEffect(() => {
     if (!autoRefresh) return
     
     const interval = setInterval(() => {
       fetchOffers()
-    }, 30000)
+    }, 10000)
     
     return () => clearInterval(interval)
   }, [autoRefresh, fetchOffers])
@@ -80,6 +123,12 @@ export function EbayOffers() {
               </text>
             </svg>
             Best Offers
+            {newOfferIds.size > 0 && (
+              <Badge className="ml-2 bg-red-500 animate-pulse flex items-center gap-1">
+                <Bell className="h-3 w-3" />
+                {newOfferIds.size} New!
+              </Badge>
+            )}
             {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending').length > 0 && (
               <Badge className="ml-2 bg-yellow-500">
                 {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending').length} Pending
@@ -138,7 +187,11 @@ export function EbayOffers() {
             {offers.map((offer) => (
               <div
                 key={offer.offerId}
-                className="flex items-start gap-4 p-4 border rounded-lg hover:bg-muted/50 transition-colors"
+                className={`flex items-start gap-4 p-4 border rounded-lg transition-all duration-500 ${
+                  newOfferIds.has(offer.offerId) 
+                    ? 'bg-green-50 border-green-300 ring-2 ring-green-400 animate-pulse' 
+                    : 'hover:bg-muted/50'
+                }`}
               >
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
