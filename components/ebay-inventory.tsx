@@ -1,0 +1,206 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { RefreshCw, ExternalLink, Tag, Eye, Package, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { getEbayInventory, type EbayListing } from '@/app/actions/ebay'
+
+interface EbayInventoryProps {
+  className?: string
+}
+
+export function EbayInventory({ className }: EbayInventoryProps) {
+  const [items, setItems] = useState<EbayListing[]>([])
+  const [totalCount, setTotalCount] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [page, setPage] = useState(1)
+  const entriesPerPage = 10
+
+  const fetchInventory = async (pageNum: number) => {
+    setLoading(true)
+    setError(null)
+    
+    try {
+      const result = await getEbayInventory(pageNum, entriesPerPage)
+      
+      if (result.success) {
+        setItems(result.items)
+        setTotalCount(result.totalCount)
+      } else {
+        setError(result.error || 'Failed to fetch inventory')
+        setItems([])
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unknown error')
+      setItems([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchInventory(page)
+  }, [page])
+
+  const totalPages = Math.ceil(totalCount / entriesPerPage)
+
+  return (
+    <Card className={className}>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Package className="h-5 w-5" />
+              eBay Inventory
+            </CardTitle>
+            <CardDescription>
+              {loading ? 'Loading...' : `${totalCount} active listings`}
+            </CardDescription>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fetchInventory(page)}
+            disabled={loading}
+          >
+            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {error && (
+          <Alert variant="destructive" className="mb-4">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Error fetching inventory</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        {loading ? (
+          <div className="space-y-3">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="flex items-center gap-4 p-3 border rounded-lg">
+                <Skeleton className="h-16 w-16 rounded" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-3 w-1/4" />
+                </div>
+                <Skeleton className="h-8 w-20" />
+              </div>
+            ))}
+          </div>
+        ) : items.length === 0 && !error ? (
+          <div className="text-center py-8 text-muted-foreground">
+            <Package className="h-12 w-12 mx-auto mb-3 opacity-50" />
+            <p>No active listings found</p>
+            <p className="text-sm">Your eBay inventory will appear here</p>
+          </div>
+        ) : (
+          <>
+            <div className="space-y-3">
+              {items.map((item) => (
+                <div
+                  key={item.itemId}
+                  className="flex items-center gap-4 p-3 border rounded-lg hover:bg-muted/50 transition-colors"
+                >
+                  {item.pictureUrl ? (
+                    <img
+                      src={item.pictureUrl}
+                      alt={item.title}
+                      className="h-16 w-16 object-cover rounded"
+                      onError={(e) => {
+                        e.currentTarget.src = ''
+                        e.currentTarget.className = 'hidden'
+                      }}
+                    />
+                  ) : (
+                    <div className="h-16 w-16 bg-muted rounded flex items-center justify-center">
+                      <Package className="h-6 w-6 text-muted-foreground" />
+                    </div>
+                  )}
+                  
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-medium text-sm truncate" title={item.title}>
+                      {item.title}
+                    </h4>
+                    <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <Tag className="h-3 w-3" />
+                        ${item.currentPrice.toFixed(2)}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Eye className="h-3 w-3" />
+                        {item.watchCount} watching
+                      </span>
+                      <span>
+                        Qty: {item.quantity - item.quantitySold} / {item.quantity}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 mt-1">
+                      {item.bestOfferEnabled ? (
+                        <Badge variant="default" className="text-xs h-5">
+                          <CheckCircle2 className="h-3 w-3 mr-1" />
+                          Best Offer
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary" className="text-xs h-5">
+                          No Best Offer
+                        </Badge>
+                      )}
+                      <Badge variant="outline" className="text-xs h-5">
+                        {item.listingType}
+                      </Badge>
+                    </div>
+                  </div>
+                  
+                  <a
+                    href={item.viewItemUrl || `https://www.ebay.com/itm/${item.itemId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="shrink-0"
+                  >
+                    <Button variant="ghost" size="sm">
+                      <ExternalLink className="h-4 w-4" />
+                    </Button>
+                  </a>
+                </div>
+              ))}
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between mt-4 pt-4 border-t">
+                <p className="text-sm text-muted-foreground">
+                  Page {page} of {totalPages}
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={page <= 1 || loading}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={page >= totalPages || loading}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

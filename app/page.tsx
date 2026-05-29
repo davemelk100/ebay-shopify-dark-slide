@@ -10,6 +10,7 @@ import { FeeCalculator } from '@/components/fee-calculator'
 import { AuditHistory } from '@/components/audit-history'
 import { PublishControl } from '@/components/publish-control'
 import { DashboardHeader } from '@/components/dashboard-header'
+import { EbayInventory } from '@/components/ebay-inventory'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getAuditLogs, exportAuditLogs } from '@/app/actions/rules'
 
@@ -40,9 +41,10 @@ export default async function DashboardPage() {
       
       <main className="container mx-auto px-4 py-8 max-w-7xl">
         <Tabs defaultValue="rules" className="space-y-6">
-          <TabsList className="grid w-full max-w-md grid-cols-3">
+          <TabsList className="grid w-full max-w-lg grid-cols-4">
             <TabsTrigger value="rules">Rules</TabsTrigger>
             <TabsTrigger value="fees">Fee Profiles</TabsTrigger>
+            <TabsTrigger value="inventory">Inventory</TabsTrigger>
             <TabsTrigger value="history">Audit History</TabsTrigger>
           </TabsList>
 
@@ -71,6 +73,10 @@ export default async function DashboardPage() {
                 <FeeCalculator profile={activeProfile} />
               </div>
             </div>
+          </TabsContent>
+
+          <TabsContent value="inventory">
+            <EbayInventory />
           </TabsContent>
 
           <TabsContent value="history">
