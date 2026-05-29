@@ -2,10 +2,9 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, type EbayOffer } from '@/app/actions/ebay'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { RefreshCw, Clock, DollarSign, User, MessageSquare, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
+import { RefreshCw, Clock, User, MessageSquare, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -181,64 +180,53 @@ export function EbayOffers() {
   }
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <svg className="h-6 w-auto" viewBox="0 0 300 120" xmlns="http://www.w3.org/2000/svg">
-              <text x="0" y="85" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="90">
-                <tspan fill="#E53238">e</tspan>
-                <tspan fill="#0064D2">b</tspan>
-                <tspan fill="#F5AF02">a</tspan>
-                <tspan fill="#86B817">y</tspan>
-              </text>
-            </svg>
-            Offers &amp; Bids
-            {newOfferIds.size > 0 && (
-              <Badge className="ml-2 bg-red-500 animate-pulse flex items-center gap-1">
-                <Bell className="h-3 w-3" />
-                {newOfferIds.size} New!
-              </Badge>
-            )}
-            {offers.filter(o => o.offerType === 'bid').length > 0 && (
-              <Badge className="ml-2 bg-purple-500 flex items-center gap-1">
-                <Gavel className="h-3 w-3" />
-                {offers.filter(o => o.offerType === 'bid').length} Bids
-              </Badge>
-            )}
-            {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length > 0 && (
-              <Badge className="ml-2 bg-yellow-500">
-                {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length} Pending Offers
-              </Badge>
-            )}
-            {offers.length === 0 && (
-              <span className="text-sm font-normal text-muted-foreground ml-2">No offers or bids</span>
-            )}
-          </CardTitle>
-          <div className="flex items-center gap-2">
-            <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={autoRefresh}
-                onChange={(e) => setAutoRefresh(e.target.checked)}
-                className="rounded"
-              />
-              Auto-refresh
-            </label>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={fetchOffers}
-              disabled={loading}
-            >
-              <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-          </div>
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          {newOfferIds.size > 0 && (
+            <Badge className="bg-red-500 animate-pulse flex items-center gap-1">
+              <Bell className="h-3 w-3" />
+              {newOfferIds.size} New!
+            </Badge>
+          )}
+          {offers.filter(o => o.offerType === 'bid').length > 0 && (
+            <Badge className="bg-purple-500 flex items-center gap-1">
+              <Gavel className="h-3 w-3" />
+              {offers.filter(o => o.offerType === 'bid').length} Bids
+            </Badge>
+          )}
+          {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length > 0 && (
+            <Badge className="bg-yellow-500">
+              {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length} Pending Offers
+            </Badge>
+          )}
+          {offers.length === 0 && (
+            <span className="text-sm text-muted-foreground">No offers or bids</span>
+          )}
         </div>
-      </CardHeader>
+        <div className="flex items-center gap-2">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={autoRefresh}
+              onChange={(e) => setAutoRefresh(e.target.checked)}
+              className="rounded"
+            />
+            Auto-refresh
+          </label>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={fetchOffers}
+            disabled={loading}
+          >
+            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+        </div>
+      </div>
       {(error || offers.length > 0) && (
-        <CardContent>
+        <div>
           {error ? (
             <div className="flex items-center gap-2 p-4 bg-destructive/10 text-destructive rounded-lg">
               <AlertCircle className="h-5 w-5" />
@@ -430,8 +418,8 @@ export function EbayOffers() {
             </div>
           </>
         )}
-        </CardContent>
+        </div>
       )}
-    </Card>
+    </div>
   )
 }
