@@ -1,12 +1,11 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { RefreshCw, ExternalLink, Eye, Package, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
+import { ExternalLink, Eye, Package, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getEbayInventory, type EbayListing } from '@/app/actions/ebay'
 
@@ -85,37 +84,13 @@ export function EbayInventory({ className }: EbayInventoryProps) {
   }
 
   return (
-    <Card className={className}>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <svg className="h-6 w-auto" viewBox="0 0 300 120" xmlns="http://www.w3.org/2000/svg">
-                <text x="0" y="85" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="90">
-                  <tspan fill="#E53238">e</tspan>
-                  <tspan fill="#0064D2">b</tspan>
-                  <tspan fill="#F5AF02">a</tspan>
-                  <tspan fill="#86B817">y</tspan>
-                </text>
-              </svg>
-              Inventory
-            </CardTitle>
-            <CardDescription>
-              {loading ? 'Loading...' : `${totalCount} active listings`}
-            </CardDescription>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => fetchInventory(page)}
-            disabled={loading}
-          >
-            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent>
+    <div className={className}>
+      <div className="mb-4">
+        <span className="text-sm text-muted-foreground">
+          {loading ? 'Loading...' : `${totalCount} active listings`}
+        </span>
+      </div>
+      <div>
         {error && (
           <Alert variant="destructive" className="mb-4">
             <AlertCircle className="h-4 w-4" />
@@ -126,7 +101,7 @@ export function EbayInventory({ className }: EbayInventoryProps) {
 
         {loading ? (
           <div className="space-y-3">
-            {[...Array(5)].map((_, i) => (
+            {[...Array(3)].map((_, i) => (
               <div key={i} className="flex items-center gap-4 p-3 border rounded-lg">
                 <Skeleton className="h-16 w-16 rounded" />
                 <div className="flex-1 space-y-2">
@@ -138,10 +113,9 @@ export function EbayInventory({ className }: EbayInventoryProps) {
             ))}
           </div>
         ) : items.length === 0 && !error ? (
-          <div className="text-center py-8 text-muted-foreground">
-            <Package className="h-12 w-12 mx-auto mb-3 opacity-50" />
-            <p>No active listings found</p>
-            <p className="text-sm">Your eBay inventory will appear here</p>
+          <div className="flex items-center justify-center gap-2 py-2 text-sm text-muted-foreground">
+            <Package className="h-4 w-4 opacity-50" />
+            No active listings
           </div>
         ) : (
           <>
@@ -305,7 +279,7 @@ export function EbayInventory({ className }: EbayInventoryProps) {
             </div>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   )
 }

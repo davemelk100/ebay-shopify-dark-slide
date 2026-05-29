@@ -2,10 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, type EbayOffer } from '@/app/actions/ebay'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { RefreshCw, Clock, DollarSign, User, MessageSquare, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
+import { Clock, User, MessageSquare, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -181,86 +179,41 @@ export function EbayOffers() {
   }
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <svg className="h-6 w-auto" viewBox="0 0 300 120" xmlns="http://www.w3.org/2000/svg">
-              <text x="0" y="85" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="90">
-                <tspan fill="#E53238">e</tspan>
-                <tspan fill="#0064D2">b</tspan>
-                <tspan fill="#F5AF02">a</tspan>
-                <tspan fill="#86B817">y</tspan>
-              </text>
-            </svg>
-            Offers &amp; Bids
-            {newOfferIds.size > 0 && (
-              <Badge className="ml-2 bg-red-500 animate-pulse flex items-center gap-1">
-                <Bell className="h-3 w-3" />
-                {newOfferIds.size} New!
-              </Badge>
-            )}
-            {offers.filter(o => o.offerType === 'bid').length > 0 && (
-              <Badge className="ml-2 bg-purple-500 flex items-center gap-1">
-                <Gavel className="h-3 w-3" />
-                {offers.filter(o => o.offerType === 'bid').length} Bids
-              </Badge>
-            )}
-            {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length > 0 && (
-              <Badge className="ml-2 bg-yellow-500">
-                {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length} Pending Offers
-              </Badge>
-            )}
-          </CardTitle>
-          <div className="flex items-center gap-2">
-            <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={autoRefresh}
-                onChange={(e) => setAutoRefresh(e.target.checked)}
-                className="rounded"
-              />
-              Auto-refresh
-            </label>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={fetchOffers}
-              disabled={loading}
-            >
-              <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-          </div>
-        </div>
-        {lastUpdated && (
-          <p className="text-xs text-muted-foreground mt-1">
-            Last updated: {formatDistanceToNow(lastUpdated, { addSuffix: true })}
-          </p>
+    <div>
+      <div className="flex items-center gap-2 mb-4">
+        {newOfferIds.size > 0 && (
+          <Badge className="bg-red-500 animate-pulse flex items-center gap-1">
+            <Bell className="h-3 w-3" />
+            {newOfferIds.size} New!
+          </Badge>
         )}
-      </CardHeader>
-      <CardContent>
-        {error ? (
-          <div className="flex items-center gap-2 p-4 bg-destructive/10 text-destructive rounded-lg">
-            <AlertCircle className="h-5 w-5" />
-            <div>
-              <p className="font-medium">Error fetching offers</p>
-              <p className="text-sm">{error}</p>
+        {offers.filter(o => o.offerType === 'bid').length > 0 && (
+          <Badge className="bg-purple-500 flex items-center gap-1">
+            <Gavel className="h-3 w-3" />
+            {offers.filter(o => o.offerType === 'bid').length} Bids
+          </Badge>
+        )}
+        {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length > 0 && (
+          <Badge className="bg-yellow-500">
+            {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length} Pending Offers
+          </Badge>
+        )}
+        {offers.length === 0 && (
+          <span className="text-sm text-muted-foreground">No offers or bids</span>
+        )}
+      </div>
+      {(error || offers.length > 0) && (
+        <div>
+          {error ? (
+            <div className="flex items-center gap-2 p-4 bg-destructive/10 text-destructive rounded-lg">
+              <AlertCircle className="h-5 w-5" />
+              <div>
+                <p className="font-medium">Error fetching offers</p>
+                <p className="text-sm">{error}</p>
+              </div>
             </div>
-          </div>
-        ) : loading && offers.length === 0 ? (
-          <div className="flex items-center justify-center py-8">
-            <RefreshCw className="h-6 w-6 animate-spin text-muted-foreground" />
-            <span className="ml-2 text-muted-foreground">Loading offers...</span>
-          </div>
-        ) : offers.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            <DollarSign className="h-12 w-12 mx-auto mb-3 opacity-50" />
-            <p>No offers or bids found</p>
-            <p className="text-sm">Offers and auction bids will appear here in real-time</p>
-          </div>
-        ) : (
-          <>
+          ) : (
+            <>
             {totalPages > 1 && (
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4 pb-4 border-b">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -442,7 +395,8 @@ export function EbayOffers() {
             </div>
           </>
         )}
-      </CardContent>
-    </Card>
+        </div>
+      )}
+    </div>
   )
 }
