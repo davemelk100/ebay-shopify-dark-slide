@@ -279,13 +279,17 @@ export async function getEbayInventory(pageNumber: number = 1, entriesPerPage: n
     }
     
     // Parse items
-    const items = extractAllItems(responseText)
+    const allItems = extractAllItems(responseText)
     
     // Get total count
     const totalMatch = responseText.match(/<TotalNumberOfEntries>(\d+)<\/TotalNumberOfEntries>/i)
-    const totalCount = totalMatch ? parseInt(totalMatch[1], 10) : items.length
+    const totalCount = totalMatch ? parseInt(totalMatch[1], 10) : allItems.length
     
-    console.log('[v0] Parsed', items.length, 'items, total:', totalCount)
+    // eBay API sometimes returns more items than requested, so we slice to the requested amount
+    // The API handles server-side pagination, but we ensure we only return entriesPerPage items
+    const items = allItems.slice(0, entriesPerPage)
+    
+    console.log('[v0] Parsed', allItems.length, 'items from response, returning', items.length, ', total:', totalCount)
     
     return { success: true, items, totalCount }
     
