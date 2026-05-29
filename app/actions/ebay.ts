@@ -663,3 +663,200 @@ export async function getEbayItem(itemId: string): Promise<{ success: boolean; i
     }
   }
 }
+
+// Recent transaction/sale interface
+export interface EbaySale {
+  transactionId: string
+  itemId: string
+  title: string
+  sku: string | null
+  salePrice: number
+  quantity: number
+  buyerUserId: string
+  saleTime: string
+  orderStatus: string
+  pictureUrl: string | null
+}
+
+export interface EbaySalesResponse {
+  success: boolean
+  sales: EbaySale[]
+  totalCount: number
+  error?: string
+}
+
+// Get recent sales/transactions
+export async function getEbaySales(): Promise<EbaySalesResponse> {
+  await getUserId()
+  
+  const ebayToken = process.env.EBAY_AUTH_TOKEN
+  
+  if (!ebayToken) {
+    return { success: false, sales: [], totalCount: 0, error: 'EBAY_AUTH_TOKEN not configured' }
+  }
+  
+  const useOAuth = isOAuthToken(ebayToken)
+  
+  let accessToken: string | undefined
+  if (useOAuth) {
+    const freshToken = await getValidAccessToken()
+    if (!freshToken) {
+      return { success: false, sales: [], totalCount: 0, error: 'Failed to refresh eBay access token' }
+    }
+    accessToken = freshToken
+  }
+  
+  // Use GetMyeBaySelling with SoldList to get recent sales
+  const requestBody = useOAuth
+    ? `<?xml version="1.0" encoding="utf-8"?>
+<GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <SoldList>
+    <Include>true</Include>
+    <DurationInDays>30</DurationInDays>
+    <Pagination>
+      <EntriesPerPage>50</EntriesPerPage>
+      <PageNumber>1</PageNumber>
+    </Pagination>
+    <Sort>EndTimeDescending</Sort>
+  </SoldList>
+  <DetailLevel>ReturnAll</DetailLevel>
+</GetMyeBaySellingRequest>`
+    : `<?xml version="1.0" encoding="utf-8"?>
+<GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <RequesterCredentials>
+    <eBayAuthToken>${ebayToken}</eBayAuthToken>
+  </RequesterCredentials>
+  <SoldList>
+    <Include>true</Include>
+    <DurationInDays>30</DurationInDays>
+    <Pagination>
+      <EntriesPerPage>50</EntriesPerPage>
+      <PageNumber>1</PageNumber>
+    </Pagination>
+    <Sort>EndTimeDescending</Sort>
+  </SoldList>
+  <DetailLevel>ReturnAll</DetailLevel>
+</GetMyeBaySellingRequest>`
+
+  try {
+    const response = await fetch(getEbayEndpoint(), {
+      method: 'POST',
+      headers: buildEbayHeaders('GetMyeBaySelling', accessToken),
+      body: requestBody,
+    })
+    
+    const responseText = await response.text()
+    
+    if (responseText.includes('<Ack>Failure</Ack>')) {
+      const errorMatch = responseText.match(/<LongMessage>([^<]+)<\/LongMessage>/)
+      return { success: false, sales: [], totalCount: 0, error: errorMatch?.[1] || 'Unknown eBay API error' }
+    }
+    
+    // Parse sales from SoldList
+    const sales: EbaySale[] = []
+    const itemRegex = /<OrderTransaction>([\s\S]*?)<\/OrderTransaction>/gi
+    let match
+    
+    while ((match = itemRegex.exec(responseText)) !== null) {
+      const orderXml = match[1]
+      
+      const getVal = (tag: string) => {
+        const r = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i')
+        const m = orderXml.match(r)
+        return m ? m[1].trim() : ''
+      }
+      
+      const getNestedVal = (parent: string, child: string) => {
+        const parentRegex = new RegExp(`<${parent}[^>]*>([\\s\\S]*?)</${parent}>`, 'i')
+        const parentMatch = orderXml.match(parentRegex)
+        if (!parentMatch) return ''
+        const childRegex = new RegExp(`<${child}[^>]*>([^<]*)</${child}>`, 'i')
+        const childMatch = parentMatch[1].match(childRegex)
+        return childMatch ? childMatch[1].trim() : ''
+      }
+      
+      // Extract picture URL
+      const pictureMatch = orderXml.match(/<GalleryURL>([^<]+)<\/GalleryURL>/i) ||
+                          orderXml.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
+      
+      const sale: EbaySale = {
+        transactionId: getVal('TransactionID') || getVal('OrderID') || `sale-${Date.now()}-${Math.random()}`,
+        itemId: getVal('ItemID'),
+        title: getVal('Title'),
+        sku: getVal('SKU') || null,
+        salePrice: parseFloat(getNestedVal('Transaction', 'TransactionPrice') || getNestedVal('SellingStatus', 'CurrentPrice') || '0'),
+        quantity: parseInt(getNestedVal('Transaction', 'QuantityPurchased') || getVal('QuantitySold') || '1', 10),
+        buyerUserId: getNestedVal('Buyer', 'UserID'),
+        saleTime: getNestedVal('Transaction', 'CreatedDate') || getVal('EndTime') || '',
+        orderStatus: getNestedVal('Transaction', 'Status') || getVal('OrderStatus') || 'Completed',
+        pictureUrl: pictureMatch ? pictureMatch[1] : null,
+      }
+      
+      if (sale.itemId) {
+        sales.push(sale)
+      }
+    }
+    
+    // If no OrderTransaction found, try parsing Item elements from SoldList
+    if (sales.length === 0) {
+      const soldListMatch = responseText.match(/<SoldList>([\s\S]*?)<\/SoldList>/i)
+      if (soldListMatch) {
+        const soldListXml = soldListMatch[1]
+        const itemRegex2 = /<Item>([\s\S]*?)<\/Item>/gi
+        let itemMatch
+        
+        while ((itemMatch = itemRegex2.exec(soldListXml)) !== null) {
+          const itemXml = itemMatch[1]
+          
+          const getVal = (tag: string) => {
+            const r = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i')
+            const m = itemXml.match(r)
+            return m ? m[1].trim() : ''
+          }
+          
+          const getNestedVal = (parent: string, child: string) => {
+            const parentRegex = new RegExp(`<${parent}[^>]*>([\\s\\S]*?)</${parent}>`, 'i')
+            const parentMatch = itemXml.match(parentRegex)
+            if (!parentMatch) return ''
+            const childRegex = new RegExp(`<${child}[^>]*>([^<]*)</${child}>`, 'i')
+            const childMatch = parentMatch[1].match(childRegex)
+            return childMatch ? childMatch[1].trim() : ''
+          }
+          
+          const pictureMatch = itemXml.match(/<GalleryURL>([^<]+)<\/GalleryURL>/i) ||
+                              itemXml.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
+          
+          const sale: EbaySale = {
+            transactionId: getNestedVal('Transaction', 'TransactionID') || `sale-${getVal('ItemID')}`,
+            itemId: getVal('ItemID'),
+            title: getVal('Title'),
+            sku: getVal('SKU') || null,
+            salePrice: parseFloat(getNestedVal('SellingStatus', 'CurrentPrice') || '0'),
+            quantity: parseInt(getVal('QuantitySold') || '1', 10),
+            buyerUserId: getNestedVal('Buyer', 'UserID') || getNestedVal('HighBidder', 'UserID') || '',
+            saleTime: getVal('EndTime') || '',
+            orderStatus: 'Completed',
+            pictureUrl: pictureMatch ? pictureMatch[1] : null,
+          }
+          
+          if (sale.itemId && sale.salePrice > 0) {
+            sales.push(sale)
+          }
+        }
+      }
+    }
+    
+    // Sort by sale time, newest first
+    sales.sort((a, b) => new Date(b.saleTime).getTime() - new Date(a.saleTime).getTime())
+    
+    return { success: true, sales, totalCount: sales.length }
+    
+  } catch (error) {
+    return {
+      success: false,
+      sales: [],
+      totalCount: 0,
+      error: error instanceof Error ? error.message : 'Network error fetching sales'
+    }
+  }
+}
