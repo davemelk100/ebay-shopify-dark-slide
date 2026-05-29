@@ -10,12 +10,9 @@ import { FeeCalculator } from '@/components/fee-calculator'
 import { AuditHistory } from '@/components/audit-history'
 import { PublishControl } from '@/components/publish-control'
 import { DashboardHeader } from '@/components/dashboard-header'
-import { EbayInventory } from '@/components/ebay-inventory'
-import { EbayOffers } from '@/components/ebay-offers'
-import { EbaySales } from '@/components/ebay-sales'
+import { EbayAccordion } from '@/components/ebay-accordion'
 import { ShopifyInventory } from '@/components/shopify-inventory'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { getAuditLogs, exportAuditLogs } from '@/app/actions/rules'
 
 export default async function DashboardPage() {
@@ -45,13 +42,17 @@ export default async function DashboardPage() {
       
       <main className="container mx-auto px-4 py-8 max-w-7xl">
         <Tabs defaultValue="rules" className="space-y-6">
-          <TabsList className="grid w-full max-w-2xl grid-cols-5">
-            <TabsTrigger value="rules">Rules</TabsTrigger>
-            <TabsTrigger value="fees">Fee Profiles</TabsTrigger>
-            <TabsTrigger value="ebay">eBay</TabsTrigger>
-            <TabsTrigger value="shopify">Shopify</TabsTrigger>
-            <TabsTrigger value="history">Audit History</TabsTrigger>
-          </TabsList>
+          <div className="flex items-center justify-between">
+            <TabsList className="grid w-full max-w-md grid-cols-3">
+              <TabsTrigger value="rules">Rules</TabsTrigger>
+              <TabsTrigger value="fees">Fee Profiles</TabsTrigger>
+              <TabsTrigger value="history">Audit History</TabsTrigger>
+            </TabsList>
+            <TabsList className="grid grid-cols-2">
+              <TabsTrigger value="ebay">eBay</TabsTrigger>
+              <TabsTrigger value="shopify">Shopify</TabsTrigger>
+            </TabsList>
+          </div>
 
           <TabsContent value="rules" className="space-y-6">
             <div className="grid lg:grid-cols-3 gap-6">
@@ -81,26 +82,7 @@ export default async function DashboardPage() {
           </TabsContent>
 
           <TabsContent value="ebay">
-            <Accordion type="multiple" defaultValue={["offers", "sales", "inventory"]} className="space-y-4">
-              <AccordionItem value="offers" className="border rounded-lg px-4">
-                <AccordionTrigger className="text-base font-semibold">Offers & Bids</AccordionTrigger>
-                <AccordionContent>
-                  <EbayOffers />
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="sales" className="border rounded-lg px-4">
-                <AccordionTrigger className="text-base font-semibold">Recent Sales</AccordionTrigger>
-                <AccordionContent>
-                  <EbaySales />
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="inventory" className="border rounded-lg px-4">
-                <AccordionTrigger className="text-base font-semibold">Inventory</AccordionTrigger>
-                <AccordionContent>
-                  <EbayInventory />
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
+            <EbayAccordion />
           </TabsContent>
 
           <TabsContent value="shopify">
