@@ -2,9 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, type EbayOffer } from '@/app/actions/ebay'
-import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { RefreshCw, Clock, User, MessageSquare, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
+import { Clock, User, MessageSquare, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -181,49 +180,27 @@ export function EbayOffers() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          {newOfferIds.size > 0 && (
-            <Badge className="bg-red-500 animate-pulse flex items-center gap-1">
-              <Bell className="h-3 w-3" />
-              {newOfferIds.size} New!
-            </Badge>
-          )}
-          {offers.filter(o => o.offerType === 'bid').length > 0 && (
-            <Badge className="bg-purple-500 flex items-center gap-1">
-              <Gavel className="h-3 w-3" />
-              {offers.filter(o => o.offerType === 'bid').length} Bids
-            </Badge>
-          )}
-          {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length > 0 && (
-            <Badge className="bg-yellow-500">
-              {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length} Pending Offers
-            </Badge>
-          )}
-          {offers.length === 0 && (
-            <span className="text-sm text-muted-foreground">No offers or bids</span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={autoRefresh}
-              onChange={(e) => setAutoRefresh(e.target.checked)}
-              className="rounded"
-            />
-            Auto-refresh
-          </label>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={fetchOffers}
-            disabled={loading}
-          >
-            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
-        </div>
+      <div className="flex items-center gap-2 mb-4">
+        {newOfferIds.size > 0 && (
+          <Badge className="bg-red-500 animate-pulse flex items-center gap-1">
+            <Bell className="h-3 w-3" />
+            {newOfferIds.size} New!
+          </Badge>
+        )}
+        {offers.filter(o => o.offerType === 'bid').length > 0 && (
+          <Badge className="bg-purple-500 flex items-center gap-1">
+            <Gavel className="h-3 w-3" />
+            {offers.filter(o => o.offerType === 'bid').length} Bids
+          </Badge>
+        )}
+        {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length > 0 && (
+          <Badge className="bg-yellow-500">
+            {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length} Pending Offers
+          </Badge>
+        )}
+        {offers.length === 0 && (
+          <span className="text-sm text-muted-foreground">No offers or bids</span>
+        )}
       </div>
       {(error || offers.length > 0) && (
         <div>

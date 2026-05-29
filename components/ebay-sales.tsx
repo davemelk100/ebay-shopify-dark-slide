@@ -2,9 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbaySales, type EbaySale } from '@/app/actions/ebay'
-import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { RefreshCw, Clock, User, ShoppingCart, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
+import { Clock, User, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -129,50 +128,27 @@ export function EbaySales() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          {newSaleIds.size > 0 && (
-            <Badge className="bg-red-500 animate-pulse flex items-center gap-1">
-              <Bell className="h-3 w-3" />
-              {newSaleIds.size} New!
-            </Badge>
-          )}
-          {sales.length > 0 && (
-            <Badge className="bg-green-500">
-              {sales.length} Sales (${totalSalesValue.toFixed(2)})
-            </Badge>
-          )}
-          {sales.length === 0 && (
-            <span className="text-sm text-muted-foreground">No recent sales</span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setAutoRefresh(!autoRefresh)}
-            className={autoRefresh ? 'bg-green-50' : ''}
-          >
-            {autoRefresh ? 'Auto-refresh ON' : 'Auto-refresh OFF'}
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => fetchSales()}
-            disabled={loading}
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          </Button>
-        </div>
+      <div className="flex items-center gap-2 mb-4">
+        {newSaleIds.size > 0 && (
+          <Badge className="bg-red-500 animate-pulse flex items-center gap-1">
+            <Bell className="h-3 w-3" />
+            {newSaleIds.size} New!
+          </Badge>
+        )}
+        {sales.length > 0 && (
+          <Badge className="bg-green-500">
+            {sales.length} Sales (${totalSalesValue.toFixed(2)})
+          </Badge>
+        )}
+        {sales.length === 0 && (
+          <span className="text-sm text-muted-foreground">No recent sales</span>
+        )}
       </div>
       {(error || sales.length > 0) && (
         <div>
           {error ? (
             <div className="text-center py-4 text-red-500">
               <p>{error}</p>
-              <Button variant="outline" size="sm" onClick={() => fetchSales()} className="mt-2">
-                Retry
-              </Button>
             </div>
           ) : (
         ) : (

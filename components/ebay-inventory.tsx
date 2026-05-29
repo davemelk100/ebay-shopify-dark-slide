@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { RefreshCw, ExternalLink, Eye, Package, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
+import { ExternalLink, Eye, Package, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getEbayInventory, type EbayListing } from '@/app/actions/ebay'
 
@@ -85,21 +85,10 @@ export function EbayInventory({ className }: EbayInventoryProps) {
 
   return (
     <div className={className}>
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">
-            {loading ? 'Loading...' : `${totalCount} active listings`}
-          </span>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => fetchInventory(page)}
-          disabled={loading}
-        >
-          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
+      <div className="mb-4">
+        <span className="text-sm text-muted-foreground">
+          {loading ? 'Loading...' : `${totalCount} active listings`}
+        </span>
       </div>
       <div>
         {error && (
