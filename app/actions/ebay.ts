@@ -360,7 +360,7 @@ function extractBidsFromInventory(xml: string): EbayOffer[] {
     const listingType = getVal('ListingType')
     const bidCount = parseInt(getNestedVal('SellingStatus', 'BidCount') || '0', 10)
     
-    // Only include auction items that have at least 1 bid
+    // Only include auction items that have at least 1 bid and haven't expired
     if ((listingType === 'Chinese' || listingType === 'Auction') && bidCount > 0) {
       const itemId = getVal('ItemID')
       const title = getVal('Title')
@@ -372,6 +372,14 @@ function extractBidsFromInventory(xml: string): EbayOffer[] {
         return userMatch ? userMatch[1] : ''
       })() : ''
       const endTime = getNestedVal('ListingDetails', 'EndTime') || getVal('EndTime')
+      
+      // Skip expired auctions
+      if (endTime) {
+        const endDate = new Date(endTime)
+        if (endDate < new Date()) {
+          continue
+        }
+      }
       
       const bid: EbayOffer = {
         offerId: `bid-${itemId}`, // Create a unique ID for the bid
