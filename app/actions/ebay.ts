@@ -6,6 +6,7 @@ import { headers } from 'next/headers'
 export interface EbayListing {
   itemId: string
   title: string
+  sku: string | null
   currentPrice: number
   currency: string
   quantity: number
@@ -179,6 +180,7 @@ function extractAllItems(xml: string): EbayListing[] {
     const item: EbayListing = {
       itemId: getVal('ItemID'),
       title: getVal('Title'),
+      sku: getVal('SKU') || null,
       currentPrice: parseFloat(getNestedVal('SellingStatus', 'CurrentPrice') || getNestedVal('BuyItNowPrice', '') || '0'),
       currency: 'USD',
       quantity: parseInt(getVal('Quantity') || '1', 10),

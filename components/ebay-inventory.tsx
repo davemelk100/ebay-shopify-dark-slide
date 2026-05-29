@@ -90,8 +90,15 @@ export function EbayInventory({ className }: EbayInventoryProps) {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <Package className="h-5 w-5" />
-              eBay Inventory
+              <svg className="h-6 w-auto" viewBox="0 0 300 120" xmlns="http://www.w3.org/2000/svg">
+                <text x="0" y="85" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="90">
+                  <tspan fill="#E53238">e</tspan>
+                  <tspan fill="#0064D2">b</tspan>
+                  <tspan fill="#F5AF02">a</tspan>
+                  <tspan fill="#86B817">y</tspan>
+                </text>
+              </svg>
+              Inventory
             </CardTitle>
             <CardDescription>
               {loading ? 'Loading...' : `${totalCount} active listings`}
@@ -244,6 +251,11 @@ export function EbayInventory({ className }: EbayInventoryProps) {
                     <h4 className="font-medium text-sm truncate" title={item.title}>
                       {item.title}
                     </h4>
+                    {item.sku && (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        SKU: {item.sku}
+                      </p>
+                    )}
                     <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Tag className="h-3 w-3" />
