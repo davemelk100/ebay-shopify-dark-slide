@@ -10,12 +10,9 @@ import { FeeCalculator } from '@/components/fee-calculator'
 import { AuditHistory } from '@/components/audit-history'
 import { PublishControl } from '@/components/publish-control'
 import { DashboardHeader } from '@/components/dashboard-header'
-import { EbayInventory } from '@/components/ebay-inventory'
-import { EbayOffers } from '@/components/ebay-offers'
-import { EbaySales } from '@/components/ebay-sales'
+import { EbayAccordion } from '@/components/ebay-accordion'
 import { ShopifyInventory } from '@/components/shopify-inventory'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { getAuditLogs, exportAuditLogs } from '@/app/actions/rules'
 
 export default async function DashboardPage() {
@@ -81,26 +78,7 @@ export default async function DashboardPage() {
           </TabsContent>
 
           <TabsContent value="ebay">
-            <Accordion type="multiple" defaultValue={["offers", "sales", "inventory"]} className="space-y-4">
-              <AccordionItem value="offers" className="border rounded-lg px-4">
-                <AccordionTrigger className="text-base font-semibold">Offers & Bids</AccordionTrigger>
-                <AccordionContent>
-                  <EbayOffers />
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="sales" className="border rounded-lg px-4">
-                <AccordionTrigger className="text-base font-semibold">Recent Sales</AccordionTrigger>
-                <AccordionContent>
-                  <EbaySales />
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="inventory" className="border rounded-lg px-4">
-                <AccordionTrigger className="text-base font-semibold">Inventory</AccordionTrigger>
-                <AccordionContent>
-                  <EbayInventory />
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
+            <EbayAccordion />
           </TabsContent>
 
           <TabsContent value="shopify">

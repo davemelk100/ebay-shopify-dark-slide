@@ -8,7 +8,11 @@ import { Clock, User, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRig
 import { formatDistanceToNow } from 'date-fns'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
-export function EbaySales() {
+interface EbaySalesProps {
+  onStatsChange?: (count: number, total: number) => void
+}
+
+export function EbaySales({ onStatsChange }: EbaySalesProps) {
   const [sales, setSales] = useState<EbaySale[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -127,6 +131,11 @@ export function EbaySales() {
   // Calculate total sales value
   const totalSalesValue = sales.reduce((sum, sale) => sum + (sale.salePrice * sale.quantity), 0)
 
+  // Report stats to parent
+  useEffect(() => {
+    onStatsChange?.(sales.length, totalSalesValue)
+  }, [sales.length, totalSalesValue, onStatsChange])
+
   return (
     <div>
       <div className="flex items-center gap-2 mb-4">
@@ -134,11 +143,6 @@ export function EbaySales() {
           <Badge className="bg-red-500 animate-pulse flex items-center gap-1">
             <Bell className="h-3 w-3" />
             {newSaleIds.size} New!
-          </Badge>
-        )}
-        {sales.length > 0 && (
-          <Badge className="bg-green-500">
-            {sales.length} Sales (${totalSalesValue.toFixed(2)})
           </Badge>
         )}
         {sales.length === 0 && (
