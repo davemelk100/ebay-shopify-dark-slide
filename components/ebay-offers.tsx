@@ -24,17 +24,24 @@ export function EbayOffers() {
       setError(null)
       const result = await getEbayOffers()
       
+      console.log('[v0] Offers fetch result:', result.success, 'count:', result.offers.length)
+      console.log('[v0] Offer IDs received:', result.offers.map(o => o.offerId))
+      console.log('[v0] Previous IDs:', Array.from(previousOfferIds.current))
+      console.log('[v0] Is first load:', isFirstLoad.current)
+      
       if (result.success) {
         // Detect new offers (not on first load)
         if (!isFirstLoad.current) {
-          const currentIds = new Set(result.offers.map(o => o.offerId))
           const newIds = new Set<string>()
           
           result.offers.forEach(offer => {
             if (!previousOfferIds.current.has(offer.offerId)) {
+              console.log('[v0] NEW OFFER DETECTED:', offer.offerId)
               newIds.add(offer.offerId)
             }
           })
+          
+          console.log('[v0] New offer IDs:', Array.from(newIds))
           
           if (newIds.size > 0) {
             setNewOfferIds(newIds)
@@ -51,8 +58,10 @@ export function EbayOffers() {
             }, 10000)
           }
           
-          previousOfferIds.current = currentIds
+          // Update previous IDs with current
+          previousOfferIds.current = new Set(result.offers.map(o => o.offerId))
         } else {
+          console.log('[v0] First load - setting initial offer IDs')
           previousOfferIds.current = new Set(result.offers.map(o => o.offerId))
           isFirstLoad.current = false
         }
