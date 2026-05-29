@@ -33,7 +33,76 @@ async function getUserId() {
   return session.user.id
 }
 
-function buildEbayHeaders(callName: string, useOAuth: boolean = false) {
+// In-memory cache for refreshed token (in production, store in DB)
+let cachedAccessToken: string | null = null
+let tokenExpiresAt: number | null = null
+
+// Refresh OAuth token using refresh token
+async function refreshAccessToken(): Promise<string | null> {
+  const refreshToken = process.env.EBAY_REFRESH_TOKEN
+  const appId = process.env.EBAY_APP_ID
+  const certId = process.env.EBAY_CERT_ID
+  const env = process.env.EBAY_ENV || 'sandbox'
+  
+  if (!refreshToken || !appId || !certId) {
+    console.log('[v0] Missing credentials for token refresh')
+    return null
+  }
+  
+  const tokenUrl = env === 'production'
+    ? 'https://api.ebay.com/identity/v1/oauth2/token'
+    : 'https://api.sandbox.ebay.com/identity/v1/oauth2/token'
+  
+  const credentials = Buffer.from(`${appId}:${certId}`).toString('base64')
+  
+  try {
+    console.log('[v0] Refreshing eBay access token...')
+    
+    const response = await fetch(tokenUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Authorization': `Basic ${credentials}`,
+      },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        refresh_token: refreshToken,
+        scope: 'https://api.ebay.com/oauth/api_scope https://api.ebay.com/oauth/api_scope/sell.inventory https://api.ebay.com/oauth/api_scope/sell.marketing https://api.ebay.com/oauth/api_scope/sell.account https://api.ebay.com/oauth/api_scope/sell.fulfillment',
+      }).toString(),
+    })
+    
+    const data = await response.json()
+    
+    console.log('[v0] Token refresh response status:', response.status)
+    
+    if (data.access_token) {
+      cachedAccessToken = data.access_token
+      // Token typically expires in 2 hours, cache for 1.5 hours
+      tokenExpiresAt = Date.now() + (data.expires_in ? (data.expires_in - 300) * 1000 : 5400000)
+      console.log('[v0] Successfully refreshed access token')
+      return data.access_token
+    } else {
+      console.log('[v0] Token refresh failed:', JSON.stringify(data))
+      return null
+    }
+  } catch (error) {
+    console.log('[v0] Token refresh error:', error)
+    return null
+  }
+}
+
+// Get valid access token (refresh if needed)
+async function getValidAccessToken(): Promise<string | null> {
+  // Check if we have a cached token that's still valid
+  if (cachedAccessToken && tokenExpiresAt && Date.now() < tokenExpiresAt) {
+    return cachedAccessToken
+  }
+  
+  // Try to refresh the token
+  return await refreshAccessToken()
+}
+
+function buildEbayHeaders(callName: string, accessToken?: string) {
   const baseHeaders: Record<string, string> = {
     'Content-Type': 'text/xml',
     'X-EBAY-API-SITEID': process.env.EBAY_SITE_ID || '0',
@@ -44,9 +113,9 @@ function buildEbayHeaders(callName: string, useOAuth: boolean = false) {
     'X-EBAY-API-CERT-NAME': process.env.EBAY_CERT_ID || '',
   }
   
-  // If using OAuth token, add IAF header instead of XML token
-  if (useOAuth) {
-    baseHeaders['X-EBAY-API-IAF-TOKEN'] = process.env.EBAY_AUTH_TOKEN || ''
+  // If we have an OAuth access token, add IAF header
+  if (accessToken) {
+    baseHeaders['X-EBAY-API-IAF-TOKEN'] = accessToken
   }
   
   return baseHeaders
@@ -145,6 +214,16 @@ export async function getEbayInventory(pageNumber: number = 1, entriesPerPage: n
   
   const useOAuth = isOAuthToken(ebayToken)
   
+  // For OAuth, get a fresh access token using the refresh token
+  let accessToken: string | undefined
+  if (useOAuth) {
+    const freshToken = await getValidAccessToken()
+    if (!freshToken) {
+      return { success: false, items: [], totalCount: 0, error: 'Failed to refresh eBay access token. Please check your refresh token.' }
+    }
+    accessToken = freshToken
+  }
+  
   // For OAuth tokens, don't include RequesterCredentials in XML - use header instead
   const requestBody = useOAuth 
     ? `<?xml version="1.0" encoding="utf-8"?>
@@ -181,7 +260,7 @@ export async function getEbayInventory(pageNumber: number = 1, entriesPerPage: n
     
     const response = await fetch(getEbayEndpoint(), {
       method: 'POST',
-      headers: buildEbayHeaders('GetMyeBaySelling', useOAuth),
+      headers: buildEbayHeaders('GetMyeBaySelling', accessToken),
       body: requestBody,
     })
     
@@ -233,6 +312,16 @@ export async function getEbayItem(itemId: string): Promise<{ success: boolean; i
   
   const useOAuth = isOAuthToken(ebayToken)
   
+  // For OAuth, get a fresh access token using the refresh token
+  let accessToken: string | undefined
+  if (useOAuth) {
+    const freshToken = await getValidAccessToken()
+    if (!freshToken) {
+      return { success: false, error: 'Failed to refresh eBay access token' }
+    }
+    accessToken = freshToken
+  }
+  
   const requestBody = useOAuth
     ? `<?xml version="1.0" encoding="utf-8"?>
 <GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents">
@@ -251,7 +340,7 @@ export async function getEbayItem(itemId: string): Promise<{ success: boolean; i
   try {
     const response = await fetch(getEbayEndpoint(), {
       method: 'POST',
-      headers: buildEbayHeaders('GetItem', useOAuth),
+      headers: buildEbayHeaders('GetItem', accessToken),
       body: requestBody,
     })
     
