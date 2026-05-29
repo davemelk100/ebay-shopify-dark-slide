@@ -1,37 +1,87 @@
-export default function Page() {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-black px-6 text-neutral-400">
-      <div className="flex w-full max-w-md flex-col items-start gap-8">
-        <svg
-          fill="currentColor"
-          viewBox="0 0 147 70"
-          xmlns="http://www.w3.org/2000/svg"
-          aria-hidden="true"
-          className="size-10 text-white"
-        >
-          <path d="M56 50.2031V14H70V60.1562C70 65.5928 65.5928 70 60.1562 70C57.5605 70 54.9982 68.9992 53.1562 67.1573L0 14H19.7969L56 50.2031Z" />
-          <path d="M147 56H133V23.9531L100.953 56H133V70H96.6875C85.8144 70 77 61.1856 77 50.3125V14H91V46.1562L123.156 14H91V0H127.312C138.186 0 147 8.81439 147 19.6875V56Z" />
-        </svg>
+import { redirect } from 'next/navigation'
+import { headers } from 'next/headers'
+import { auth } from '@/lib/auth'
+import { db } from '@/lib/db'
+import { rules, feeProfiles, auditLog, rulesetVersions } from '@/lib/db/schema'
+import { eq, desc } from 'drizzle-orm'
+import { RulesList } from '@/components/rules-list'
+import { FeeProfilesList } from '@/components/fee-profiles-list'
+import { FeeCalculator } from '@/components/fee-calculator'
+import { AuditHistory } from '@/components/audit-history'
+import { PublishControl } from '@/components/publish-control'
+import { DashboardHeader } from '@/components/dashboard-header'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { getAuditLogs, exportAuditLogs } from '@/app/actions/rules'
 
-        <div className="space-y-3">
-          <h1 className="text-balance text-2xl font-semibold tracking-tight text-white">
-            To get started, describe what you want to build.
-          </h1>
-          <p className="text-pretty text-sm leading-relaxed text-neutral-500">
-            This is the default page for a fresh v0 project. Open the prompt and
-            tell v0 what to create, or browse the{' '}
-            <a
-              href="https://v0.app/templates"
-              target="_blank"
-              rel="noreferrer"
-              className="text-neutral-300 underline underline-offset-4 hover:text-white"
-            >
-              Community
-            </a>{' '}
-            for inspiration.
-          </p>
-        </div>
-      </div>
-    </main>
+export default async function DashboardPage() {
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (!session?.user) redirect('/sign-in')
+
+  const userId = session.user.id
+
+  // Fetch all data in parallel
+  const [userRules, userFeeProfiles, recentLogs, latestVersion] = await Promise.all([
+    db.select().from(rules).where(eq(rules.userId, userId)).orderBy(rules.priority),
+    db.select().from(feeProfiles).where(eq(feeProfiles.userId, userId)),
+    db.select().from(auditLog).where(eq(auditLog.userId, userId)).orderBy(desc(auditLog.createdAt)).limit(100),
+    db.select().from(rulesetVersions).where(eq(rulesetVersions.userId, userId)).orderBy(desc(rulesetVersions.version)).limit(1),
+  ])
+
+  const activeProfile = userFeeProfiles.find((p) => p.isActive) || null
+  const currentVersion = latestVersion[0]?.version || 0
+
+  // Check for unpublished changes
+  const hasUnpublishedChanges = latestVersion.length === 0 || 
+    (userRules.length > 0 && latestVersion[0]?.isPublished === false)
+
+  return (
+    <div className="min-h-screen bg-background">
+      <DashboardHeader user={session.user} />
+      
+      <main className="container mx-auto px-4 py-8 max-w-7xl">
+        <Tabs defaultValue="rules" className="space-y-6">
+          <TabsList className="grid w-full max-w-md grid-cols-3">
+            <TabsTrigger value="rules">Rules</TabsTrigger>
+            <TabsTrigger value="fees">Fee Profiles</TabsTrigger>
+            <TabsTrigger value="history">Audit History</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="rules" className="space-y-6">
+            <div className="grid lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2">
+                <RulesList initialRules={userRules} />
+              </div>
+              <div className="space-y-6">
+                <PublishControl
+                  currentVersion={currentVersion}
+                  hasUnpublishedChanges={hasUnpublishedChanges}
+                  isDryRun={true}
+                />
+                <FeeCalculator profile={activeProfile} />
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="fees">
+            <div className="grid lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2">
+                <FeeProfilesList initialProfiles={userFeeProfiles} />
+              </div>
+              <div>
+                <FeeCalculator profile={activeProfile} />
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="history">
+            <AuditHistory
+              initialLogs={recentLogs}
+              onRefresh={getAuditLogs}
+              onExport={exportAuditLogs}
+            />
+          </TabsContent>
+        </Tabs>
+      </main>
+    </div>
   )
 }

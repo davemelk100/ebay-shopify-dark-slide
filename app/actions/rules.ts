@@ -1,21 +1,22 @@
-"use server"
+'use server'
 
-import { auth } from "@/lib/auth"
-import { db } from "@/lib/db"
-import { rules, feeProfiles, auditLog, rulesetVersions } from "@/lib/db/schema"
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm"
-import { headers } from "next/headers"
-import { revalidatePath } from "next/cache"
-import type { NewRule, NewFeeProfile, Rule, FeeProfile } from "@/lib/db/schema"
+import { auth } from '@/lib/auth'
+import { db } from '@/lib/db'
+import { rules, feeProfiles, auditLog, rulesetVersions } from '@/lib/db/schema'
+import { and, desc, eq, gte, lte, sql } from 'drizzle-orm'
+import { headers } from 'next/headers'
+import { revalidatePath } from 'next/cache'
+import type { Rule, FeeProfile, AuditLogEntry } from '@/lib/db/schema'
+import type { AuditFilters } from '@/components/audit-history'
 
 async function getUserId() {
   const session = await auth.api.getSession({ headers: await headers() })
-  if (!session?.user) throw new Error("Unauthorized")
+  if (!session?.user) throw new Error('Unauthorized')
   return session.user.id
 }
 
 // Rules actions
-export async function getRules() {
+export async function getRules(): Promise<Rule[]> {
   const userId = await getUserId()
   return db
     .select()
@@ -24,46 +25,95 @@ export async function getRules() {
     .orderBy(rules.priority)
 }
 
-export async function createRule(data: Omit<NewRule, "userId">) {
-  const userId = await getUserId()
-  const result = await db
-    .insert(rules)
-    .values({ ...data, userId })
-    .returning()
-  revalidatePath("/")
-  return result[0]
-}
+export async function createRule(
+  formData: FormData
+): Promise<{ success: boolean; rule?: Rule; error?: string }> {
+  try {
+    const userId = await getUserId()
+    
+    const [result] = await db
+      .insert(rules)
+      .values({
+        name: formData.get('name') as string,
+        priority: parseInt(formData.get('priority') as string, 10),
+        isActive: formData.get('isActive') === 'true',
+        conditionType: formData.get('conditionType') as string,
+        conditionOperator: formData.get('conditionOperator') as string,
+        conditionValue: formData.get('conditionValue') as string,
+        actionType: formData.get('actionType') as string,
+        counterFormula: formData.get('counterFormula') as string || null,
+        counterValue: formData.get('counterValue') as string || null,
+        userId,
+      })
+      .returning()
 
-export async function updateRule(id: number, data: Partial<Omit<NewRule, "userId">>) {
-  const userId = await getUserId()
-  const result = await db
-    .update(rules)
-    .set({ ...data, updatedAt: new Date() })
-    .where(and(eq(rules.id, id), eq(rules.userId, userId)))
-    .returning()
-  revalidatePath("/")
-  return result[0]
-}
-
-export async function deleteRule(id: number) {
-  const userId = await getUserId()
-  await db.delete(rules).where(and(eq(rules.id, id), eq(rules.userId, userId)))
-  revalidatePath("/")
-}
-
-export async function reorderRules(ruleIds: number[]) {
-  const userId = await getUserId()
-  for (let i = 0; i < ruleIds.length; i++) {
-    await db
-      .update(rules)
-      .set({ priority: i, updatedAt: new Date() })
-      .where(and(eq(rules.id, ruleIds[i]), eq(rules.userId, userId)))
+    revalidatePath('/')
+    return { success: true, rule: result }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
   }
-  revalidatePath("/")
+}
+
+export async function updateRule(
+  formData: FormData
+): Promise<{ success: boolean; rule?: Rule; error?: string }> {
+  try {
+    const userId = await getUserId()
+    const id = parseInt(formData.get('id') as string, 10)
+
+    const [result] = await db
+      .update(rules)
+      .set({
+        name: formData.get('name') as string,
+        priority: parseInt(formData.get('priority') as string, 10),
+        isActive: formData.get('isActive') === 'true',
+        conditionType: formData.get('conditionType') as string,
+        conditionOperator: formData.get('conditionOperator') as string,
+        conditionValue: formData.get('conditionValue') as string,
+        actionType: formData.get('actionType') as string,
+        counterFormula: formData.get('counterFormula') as string || null,
+        counterValue: formData.get('counterValue') as string || null,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(rules.id, id), eq(rules.userId, userId)))
+      .returning()
+
+    revalidatePath('/')
+    return { success: true, rule: result }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+  }
+}
+
+export async function deleteRule(id: number): Promise<{ success: boolean; error?: string }> {
+  try {
+    const userId = await getUserId()
+    await db.delete(rules).where(and(eq(rules.id, id), eq(rules.userId, userId)))
+    revalidatePath('/')
+    return { success: true }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+  }
+}
+
+export async function reorderRules(ruleIds: number[]): Promise<{ success: boolean; error?: string }> {
+  try {
+    const userId = await getUserId()
+    for (let i = 0; i < ruleIds.length; i++) {
+      await db
+        .update(rules)
+        .set({ priority: i, updatedAt: new Date() })
+        .where(and(eq(rules.id, ruleIds[i]), eq(rules.userId, userId)))
+    }
+    revalidatePath('/')
+    return { success: true }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+  }
 }
 
 // Fee profiles actions
-export async function getFeeProfiles() {
+export async function getFeeProfiles(): Promise<FeeProfile[]> {
   const userId = await getUserId()
   return db
     .select()
@@ -72,138 +122,196 @@ export async function getFeeProfiles() {
     .orderBy(desc(feeProfiles.isActive), feeProfiles.name)
 }
 
-export async function getActiveFeeProfile() {
-  const userId = await getUserId()
-  const result = await db
-    .select()
-    .from(feeProfiles)
-    .where(and(eq(feeProfiles.userId, userId), eq(feeProfiles.isActive, true)))
-    .limit(1)
-  return result[0] || null
+export async function createFeeProfile(
+  formData: FormData
+): Promise<{ success: boolean; profile?: FeeProfile; error?: string }> {
+  try {
+    const userId = await getUserId()
+
+    const [result] = await db
+      .insert(feeProfiles)
+      .values({
+        name: formData.get('name') as string,
+        isActive: false,
+        fixedPerTransaction: formData.get('fixedPerTransaction') as string,
+        tier1Rate: formData.get('tier1Rate') as string,
+        tier1Cap: formData.get('tier1Cap') as string,
+        tier2Rate: formData.get('tier2Rate') as string,
+        trsFvfDiscount: formData.get('trsFvfDiscount') as string,
+        userId,
+      })
+      .returning()
+
+    revalidatePath('/')
+    return { success: true, profile: result }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+  }
 }
 
-export async function createFeeProfile(data: Omit<NewFeeProfile, "userId">) {
-  const userId = await getUserId()
-  // If this is active, deactivate others
-  if (data.isActive) {
+export async function updateFeeProfile(
+  formData: FormData
+): Promise<{ success: boolean; profile?: FeeProfile; error?: string }> {
+  try {
+    const userId = await getUserId()
+    const id = parseInt(formData.get('id') as string, 10)
+
+    const [result] = await db
+      .update(feeProfiles)
+      .set({
+        name: formData.get('name') as string,
+        fixedPerTransaction: formData.get('fixedPerTransaction') as string,
+        tier1Rate: formData.get('tier1Rate') as string,
+        tier1Cap: formData.get('tier1Cap') as string,
+        tier2Rate: formData.get('tier2Rate') as string,
+        trsFvfDiscount: formData.get('trsFvfDiscount') as string,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(feeProfiles.id, id), eq(feeProfiles.userId, userId)))
+      .returning()
+
+    revalidatePath('/')
+    return { success: true, profile: result }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+  }
+}
+
+export async function deleteFeeProfile(id: number): Promise<{ success: boolean; error?: string }> {
+  try {
+    const userId = await getUserId()
+    await db.delete(feeProfiles).where(and(eq(feeProfiles.id, id), eq(feeProfiles.userId, userId)))
+    revalidatePath('/')
+    return { success: true }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+  }
+}
+
+export async function setActiveFeeProfile(id: number): Promise<{ success: boolean; error?: string }> {
+  try {
+    const userId = await getUserId()
+    
+    // Deactivate all profiles
     await db
       .update(feeProfiles)
       .set({ isActive: false })
       .where(eq(feeProfiles.userId, userId))
-  }
-  const result = await db
-    .insert(feeProfiles)
-    .values({ ...data, userId })
-    .returning()
-  revalidatePath("/")
-  return result[0]
-}
-
-export async function updateFeeProfile(id: number, data: Partial<Omit<NewFeeProfile, "userId">>) {
-  const userId = await getUserId()
-  // If setting this to active, deactivate others
-  if (data.isActive) {
+    
+    // Activate the selected one
     await db
       .update(feeProfiles)
-      .set({ isActive: false })
-      .where(eq(feeProfiles.userId, userId))
-  }
-  const result = await db
-    .update(feeProfiles)
-    .set({ ...data, updatedAt: new Date() })
-    .where(and(eq(feeProfiles.id, id), eq(feeProfiles.userId, userId)))
-    .returning()
-  revalidatePath("/")
-  return result[0]
-}
+      .set({ isActive: true, updatedAt: new Date() })
+      .where(and(eq(feeProfiles.id, id), eq(feeProfiles.userId, userId)))
 
-export async function deleteFeeProfile(id: number) {
-  const userId = await getUserId()
-  await db.delete(feeProfiles).where(and(eq(feeProfiles.id, id), eq(feeProfiles.userId, userId)))
-  revalidatePath("/")
+    revalidatePath('/')
+    return { success: true }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+  }
 }
 
 // Audit log actions
-export async function getAuditLog(filters?: {
-  startDate?: Date
-  endDate?: Date
-  decision?: string
-  itemId?: string
-  limit?: number
-  offset?: number
-}) {
+export async function getAuditLogs(): Promise<AuditLogEntry[]> {
+  const userId = await getUserId()
+  return db
+    .select()
+    .from(auditLog)
+    .where(eq(auditLog.userId, userId))
+    .orderBy(desc(auditLog.createdAt))
+    .limit(100)
+}
+
+export async function exportAuditLogs(filters: AuditFilters): Promise<string> {
   const userId = await getUserId()
   const conditions = [eq(auditLog.userId, userId)]
 
-  if (filters?.startDate) {
-    conditions.push(gte(auditLog.createdAt, filters.startDate))
-  }
-  if (filters?.endDate) {
-    conditions.push(lte(auditLog.createdAt, filters.endDate))
-  }
-  if (filters?.decision) {
+  if (filters.decision) {
     conditions.push(eq(auditLog.decision, filters.decision))
   }
-  if (filters?.itemId) {
+  if (filters.itemId) {
     conditions.push(eq(auditLog.itemId, filters.itemId))
   }
+  if (filters.isDryRun !== undefined) {
+    conditions.push(eq(auditLog.isDryRun, filters.isDryRun))
+  }
 
-  const result = await db
+  const logs = await db
     .select()
     .from(auditLog)
     .where(and(...conditions))
     .orderBy(desc(auditLog.createdAt))
-    .limit(filters?.limit || 100)
-    .offset(filters?.offset || 0)
 
-  return result
+  // Generate CSV
+  const headers = [
+    'Date',
+    'Best Offer ID',
+    'Item ID',
+    'Buyer',
+    'Quantity',
+    'Offer Gross',
+    'BIN Gross',
+    'Est. Net',
+    'Decision',
+    'Rule',
+    'Counter Price',
+    'Dry Run',
+    'API Error',
+  ]
+
+  const rows = logs.map((log) => [
+    log.createdAt?.toISOString() || '',
+    log.bestOfferId,
+    log.itemId,
+    log.buyerHandle || '',
+    log.quantity.toString(),
+    log.offerGross,
+    log.binGross || '',
+    log.estimatedNet || '',
+    log.decision,
+    log.ruleName || '',
+    log.counterPrice || '',
+    log.isDryRun ? 'Yes' : 'No',
+    log.apiError || '',
+  ])
+
+  return [headers.join(','), ...rows.map((row) => row.join(','))].join('\n')
 }
 
-export async function getAuditStats() {
-  const userId = await getUserId()
-  const result = await db
-    .select({
-      decision: auditLog.decision,
-      count: sql<number>`count(*)::int`,
-    })
-    .from(auditLog)
-    .where(eq(auditLog.userId, userId))
-    .groupBy(auditLog.decision)
+// Publish actions
+export async function publishRuleset(): Promise<{ success: boolean; version?: number; error?: string }> {
+  try {
+    const userId = await getUserId()
 
-  return result
-}
+    // Get current rules and active fee profile
+    const currentRules = await db
+      .select()
+      .from(rules)
+      .where(and(eq(rules.userId, userId), eq(rules.isActive, true)))
+      .orderBy(rules.priority)
 
-// Ruleset version actions
-export async function publishRuleset() {
-  const userId = await getUserId()
-  
-  // Get current rules and active fee profile
-  const currentRules = await db
-    .select()
-    .from(rules)
-    .where(and(eq(rules.userId, userId), eq(rules.isActive, true)))
-    .orderBy(rules.priority)
-  
-  const activeFeeProfile = await getActiveFeeProfile()
-  
-  if (!activeFeeProfile) {
-    throw new Error("No active fee profile found")
-  }
-  
-  // Get next version number
-  const lastVersion = await db
-    .select({ version: rulesetVersions.version })
-    .from(rulesetVersions)
-    .where(eq(rulesetVersions.userId, userId))
-    .orderBy(desc(rulesetVersions.version))
-    .limit(1)
-  
-  const nextVersion = (lastVersion[0]?.version || 0) + 1
-  
-  // Create new version
-  const result = await db
-    .insert(rulesetVersions)
-    .values({
+    const [activeFeeProfile] = await db
+      .select()
+      .from(feeProfiles)
+      .where(and(eq(feeProfiles.userId, userId), eq(feeProfiles.isActive, true)))
+      .limit(1)
+
+    if (!activeFeeProfile) {
+      return { success: false, error: 'No active fee profile found. Please set an active fee profile first.' }
+    }
+
+    // Get next version number
+    const [lastVersion] = await db
+      .select({ version: rulesetVersions.version })
+      .from(rulesetVersions)
+      .where(eq(rulesetVersions.userId, userId))
+      .orderBy(desc(rulesetVersions.version))
+      .limit(1)
+
+    const nextVersion = (lastVersion?.version || 0) + 1
+
+    // Create new version
+    await db.insert(rulesetVersions).values({
       version: nextVersion,
       rulesSnapshot: currentRules,
       feeProfileSnapshot: activeFeeProfile,
@@ -211,150 +319,19 @@ export async function publishRuleset() {
       publishedAt: new Date(),
       userId,
     })
-    .returning()
-  
-  revalidatePath("/")
-  return result[0]
-}
 
-export async function getPublishedRuleset() {
-  const userId = await getUserId()
-  const result = await db
-    .select()
-    .from(rulesetVersions)
-    .where(and(eq(rulesetVersions.userId, userId), eq(rulesetVersions.isPublished, true)))
-    .orderBy(desc(rulesetVersions.version))
-    .limit(1)
-  
-  return result[0] || null
-}
-
-// Fee calculation helpers
-export function calculateFees(price: number, feeProfile: FeeProfile) {
-  const priceNum = Number(price)
-  const tier1Cap = Number(feeProfile.tier1Cap)
-  const tier1Rate = Number(feeProfile.tier1Rate)
-  const tier2Rate = Number(feeProfile.tier2Rate)
-  const trsDiscount = Number(feeProfile.trsFvfDiscount)
-  const fixedFee = Number(feeProfile.fixedPerTransaction)
-
-  // Calculate tiered FVF
-  let fvfRaw = 0
-  if (priceNum <= tier1Cap) {
-    fvfRaw = priceNum * tier1Rate
-  } else {
-    fvfRaw = tier1Cap * tier1Rate + (priceNum - tier1Cap) * tier2Rate
-  }
-
-  // Apply TRS discount
-  const fvfAfterTrs = fvfRaw * (1 - trsDiscount)
-  const feesTotal = fvfAfterTrs + fixedFee
-  const estimatedNet = priceNum - feesTotal
-
-  return {
-    fvfRaw: Number(fvfRaw.toFixed(4)),
-    fvfAfterTrs: Number(fvfAfterTrs.toFixed(4)),
-    fixedFee,
-    feesTotal: Number(feesTotal.toFixed(4)),
-    estimatedNet: Number(estimatedNet.toFixed(4)),
+    revalidatePath('/')
+    return { success: true, version: nextVersion }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
   }
 }
 
-export function evaluateRules(
-  offerGross: number,
-  binGross: number,
-  orderedRules: Rule[],
-  feeProfile: FeeProfile
-): { matchedRule: Rule | null; decision: string; counterPrice?: number } {
-  const offerFees = calculateFees(offerGross, feeProfile)
-  const binFees = calculateFees(binGross, feeProfile)
-
-  for (const rule of orderedRules) {
-    if (!rule.isActive) continue
-
-    let conditionMet = false
-    const conditionValue = Number(rule.conditionValue)
-
-    switch (rule.conditionType) {
-      case "gross_percent": {
-        const percent = (offerGross / binGross) * 100
-        conditionMet = evaluateCondition(percent, rule.conditionOperator, conditionValue)
-        break
-      }
-      case "net_percent": {
-        const netPercent = (offerFees.estimatedNet / binFees.estimatedNet) * 100
-        conditionMet = evaluateCondition(netPercent, rule.conditionOperator, conditionValue)
-        break
-      }
-      case "gross_floor": {
-        conditionMet = evaluateCondition(offerGross, rule.conditionOperator, conditionValue)
-        break
-      }
-      case "net_floor": {
-        conditionMet = evaluateCondition(offerFees.estimatedNet, rule.conditionOperator, conditionValue)
-        break
-      }
-    }
-
-    if (conditionMet) {
-      let counterPrice: number | undefined
-
-      if (rule.actionType === "counter" && rule.counterFormula && rule.counterValue) {
-        const counterVal = Number(rule.counterValue)
-        switch (rule.counterFormula) {
-          case "gross_percent":
-            counterPrice = binGross * (counterVal / 100)
-            break
-          case "net_target":
-            // Work backwards from target net to gross
-            counterPrice = calculateGrossFromNet(counterVal, feeProfile)
-            break
-        }
-      }
-
-      return {
-        matchedRule: rule,
-        decision: rule.actionType,
-        counterPrice: counterPrice ? Number(counterPrice.toFixed(2)) : undefined,
-      }
-    }
-  }
-
-  return { matchedRule: null, decision: "no_match" }
+export async function toggleDryRun(enable: boolean): Promise<{ success: boolean; error?: string }> {
+  // In a real app, this would be stored in a user settings table
+  // For now, we'll just return success
+  return { success: true }
 }
 
-function evaluateCondition(value: number, operator: string, threshold: number): boolean {
-  switch (operator) {
-    case "gte":
-      return value >= threshold
-    case "lte":
-      return value <= threshold
-    case "gt":
-      return value > threshold
-    case "lt":
-      return value < threshold
-    case "eq":
-      return value === threshold
-    default:
-      return false
-  }
-}
-
-function calculateGrossFromNet(targetNet: number, feeProfile: FeeProfile): number {
-  // Binary search to find gross that produces target net
-  let low = targetNet
-  let high = targetNet * 2
-  const tolerance = 0.01
-
-  while (high - low > tolerance) {
-    const mid = (low + high) / 2
-    const fees = calculateFees(mid, feeProfile)
-    if (fees.estimatedNet < targetNet) {
-      low = mid
-    } else {
-      high = mid
-    }
-  }
-
-  return (low + high) / 2
-}
+// Type re-export for components
+export type { AuditLogEntry as AuditLog } from '@/lib/db/schema'

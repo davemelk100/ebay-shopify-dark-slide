@@ -1,0 +1,292 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { rules, feeProfiles, auditLog, rulesetVersions } from '@/lib/db/schema'
+import { eq, desc, and } from 'drizzle-orm'
+import { evaluateOffer } from '@/lib/fee-calculator'
+
+// eBay Platform Notifications endpoint
+// This handles incoming SOAP/XML notifications for Best Offers
+
+interface ParsedNotification {
+  notificationType: string
+  bestOfferId: string
+  itemId: string
+  buyerUserId: string
+  offerPrice: number
+  quantity: number
+  binPrice: number
+  sellerId: string
+  correlationId: string
+}
+
+function parseEbayNotification(xml: string): ParsedNotification | null {
+  try {
+    // Extract key fields from eBay SOAP notification
+    // This is a simplified parser - production would use a proper XML parser
+    
+    const getTagValue = (tag: string) => {
+      const regex = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i')
+      const match = xml.match(regex)
+      return match ? match[1].trim() : ''
+    }
+
+    const getNestedValue = (parent: string, child: string) => {
+      const parentRegex = new RegExp(`<${parent}[^>]*>([\\s\\S]*?)</${parent}>`, 'i')
+      const parentMatch = xml.match(parentRegex)
+      if (!parentMatch) return ''
+      const childRegex = new RegExp(`<${child}[^>]*>([^<]*)</${child}>`, 'i')
+      const childMatch = parentMatch[1].match(childRegex)
+      return childMatch ? childMatch[1].trim() : ''
+    }
+
+    const notificationType = getTagValue('NotificationEventName')
+    
+    // Only process BestOffer notifications
+    if (!notificationType.includes('BestOffer')) {
+      return null
+    }
+
+    return {
+      notificationType,
+      bestOfferId: getTagValue('BestOfferID'),
+      itemId: getTagValue('ItemID'),
+      buyerUserId: getNestedValue('Buyer', 'UserID'),
+      offerPrice: parseFloat(getNestedValue('BestOffer', 'Price') || '0'),
+      quantity: parseInt(getNestedValue('BestOffer', 'Quantity') || '1', 10),
+      binPrice: parseFloat(getNestedValue('Item', 'BuyItNowPrice') || getNestedValue('Item', 'CurrentPrice') || '0'),
+      sellerId: getNestedValue('Seller', 'UserID'),
+      correlationId: getTagValue('CorrelationID'),
+    }
+  } catch {
+    return null
+  }
+}
+
+async function respondToOffer(
+  bestOfferId: string,
+  action: 'Accept' | 'Decline' | 'Counter',
+  counterPrice?: number
+): Promise<{ success: boolean; response?: string; error?: string }> {
+  // This would make the actual eBay API call
+  // For now, we'll simulate the response
+  
+  const ebayToken = process.env.EBAY_AUTH_TOKEN
+  const ebayEndpoint = process.env.EBAY_API_ENDPOINT || 'https://api.ebay.com/ws/api.dll'
+
+  if (!ebayToken) {
+    return { success: false, error: 'EBAY_AUTH_TOKEN not configured' }
+  }
+
+  // Build the SOAP request
+  const soapAction = action === 'Accept' 
+    ? 'RespondToBestOffer'
+    : action === 'Decline'
+    ? 'RespondToBestOffer'
+    : 'RespondToBestOffer'
+
+  const actionValue = action === 'Accept' ? 'Accept' : action === 'Decline' ? 'Decline' : 'Counter'
+
+  const requestBody = `<?xml version="1.0" encoding="utf-8"?>
+<RespondToBestOfferRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <RequesterCredentials>
+    <eBayAuthToken>${ebayToken}</eBayAuthToken>
+  </RequesterCredentials>
+  <BestOfferID>${bestOfferId}</BestOfferID>
+  <Action>${actionValue}</Action>
+  ${counterPrice ? `<CounterOfferPrice currencyID="USD">${counterPrice.toFixed(2)}</CounterOfferPrice>` : ''}
+</RespondToBestOfferRequest>`
+
+  try {
+    const response = await fetch(ebayEndpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/xml',
+        'X-EBAY-API-SITEID': '0',
+        'X-EBAY-API-COMPATIBILITY-LEVEL': '967',
+        'X-EBAY-API-CALL-NAME': soapAction,
+      },
+      body: requestBody,
+    })
+
+    const responseText = await response.text()
+    
+    if (responseText.includes('<Ack>Success</Ack>') || responseText.includes('<Ack>Warning</Ack>')) {
+      return { success: true, response: responseText }
+    } else {
+      const errorMatch = responseText.match(/<ShortMessage>([^<]+)<\/ShortMessage>/)
+      return { 
+        success: false, 
+        error: errorMatch ? errorMatch[1] : 'Unknown eBay API error',
+        response: responseText 
+      }
+    }
+  } catch (error) {
+    return { 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Network error' 
+    }
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const correlationId = crypto.randomUUID()
+  
+  try {
+    const body = await request.text()
+    
+    // Parse the eBay notification
+    const notification = parseEbayNotification(body)
+    
+    if (!notification) {
+      return NextResponse.json(
+        { error: 'Invalid or unsupported notification' },
+        { status: 400 }
+      )
+    }
+
+    // Look up the seller's configuration
+    // In production, you'd map the eBay seller ID to your user ID
+    // For now, we'll use a header or query param for testing
+    const userId = request.headers.get('X-User-ID') || process.env.DEFAULT_USER_ID
+
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'User not found for seller' },
+        { status: 404 }
+      )
+    }
+
+    // Get the active ruleset version
+    const [latestVersion] = await db
+      .select()
+      .from(rulesetVersions)
+      .where(and(eq(rulesetVersions.userId, userId), eq(rulesetVersions.isPublished, true)))
+      .orderBy(desc(rulesetVersions.version))
+      .limit(1)
+
+    if (!latestVersion) {
+      // No published rules, log and skip
+      await db.insert(auditLog).values({
+        bestOfferId: notification.bestOfferId,
+        itemId: notification.itemId,
+        buyerHandle: notification.buyerUserId,
+        quantity: notification.quantity,
+        offerGross: notification.offerPrice.toString(),
+        binGross: notification.binPrice.toString(),
+        feeProfileSnapshot: {},
+        configVersion: 0,
+        decision: 'no_match',
+        correlationId,
+        isDryRun: true,
+        userId,
+      })
+
+      return NextResponse.json({ status: 'no_rules_configured' })
+    }
+
+    // Parse the stored rules and fee profile
+    const storedRules = latestVersion.rulesSnapshot as Array<{
+      id: number
+      name: string
+      priority: number
+      isActive: boolean
+      conditionType: string
+      conditionOperator: string
+      conditionValue: string
+      actionType: string
+      counterFormula: string | null
+      counterValue: string | null
+    }>
+
+    const storedFeeProfile = latestVersion.feeProfileSnapshot as {
+      id: number
+      name: string
+      isActive: boolean
+      fixedPerTransaction: string
+      tier1Rate: string
+      tier1Cap: string
+      tier2Rate: string
+      trsFvfDiscount: string
+    }
+
+    // Evaluate the offer against rules
+    const result = evaluateOffer(
+      notification.offerPrice,
+      notification.binPrice,
+      storedRules,
+      storedFeeProfile
+    )
+
+    // Check if we're in dry run mode
+    // In production, this would be stored per-user
+    const isDryRun = process.env.DRY_RUN_MODE === 'true'
+
+    let apiResponse: { success: boolean; response?: string; error?: string } | null = null
+
+    // Execute the action if not in dry run mode
+    if (!isDryRun && result.decision !== 'no_match') {
+      const action = result.decision === 'accept' 
+        ? 'Accept' 
+        : result.decision === 'decline' 
+        ? 'Decline' 
+        : 'Counter'
+      
+      apiResponse = await respondToOffer(
+        notification.bestOfferId,
+        action,
+        result.counterPrice
+      )
+    }
+
+    // Log the decision
+    const decision = isDryRun && result.decision !== 'no_match'
+      ? `would_have_${result.decision}`
+      : result.decision
+
+    await db.insert(auditLog).values({
+      bestOfferId: notification.bestOfferId,
+      itemId: notification.itemId,
+      buyerHandle: notification.buyerUserId,
+      quantity: notification.quantity,
+      offerGross: notification.offerPrice.toString(),
+      binGross: notification.binPrice.toString(),
+      counterGross: result.counterPrice?.toString(),
+      feeProfileSnapshot: storedFeeProfile,
+      fvfRaw: result.feeBreakdown.fvfRaw.toString(),
+      fvfAfterTrs: result.feeBreakdown.fvfAfterTrs.toString(),
+      fixedFee: result.feeBreakdown.fixedFee.toString(),
+      feesTotal: result.feeBreakdown.totalFees.toString(),
+      estimatedNet: result.feeBreakdown.estimatedNet.toString(),
+      ruleId: result.matchedRule?.id,
+      ruleName: result.matchedRule?.name,
+      configVersion: latestVersion.version,
+      decision,
+      counterPrice: result.counterPrice?.toString(),
+      apiResponse: apiResponse ? apiResponse : undefined,
+      apiError: apiResponse?.error,
+      correlationId,
+      isDryRun,
+      userId,
+    })
+
+    return NextResponse.json({
+      status: 'processed',
+      decision,
+      correlationId,
+      isDryRun,
+      ...(result.counterPrice && { counterPrice: result.counterPrice }),
+    })
+
+  } catch (error) {
+    console.error('Error processing notification:', error)
+    return NextResponse.json(
+      { error: 'Internal server error', correlationId },
+      { status: 500 }
+    )
+  }
+}
+
+// eBay sends a GET request to verify the endpoint
+export async function GET() {
+  return NextResponse.json({ status: 'ok', service: 'ebay-offer-automation' })
+}
