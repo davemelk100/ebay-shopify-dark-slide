@@ -66,8 +66,23 @@ export function EbayOffers() {
           isFirstLoad.current = false
         }
         
-        // Sort offers: pending first, then by creation time (newest first)
-        const sortedOffers = [...result.offers].sort((a, b) => {
+        // Filter out expired offers (expirationTime in the past)
+        const now = new Date()
+        const activeOffers = result.offers.filter(offer => {
+          if (offer.expirationTime) {
+            const expDate = new Date(offer.expirationTime)
+            return expDate > now
+          }
+          // Keep offers without expiration time
+          return true
+        })
+        
+        // Sort offers: bids first, then pending, then by creation time (newest first)
+        const sortedOffers = [...activeOffers].sort((a, b) => {
+          // Bids first
+          if (a.offerType === 'bid' && b.offerType !== 'bid') return -1
+          if (a.offerType !== 'bid' && b.offerType === 'bid') return 1
+          // Then pending
           const aIsPending = a.offerStatus?.toLowerCase() === 'pending' ? 0 : 1
           const bIsPending = b.offerStatus?.toLowerCase() === 'pending' ? 0 : 1
           if (aIsPending !== bIsPending) return aIsPending - bIsPending
