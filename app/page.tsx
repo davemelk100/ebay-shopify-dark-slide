@@ -42,10 +42,11 @@ export default async function DashboardPage() {
       
       <main className="container mx-auto px-4 py-8 max-w-7xl">
         <Tabs defaultValue="rules" className="space-y-6">
-          <TabsList className="grid w-full max-w-lg grid-cols-4">
+          <TabsList className="grid w-full max-w-2xl grid-cols-5">
             <TabsTrigger value="rules">Rules</TabsTrigger>
             <TabsTrigger value="fees">Fee Profiles</TabsTrigger>
-            <TabsTrigger value="inventory">Inventory</TabsTrigger>
+            <TabsTrigger value="ebay">eBay</TabsTrigger>
+            <TabsTrigger value="shopify">Shopify</TabsTrigger>
             <TabsTrigger value="history">Audit History</TabsTrigger>
           </TabsList>
 
@@ -76,11 +77,12 @@ export default async function DashboardPage() {
             </div>
           </TabsContent>
 
-          <TabsContent value="inventory">
-            <div className="space-y-6">
-              <EbayInventory />
-              <ShopifyInventory />
-            </div>
+          <TabsContent value="ebay">
+            <EbayInventory />
+          </TabsContent>
+
+          <TabsContent value="shopify">
+            <ShopifyInventory />
           </TabsContent>
 
           <TabsContent value="history">
