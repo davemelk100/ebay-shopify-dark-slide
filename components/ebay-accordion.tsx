@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Badge } from '@/components/ui/badge'
 import { EbayOffers } from '@/components/ebay-offers'
@@ -9,6 +9,13 @@ import { EbayInventory } from '@/components/ebay-inventory'
 
 export function EbayAccordion() {
   const [salesStats, setSalesStats] = useState<{ count: number; total: number } | null>(null)
+
+  const handleSalesStatsChange = useCallback((count: number, total: number) => {
+    setSalesStats(prev => {
+      if (prev?.count === count && prev?.total === total) return prev
+      return { count, total }
+    })
+  }, [])
 
   return (
     <Accordion type="multiple" defaultValue={["offers", "sales", "inventory"]} className="space-y-4">
@@ -30,7 +37,7 @@ export function EbayAccordion() {
           </div>
         </AccordionTrigger>
         <AccordionContent>
-          <EbaySales onStatsChange={(count, total) => setSalesStats({ count, total })} />
+          <EbaySales onStatsChange={handleSalesStatsChange} />
         </AccordionContent>
       </AccordionItem>
       <AccordionItem value="inventory" className="border rounded-lg px-4">
