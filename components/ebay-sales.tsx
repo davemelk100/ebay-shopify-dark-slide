@@ -151,8 +151,7 @@ export function EbaySales() {
               <p>{error}</p>
             </div>
           ) : (
-        ) : (
-          <>
+            <>
             {totalPages > 1 && (
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4 pb-4 border-b">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
