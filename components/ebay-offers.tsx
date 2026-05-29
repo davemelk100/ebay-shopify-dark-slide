@@ -186,13 +186,13 @@ export function EbayOffers() {
                 
                 {offer.offerStatus?.toLowerCase() === 'pending' && (
                   <div className="flex flex-col gap-2">
-                    <Button size="sm" className="bg-green-600 hover:bg-green-700">
+                    <Button size="sm" className="bg-green-600 hover:bg-green-700" disabled>
                       Accept
                     </Button>
-                    <Button size="sm" variant="outline">
+                    <Button size="sm" variant="outline" disabled>
                       Counter
                     </Button>
-                    <Button size="sm" variant="outline" className="text-red-600 hover:text-red-700">
+                    <Button size="sm" variant="outline" className="text-red-600 hover:text-red-700" disabled>
                       Decline
                     </Button>
                   </div>
