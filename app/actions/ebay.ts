@@ -329,7 +329,7 @@ export interface EbayOffersResponse {
   error?: string
 }
 
-// Get Best Offers across all items
+// Get Best Offers by iterating through all inventory items with Best Offer enabled
 export async function getEbayOffers(): Promise<EbayOffersResponse> {
   await getUserId()
   
@@ -349,131 +349,152 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     }
     accessToken = freshToken
   }
-  
-  // Use GetMyeBaySelling with BestOfferList to get ALL pending offers across all items
-  const requestBody = useOAuth
-    ? `<?xml version="1.0" encoding="utf-8"?>
+
+  try {
+    // Step 1: Get all active listings to find items with Best Offer enabled
+    console.log('[v0] Fetching all inventory to find Best Offer items...')
+    
+    const inventoryRequestBody = useOAuth 
+      ? `<?xml version="1.0" encoding="utf-8"?>
 <GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
-  <BestOfferList>
+  <ActiveList>
     <Include>true</Include>
     <Pagination>
       <EntriesPerPage>200</EntriesPerPage>
       <PageNumber>1</PageNumber>
     </Pagination>
-  </BestOfferList>
+  </ActiveList>
   <DetailLevel>ReturnAll</DetailLevel>
 </GetMyeBaySellingRequest>`
-    : `<?xml version="1.0" encoding="utf-8"?>
+      : `<?xml version="1.0" encoding="utf-8"?>
 <GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
   <RequesterCredentials>
     <eBayAuthToken>${ebayToken}</eBayAuthToken>
   </RequesterCredentials>
-  <BestOfferList>
+  <ActiveList>
     <Include>true</Include>
     <Pagination>
       <EntriesPerPage>200</EntriesPerPage>
       <PageNumber>1</PageNumber>
     </Pagination>
-  </BestOfferList>
+  </ActiveList>
   <DetailLevel>ReturnAll</DetailLevel>
 </GetMyeBaySellingRequest>`
 
-  try {
-    console.log('[v0] Fetching eBay Best Offers via GetMyeBaySelling BestOfferList...')
-    
-    const response = await fetch(getEbayEndpoint(), {
+    const inventoryResponse = await fetch(getEbayEndpoint(), {
       method: 'POST',
       headers: buildEbayHeaders('GetMyeBaySelling', accessToken),
-      body: requestBody,
+      body: inventoryRequestBody,
     })
     
-    const responseText = await response.text()
+    const inventoryText = await inventoryResponse.text()
     
-    console.log('[v0] GetMyeBaySelling BestOfferList response status:', response.status)
-    console.log('[v0] BestOfferList response (first 2000 chars):', responseText.substring(0, 2000))
-    
-    if (responseText.includes('<Ack>Failure</Ack>')) {
-      const errorMatch = responseText.match(/<LongMessage>([^<]+)<\/LongMessage>/)
-      const shortErrorMatch = responseText.match(/<ShortMessage>([^<]+)<\/ShortMessage>/)
-      const error = errorMatch?.[1] || shortErrorMatch?.[1] || 'Unknown eBay API error'
-      console.log('[v0] BestOfferList error:', error)
-      return { success: false, offers: [], totalCount: 0, error }
+    if (inventoryText.includes('<Ack>Failure</Ack>')) {
+      const errorMatch = inventoryText.match(/<LongMessage>([^<]+)<\/LongMessage>/)
+      return { success: false, offers: [], totalCount: 0, error: errorMatch?.[1] || 'Failed to fetch inventory' }
     }
     
-    // Parse offers from BestOfferList response
-    // The structure is <BestOfferList><ItemBestOffer>...<Item>...</Item><BestOffer>...</BestOffer></ItemBestOffer>
-    const offers: EbayOffer[] = []
+    // Extract all items with Best Offer enabled
+    const allItems = extractAllItems(inventoryText)
+    const bestOfferItems = allItems.filter(item => item.bestOfferEnabled)
     
-    // Match ItemBestOffer blocks which contain both Item info and BestOffer info
-    const itemBestOfferRegex = /<ItemBestOffer>([\s\S]*?)<\/ItemBestOffer>/gi
-    let itemBestOfferMatch
+    console.log('[v0] Found', allItems.length, 'total items,', bestOfferItems.length, 'with Best Offer enabled')
     
-    while ((itemBestOfferMatch = itemBestOfferRegex.exec(responseText)) !== null) {
-      const itemBestOfferXml = itemBestOfferMatch[1]
+    if (bestOfferItems.length === 0) {
+      return { success: true, offers: [], totalCount: 0 }
+    }
+    
+    // Step 2: For each item with Best Offer, call GetBestOffers
+    const allOffers: EbayOffer[] = []
+    
+    for (const item of bestOfferItems) {
+      console.log('[v0] Checking offers for item:', item.itemId, 'SKU:', item.sku, 'Title:', item.title.substring(0, 50))
       
-      // Extract Item details
-      const itemMatch = itemBestOfferXml.match(/<Item>([\s\S]*?)<\/Item>/i)
-      const itemXml = itemMatch ? itemMatch[1] : ''
-      
-      const getItemVal = (tag: string) => {
-        const r = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i')
-        const m = itemXml.match(r)
-        return m ? m[1].trim() : ''
-      }
-      
-      const itemId = getItemVal('ItemID')
-      const itemTitle = getItemVal('Title')
-      const itemSku = getItemVal('SKU') || null
-      
-      // Extract BestOffer details
-      const bestOfferMatch = itemBestOfferXml.match(/<BestOffer>([\s\S]*?)<\/BestOffer>/i)
-      if (bestOfferMatch) {
-        const offerXml = bestOfferMatch[1]
+      const offersRequestBody = useOAuth
+        ? `<?xml version="1.0" encoding="utf-8"?>
+<GetBestOffersRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <ItemID>${item.itemId}</ItemID>
+  <BestOfferStatus>All</BestOfferStatus>
+</GetBestOffersRequest>`
+        : `<?xml version="1.0" encoding="utf-8"?>
+<GetBestOffersRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <RequesterCredentials>
+    <eBayAuthToken>${ebayToken}</eBayAuthToken>
+  </RequesterCredentials>
+  <ItemID>${item.itemId}</ItemID>
+  <BestOfferStatus>All</BestOfferStatus>
+</GetBestOffersRequest>`
+
+      try {
+        const offersResponse = await fetch(getEbayEndpoint(), {
+          method: 'POST',
+          headers: buildEbayHeaders('GetBestOffers', accessToken),
+          body: offersRequestBody,
+        })
         
-        const getVal = (tag: string) => {
-          const r = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i')
-          const m = offerXml.match(r)
-          return m ? m[1].trim() : ''
+        const offersText = await offersResponse.text()
+        
+        if (offersText.includes('<Ack>Failure</Ack>')) {
+          // Item might not have any offers, continue to next
+          console.log('[v0] No offers or error for item:', item.itemId)
+          continue
         }
         
-        const getNestedVal = (parent: string, child: string) => {
-          const parentRegex = new RegExp(`<${parent}[^>]*>([\\s\\S]*?)</${parent}>`, 'i')
-          const parentMatch = offerXml.match(parentRegex)
-          if (!parentMatch) return ''
-          const childRegex = new RegExp(`<${child}[^>]*>([^<]*)</${child}>`, 'i')
-          const childMatch = parentMatch[1].match(childRegex)
-          return childMatch ? childMatch[1].trim() : ''
-        }
+        // Parse offers from this item
+        const offerRegex = /<BestOffer>([\s\S]*?)<\/BestOffer>/gi
+        let match
         
-        const offer: EbayOffer = {
-          offerId: getVal('BestOfferID'),
-          itemId: itemId,
-          itemTitle: itemTitle,
-          itemSku: itemSku,
-          offerPrice: parseFloat(getVal('Price') || '0'),
-          currency: 'USD',
-          quantity: parseInt(getVal('Quantity') || '1', 10),
-          buyerUserId: getNestedVal('Buyer', 'UserID'),
-          offerStatus: getVal('Status'),
-          expirationTime: getVal('ExpirationTime'),
-          createdTime: getVal('CreationTime'),
-          bestOfferCodeType: getVal('BestOfferCodeType'),
-          message: getVal('BuyerMessage') || undefined,
+        while ((match = offerRegex.exec(offersText)) !== null) {
+          const offerXml = match[1]
+          
+          const getVal = (tag: string) => {
+            const r = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i')
+            const m = offerXml.match(r)
+            return m ? m[1].trim() : ''
+          }
+          
+          const getNestedVal = (parent: string, child: string) => {
+            const parentRegex = new RegExp(`<${parent}[^>]*>([\\s\\S]*?)</${parent}>`, 'i')
+            const parentMatch = offerXml.match(parentRegex)
+            if (!parentMatch) return ''
+            const childRegex = new RegExp(`<${child}[^>]*>([^<]*)</${child}>`, 'i')
+            const childMatch = parentMatch[1].match(childRegex)
+            return childMatch ? childMatch[1].trim() : ''
+          }
+          
+          const offer: EbayOffer = {
+            offerId: getVal('BestOfferID'),
+            itemId: item.itemId,
+            itemTitle: item.title,
+            itemSku: item.sku,
+            offerPrice: parseFloat(getVal('Price') || '0'),
+            currency: 'USD',
+            quantity: parseInt(getVal('Quantity') || '1', 10),
+            buyerUserId: getNestedVal('Buyer', 'UserID'),
+            offerStatus: getVal('Status'),
+            expirationTime: getVal('ExpirationTime'),
+            createdTime: getVal('CreationTime'),
+            bestOfferCodeType: getVal('BestOfferCodeType'),
+            message: getVal('BuyerMessage') || undefined,
+          }
+          
+          if (offer.offerId) {
+            allOffers.push(offer)
+            console.log('[v0] Found offer:', offer.offerId, 'SKU:', item.sku, 'Price:', offer.offerPrice, 'Status:', offer.offerStatus)
+          }
         }
-        
-        if (offer.offerId) {
-          offers.push(offer)
-          console.log('[v0] Found offer:', offer.offerId, 'for item:', itemTitle, 'status:', offer.offerStatus)
-        }
+      } catch (itemError) {
+        console.log('[v0] Error fetching offers for item:', item.itemId, itemError)
+        continue
       }
     }
     
-    console.log('[v0] Parsed', offers.length, 'offers from BestOfferList')
+    console.log('[v0] Total offers found across all items:', allOffers.length)
     
-    return { success: true, offers, totalCount: offers.length }
+    return { success: true, offers: allOffers, totalCount: allOffers.length }
     
   } catch (error) {
-    console.log('[v0] BestOfferList error:', error)
+    console.log('[v0] GetEbayOffers error:', error)
     return {
       success: false,
       offers: [],
