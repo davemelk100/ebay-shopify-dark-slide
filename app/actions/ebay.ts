@@ -329,7 +329,7 @@ export interface EbayOffersResponse {
   error?: string
 }
 
-// Get Best Offers by iterating through all inventory items with Best Offer enabled
+// Get Best Offers by checking all inventory items
 export async function getEbayOffers(): Promise<EbayOffersResponse> {
   await getUserId()
   
@@ -351,8 +351,8 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
   }
 
   try {
-    // Step 1: Get all active listings to find items with Best Offer enabled
-    console.log('[v0] Fetching all inventory to find Best Offer items...')
+    // Step 1: Get all active listings
+    console.log('[v0] Fetching all inventory to check for Best Offers...')
     
     const inventoryRequestBody = useOAuth 
       ? `<?xml version="1.0" encoding="utf-8"?>
@@ -394,29 +394,32 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
       return { success: false, offers: [], totalCount: 0, error: errorMatch?.[1] || 'Failed to fetch inventory' }
     }
     
-    // Extract all items with Best Offer enabled
+    // Extract all items
     const allItems = extractAllItems(inventoryText)
-    const bestOfferItems = allItems.filter(item => item.bestOfferEnabled)
     
-    console.log('[v0] Found', allItems.length, 'total items,', bestOfferItems.length, 'with Best Offer enabled')
+    console.log('[v0] Found', allItems.length, 'total items, checking all for Best Offers...')
     
-    if (bestOfferItems.length === 0) {
+    if (allItems.length === 0) {
       return { success: true, offers: [], totalCount: 0 }
     }
     
-    // Step 2: For each item with Best Offer, call GetBestOffers
+    // Step 2: Call GetBestOffers for ALL items to find which ones have offers
+    // We'll batch this to avoid too many API calls - check items in parallel batches
     const allOffers: EbayOffer[] = []
+    const batchSize = 10 // Process 10 items at a time
     
-    for (const item of bestOfferItems) {
-      console.log('[v0] Checking offers for item:', item.itemId, 'SKU:', item.sku, 'Title:', item.title.substring(0, 50))
+    for (let i = 0; i < allItems.length; i += batchSize) {
+      const batch = allItems.slice(i, i + batchSize)
+      console.log('[v0] Checking batch', Math.floor(i / batchSize) + 1, 'of', Math.ceil(allItems.length / batchSize))
       
-      const offersRequestBody = useOAuth
-        ? `<?xml version="1.0" encoding="utf-8"?>
+      const batchPromises = batch.map(async (item) => {
+        const offersRequestBody = useOAuth
+          ? `<?xml version="1.0" encoding="utf-8"?>
 <GetBestOffersRequest xmlns="urn:ebay:apis:eBLBaseComponents">
   <ItemID>${item.itemId}</ItemID>
   <BestOfferStatus>All</BestOfferStatus>
 </GetBestOffersRequest>`
-        : `<?xml version="1.0" encoding="utf-8"?>
+          : `<?xml version="1.0" encoding="utf-8"?>
 <GetBestOffersRequest xmlns="urn:ebay:apis:eBLBaseComponents">
   <RequesterCredentials>
     <eBayAuthToken>${ebayToken}</eBayAuthToken>
@@ -425,68 +428,73 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
   <BestOfferStatus>All</BestOfferStatus>
 </GetBestOffersRequest>`
 
-      try {
-        const offersResponse = await fetch(getEbayEndpoint(), {
-          method: 'POST',
-          headers: buildEbayHeaders('GetBestOffers', accessToken),
-          body: offersRequestBody,
-        })
-        
-        const offersText = await offersResponse.text()
-        
-        if (offersText.includes('<Ack>Failure</Ack>')) {
-          // Item might not have any offers, continue to next
-          console.log('[v0] No offers or error for item:', item.itemId)
-          continue
+        try {
+          const offersResponse = await fetch(getEbayEndpoint(), {
+            method: 'POST',
+            headers: buildEbayHeaders('GetBestOffers', accessToken),
+            body: offersRequestBody,
+          })
+          
+          const offersText = await offersResponse.text()
+          
+          // Skip items that fail or have no best offer enabled
+          if (offersText.includes('<Ack>Failure</Ack>')) {
+            return []
+          }
+          
+          // Parse offers from this item
+          const itemOffers: EbayOffer[] = []
+          const offerRegex = /<BestOffer>([\s\S]*?)<\/BestOffer>/gi
+          let match
+          
+          while ((match = offerRegex.exec(offersText)) !== null) {
+            const offerXml = match[1]
+            
+            const getVal = (tag: string) => {
+              const r = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i')
+              const m = offerXml.match(r)
+              return m ? m[1].trim() : ''
+            }
+            
+            const getNestedVal = (parent: string, child: string) => {
+              const parentRegex = new RegExp(`<${parent}[^>]*>([\\s\\S]*?)</${parent}>`, 'i')
+              const parentMatch = offerXml.match(parentRegex)
+              if (!parentMatch) return ''
+              const childRegex = new RegExp(`<${child}[^>]*>([^<]*)</${child}>`, 'i')
+              const childMatch = parentMatch[1].match(childRegex)
+              return childMatch ? childMatch[1].trim() : ''
+            }
+            
+            const offer: EbayOffer = {
+              offerId: getVal('BestOfferID'),
+              itemId: item.itemId,
+              itemTitle: item.title,
+              itemSku: item.sku,
+              offerPrice: parseFloat(getVal('Price') || '0'),
+              currency: 'USD',
+              quantity: parseInt(getVal('Quantity') || '1', 10),
+              buyerUserId: getNestedVal('Buyer', 'UserID'),
+              offerStatus: getVal('Status'),
+              expirationTime: getVal('ExpirationTime'),
+              createdTime: getVal('CreationTime'),
+              bestOfferCodeType: getVal('BestOfferCodeType'),
+              message: getVal('BuyerMessage') || undefined,
+            }
+            
+            if (offer.offerId) {
+              itemOffers.push(offer)
+              console.log('[v0] Found offer:', offer.offerId, 'SKU:', item.sku, 'Price:', offer.offerPrice, 'Status:', offer.offerStatus)
+            }
+          }
+          
+          return itemOffers
+        } catch (itemError) {
+          return []
         }
-        
-        // Parse offers from this item
-        const offerRegex = /<BestOffer>([\s\S]*?)<\/BestOffer>/gi
-        let match
-        
-        while ((match = offerRegex.exec(offersText)) !== null) {
-          const offerXml = match[1]
-          
-          const getVal = (tag: string) => {
-            const r = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i')
-            const m = offerXml.match(r)
-            return m ? m[1].trim() : ''
-          }
-          
-          const getNestedVal = (parent: string, child: string) => {
-            const parentRegex = new RegExp(`<${parent}[^>]*>([\\s\\S]*?)</${parent}>`, 'i')
-            const parentMatch = offerXml.match(parentRegex)
-            if (!parentMatch) return ''
-            const childRegex = new RegExp(`<${child}[^>]*>([^<]*)</${child}>`, 'i')
-            const childMatch = parentMatch[1].match(childRegex)
-            return childMatch ? childMatch[1].trim() : ''
-          }
-          
-          const offer: EbayOffer = {
-            offerId: getVal('BestOfferID'),
-            itemId: item.itemId,
-            itemTitle: item.title,
-            itemSku: item.sku,
-            offerPrice: parseFloat(getVal('Price') || '0'),
-            currency: 'USD',
-            quantity: parseInt(getVal('Quantity') || '1', 10),
-            buyerUserId: getNestedVal('Buyer', 'UserID'),
-            offerStatus: getVal('Status'),
-            expirationTime: getVal('ExpirationTime'),
-            createdTime: getVal('CreationTime'),
-            bestOfferCodeType: getVal('BestOfferCodeType'),
-            message: getVal('BuyerMessage') || undefined,
-          }
-          
-          if (offer.offerId) {
-            allOffers.push(offer)
-            console.log('[v0] Found offer:', offer.offerId, 'SKU:', item.sku, 'Price:', offer.offerPrice, 'Status:', offer.offerStatus)
-          }
-        }
-      } catch (itemError) {
-        console.log('[v0] Error fetching offers for item:', item.itemId, itemError)
-        continue
-      }
+      })
+      
+      const batchResults = await Promise.all(batchPromises)
+      batchResults.forEach(offers => allOffers.push(...offers))
     }
     
     console.log('[v0] Total offers found across all items:', allOffers.length)
