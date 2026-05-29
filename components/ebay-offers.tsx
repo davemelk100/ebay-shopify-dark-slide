@@ -5,7 +5,7 @@ import { getEbayOffers, type EbayOffer } from '@/app/actions/ebay'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { RefreshCw, Clock, DollarSign, User, MessageSquare, AlertCircle, Bell } from 'lucide-react'
+import { RefreshCw, Clock, DollarSign, User, MessageSquare, AlertCircle, Bell, Gavel } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 
 export function EbayOffers() {
@@ -101,7 +101,10 @@ export function EbayOffers() {
     return () => clearInterval(interval)
   }, [autoRefresh, fetchOffers])
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status: string, offerType?: string) => {
+    if (offerType === 'bid') {
+      return <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 flex items-center gap-1"><Gavel className="h-3 w-3" />Auction Bid</Badge>
+    }
     switch (status?.toLowerCase()) {
       case 'pending':
         return <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">Pending</Badge>
@@ -113,6 +116,8 @@ export function EbayOffers() {
         return <Badge variant="outline" className="bg-gray-50 text-gray-700 border-gray-200">Expired</Badge>
       case 'countered':
         return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">Countered</Badge>
+      case 'active':
+        return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Active</Badge>
       default:
         return <Badge variant="outline">{status || 'Unknown'}</Badge>
     }
@@ -131,16 +136,22 @@ export function EbayOffers() {
                 <tspan fill="#86B817">y</tspan>
               </text>
             </svg>
-            Best Offers
+            Offers &amp; Bids
             {newOfferIds.size > 0 && (
               <Badge className="ml-2 bg-red-500 animate-pulse flex items-center gap-1">
                 <Bell className="h-3 w-3" />
                 {newOfferIds.size} New!
               </Badge>
             )}
-            {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending').length > 0 && (
+            {offers.filter(o => o.offerType === 'bid').length > 0 && (
+              <Badge className="ml-2 bg-purple-500 flex items-center gap-1">
+                <Gavel className="h-3 w-3" />
+                {offers.filter(o => o.offerType === 'bid').length} Bids
+              </Badge>
+            )}
+            {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length > 0 && (
               <Badge className="ml-2 bg-yellow-500">
-                {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending').length} Pending
+                {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length} Pending Offers
               </Badge>
             )}
           </CardTitle>
@@ -188,8 +199,8 @@ export function EbayOffers() {
         ) : offers.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <DollarSign className="h-12 w-12 mx-auto mb-3 opacity-50" />
-            <p>No Best Offers found</p>
-            <p className="text-sm">Offers from buyers will appear here in real-time</p>
+            <p>No offers or bids found</p>
+            <p className="text-sm">Offers and auction bids will appear here in real-time</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -204,13 +215,18 @@ export function EbayOffers() {
               >
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
-                    {getStatusBadge(offer.offerStatus)}
+                    {getStatusBadge(offer.offerStatus, offer.offerType)}
                     <span className="text-lg font-bold text-green-600">
                       ${offer.offerPrice.toFixed(2)}
                     </span>
                     {offer.quantity > 1 && (
                       <span className="text-sm text-muted-foreground">
                         x{offer.quantity}
+                      </span>
+                    )}
+                    {offer.offerType === 'bid' && offer.bidCount && (
+                      <span className="text-sm text-purple-600 font-medium">
+                        ({offer.bidCount} {offer.bidCount === 1 ? 'bid' : 'bids'})
                       </span>
                     )}
                   </div>
@@ -251,7 +267,7 @@ export function EbayOffers() {
                   )}
                 </div>
                 
-                {offer.offerStatus?.toLowerCase() === 'pending' && (
+                {offer.offerStatus?.toLowerCase() === 'pending' && offer.offerType !== 'bid' && (
                   <div className="flex flex-col gap-2">
                     <Button size="sm" className="bg-green-600 hover:bg-green-700" disabled>
                       Accept

@@ -319,6 +319,8 @@ export interface EbayOffer {
   expirationTime: string
   createdTime: string
   bestOfferCodeType: string
+  offerType: 'best_offer' | 'bid' // Distinguish between Best Offer and Auction Bid
+  bidCount?: number
   message?: string
 }
 
@@ -329,7 +331,73 @@ export interface EbayOffersResponse {
   error?: string
 }
 
-// Get Best Offers by checking all inventory items
+// Extract bids from auction listings in GetMyeBaySelling response
+function extractBidsFromInventory(xml: string): EbayOffer[] {
+  const bids: EbayOffer[] = []
+  
+  const itemRegex = /<Item>([\s\S]*?)<\/Item>/gi
+  let match
+  
+  while ((match = itemRegex.exec(xml)) !== null) {
+    const itemXml = match[1]
+    
+    const getVal = (tag: string) => {
+      const r = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i')
+      const m = itemXml.match(r)
+      return m ? m[1].trim() : ''
+    }
+    
+    const getNestedVal = (parent: string, child: string) => {
+      const parentRegex = new RegExp(`<${parent}[^>]*>([\\s\\S]*?)</${parent}>`, 'i')
+      const parentMatch = itemXml.match(parentRegex)
+      if (!parentMatch) return ''
+      const childRegex = new RegExp(`<${child}[^>]*>([^<]*)</${child}>`, 'i')
+      const childMatch = parentMatch[1].match(childRegex)
+      return childMatch ? childMatch[1].trim() : ''
+    }
+    
+    // Check if this is an auction listing with bids
+    const listingType = getVal('ListingType')
+    const bidCount = parseInt(getNestedVal('SellingStatus', 'BidCount') || '0', 10)
+    
+    // Only include auction items that have at least 1 bid
+    if ((listingType === 'Chinese' || listingType === 'Auction') && bidCount > 0) {
+      const itemId = getVal('ItemID')
+      const title = getVal('Title')
+      const sku = getVal('SKU') || null
+      const currentPrice = parseFloat(getNestedVal('SellingStatus', 'CurrentPrice') || '0')
+      const highBidder = getNestedVal('SellingStatus', 'HighBidder')
+      const highBidderUserId = highBidder ? (() => {
+        const userMatch = highBidder.match(/<UserID>([^<]+)<\/UserID>/i)
+        return userMatch ? userMatch[1] : ''
+      })() : ''
+      const endTime = getNestedVal('ListingDetails', 'EndTime') || getVal('EndTime')
+      
+      const bid: EbayOffer = {
+        offerId: `bid-${itemId}`, // Create a unique ID for the bid
+        itemId,
+        itemTitle: title,
+        itemSku: sku,
+        offerPrice: currentPrice,
+        currency: 'USD',
+        quantity: 1,
+        buyerUserId: highBidderUserId,
+        offerStatus: 'Active',
+        expirationTime: endTime,
+        createdTime: '', // Bids don't have a single creation time
+        bestOfferCodeType: 'Bid',
+        offerType: 'bid',
+        bidCount,
+      }
+      
+      bids.push(bid)
+    }
+  }
+  
+  return bids
+}
+
+// Get Best Offers and Bids by checking all inventory items
 export async function getEbayOffers(): Promise<EbayOffersResponse> {
   await getUserId()
   
@@ -397,7 +465,11 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     // Extract all items
     const allItems = extractAllItems(inventoryText)
     
-    console.log('[v0] Found', allItems.length, 'total items, checking all for Best Offers...')
+    // Extract bids from auction listings immediately from the inventory response
+    const auctionBids = extractBidsFromInventory(inventoryText)
+    console.log('[v0] Found', auctionBids.length, 'auction bids')
+    
+    console.log('[v0] Found', allItems.length, 'total items, checking for Best Offers...')
     
     if (allItems.length === 0) {
       return { success: true, offers: [], totalCount: 0 }
@@ -478,6 +550,7 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
               expirationTime: getVal('ExpirationTime'),
               createdTime: getVal('CreationTime'),
               bestOfferCodeType: getVal('BestOfferCodeType'),
+              offerType: 'best_offer',
               message: getVal('BuyerMessage') || undefined,
             }
             
@@ -497,9 +570,13 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
       batchResults.forEach(offers => allOffers.push(...offers))
     }
     
-    console.log('[v0] Total offers found across all items:', allOffers.length)
+    console.log('[v0] Total Best Offers found:', allOffers.length)
     
-    return { success: true, offers: allOffers, totalCount: allOffers.length }
+    // Combine Best Offers with Auction Bids
+    const combinedOffers = [...auctionBids, ...allOffers]
+    console.log('[v0] Total offers (bids + best offers):', combinedOffers.length)
+    
+    return { success: true, offers: combinedOffers, totalCount: combinedOffers.length }
     
   } catch (error) {
     console.log('[v0] GetEbayOffers error:', error)
