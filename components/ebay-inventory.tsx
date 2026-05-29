@@ -251,6 +251,11 @@ export function EbayInventory({ className }: EbayInventoryProps) {
                     <h4 className="font-medium text-sm truncate" title={item.title}>
                       {item.title}
                     </h4>
+                    {item.sku && (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        SKU: {item.sku}
+                      </p>
+                    )}
                     <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Tag className="h-3 w-3" />
