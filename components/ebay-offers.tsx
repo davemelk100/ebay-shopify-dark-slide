@@ -211,6 +211,14 @@ export function EbayOffers() {
                 {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length} Pending Offers
               </Badge>
             )}
+            {offers.length === 0 && (
+              <span className="text-sm font-normal text-muted-foreground ml-2">No offers or bids</span>
+            )}
+            {lastUpdated && (
+              <span className="text-xs font-normal text-muted-foreground ml-2">
+                Updated {formatDistanceToNow(lastUpdated, { addSuffix: true })}
+              </span>
+            )}
           </CardTitle>
           <div className="flex items-center gap-2">
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -233,11 +241,6 @@ export function EbayOffers() {
             </Button>
           </div>
         </div>
-        {lastUpdated && (
-          <p className="text-xs text-muted-foreground mt-1">
-            Last updated: {formatDistanceToNow(lastUpdated, { addSuffix: true })}
-          </p>
-        )}
       </CardHeader>
       <CardContent>
         {error ? (
@@ -248,12 +251,7 @@ export function EbayOffers() {
               <p className="text-sm">{error}</p>
             </div>
           </div>
-        ) : offers.length === 0 ? (
-          <div className="flex items-center justify-center gap-2 py-2 text-sm text-muted-foreground">
-            <DollarSign className="h-4 w-4 opacity-50" />
-            No offers or bids
-          </div>
-        ) : (
+        ) : offers.length === 0 ? null : (
           <>
             {totalPages > 1 && (
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4 pb-4 border-b">
