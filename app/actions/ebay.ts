@@ -337,12 +337,9 @@ function extractBidsFromInventory(xml: string): EbayOffer[] {
   
   const itemRegex = /<Item>([\s\S]*?)<\/Item>/gi
   let match
-  let itemCount = 0
-  let auctionCount = 0
   
   while ((match = itemRegex.exec(xml)) !== null) {
     const itemXml = match[1]
-    itemCount++
     
     const getVal = (tag: string) => {
       const r = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i')
@@ -362,18 +359,6 @@ function extractBidsFromInventory(xml: string): EbayOffer[] {
     // Check if this is an auction listing with bids
     const listingType = getVal('ListingType')
     const bidCount = parseInt(getNestedVal('SellingStatus', 'BidCount') || '0', 10)
-    const sku = getVal('SKU') || null
-    
-    // Log auction type items for debugging
-    if (listingType && listingType !== 'FixedPriceItem' && listingType !== 'StoresFixedPrice') {
-      auctionCount++
-      console.log('[v0] Found non-fixed-price item - SKU:', sku, 'ListingType:', listingType, 'BidCount:', bidCount)
-    }
-    
-    // Also check for items with bids regardless of listing type
-    if (bidCount > 0) {
-      console.log('[v0] Item has bids - SKU:', sku, 'ListingType:', listingType, 'BidCount:', bidCount)
-    }
     
     // Only include auction items that have at least 1 bid and haven't expired
     if ((listingType === 'Chinese' || listingType === 'Auction') && bidCount > 0) {
@@ -397,7 +382,7 @@ function extractBidsFromInventory(xml: string): EbayOffer[] {
       }
       
       const bid: EbayOffer = {
-        offerId: `bid-${itemId}`, // Create a unique ID for the bid
+        offerId: `bid-${itemId}`,
         itemId,
         itemTitle: title,
         itemSku: sku,
@@ -407,7 +392,7 @@ function extractBidsFromInventory(xml: string): EbayOffer[] {
         buyerUserId: highBidderUserId,
         offerStatus: 'Active',
         expirationTime: endTime,
-        createdTime: '', // Bids don't have a single creation time
+        createdTime: '',
         bestOfferCodeType: 'Bid',
         offerType: 'bid',
         bidCount,
@@ -416,8 +401,6 @@ function extractBidsFromInventory(xml: string): EbayOffer[] {
       bids.push(bid)
     }
   }
-  
-  console.log('[v0] Bid extraction complete - Total items:', itemCount, 'Auction items:', auctionCount, 'Bids found:', bids.length)
   
   return bids
 }
