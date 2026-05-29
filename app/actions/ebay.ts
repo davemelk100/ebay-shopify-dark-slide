@@ -310,6 +310,7 @@ export interface EbayOffer {
   offerId: string
   itemId: string
   itemTitle: string
+  itemSku: string | null
   offerPrice: number
   currency: string
   quantity: number
@@ -404,6 +405,10 @@ export async function getEbayOffers(itemId?: string): Promise<EbayOffersResponse
     const itemTitleMatch = responseText.match(/<Title>([^<]+)<\/Title>/i)
     const itemTitle = itemTitleMatch?.[1] || ''
     
+    // Get SKU from response
+    const itemSkuMatch = responseText.match(/<SKU>([^<]+)<\/SKU>/i)
+    const itemSku = itemSkuMatch?.[1] || null
+    
     // Get item ID from response if not provided
     const responseItemIdMatch = responseText.match(/<ItemID>([^<]+)<\/ItemID>/i)
     const responseItemId = itemId || responseItemIdMatch?.[1] || ''
@@ -430,6 +435,7 @@ export async function getEbayOffers(itemId?: string): Promise<EbayOffersResponse
         offerId: getVal('BestOfferID'),
         itemId: responseItemId,
         itemTitle: itemTitle,
+        itemSku: itemSku,
         offerPrice: parseFloat(getVal('Price') || '0'),
         currency: getVal('Price')?.match(/currencyID="([^"]+)"/)?.[1] || 'USD',
         quantity: parseInt(getVal('Quantity') || '1', 10),

@@ -209,6 +209,11 @@ export function EbayOffers() {
                   <h4 className="font-medium text-sm truncate" title={offer.itemTitle}>
                     {offer.itemTitle || `Item ${offer.itemId}`}
                   </h4>
+                  {offer.itemSku && (
+                    <p className="text-xs text-muted-foreground">
+                      SKU: {offer.itemSku}
+                    </p>
+                  )}
                   
                   <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1">
