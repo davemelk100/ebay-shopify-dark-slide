@@ -306,6 +306,161 @@ export async function getEbayInventory(pageNumber: number = 1, entriesPerPage: n
   }
 }
 
+export interface EbayOffer {
+  offerId: string
+  itemId: string
+  itemTitle: string
+  offerPrice: number
+  currency: string
+  quantity: number
+  buyerUserId: string
+  offerStatus: string
+  expirationTime: string
+  createdTime: string
+  bestOfferCodeType: string
+  message?: string
+}
+
+export interface EbayOffersResponse {
+  success: boolean
+  offers: EbayOffer[]
+  totalCount: number
+  error?: string
+}
+
+// Get Best Offers for all items or a specific item
+export async function getEbayOffers(itemId?: string): Promise<EbayOffersResponse> {
+  await getUserId()
+  
+  const ebayToken = process.env.EBAY_AUTH_TOKEN
+  
+  if (!ebayToken) {
+    return { success: false, offers: [], totalCount: 0, error: 'EBAY_AUTH_TOKEN not configured' }
+  }
+  
+  const useOAuth = isOAuthToken(ebayToken)
+  
+  let accessToken: string | undefined
+  if (useOAuth) {
+    const freshToken = await getValidAccessToken()
+    if (!freshToken) {
+      return { success: false, offers: [], totalCount: 0, error: 'Failed to refresh eBay access token' }
+    }
+    accessToken = freshToken
+  }
+  
+  // Use GetBestOffers API - if no itemId, we need to get offers from GetMyeBaySelling
+  const requestBody = useOAuth
+    ? `<?xml version="1.0" encoding="utf-8"?>
+<GetBestOffersRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  ${itemId ? `<ItemID>${itemId}</ItemID>` : ''}
+  <BestOfferStatus>All</BestOfferStatus>
+  <Pagination>
+    <EntriesPerPage>100</EntriesPerPage>
+    <PageNumber>1</PageNumber>
+  </Pagination>
+</GetBestOffersRequest>`
+    : `<?xml version="1.0" encoding="utf-8"?>
+<GetBestOffersRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <RequesterCredentials>
+    <eBayAuthToken>${ebayToken}</eBayAuthToken>
+  </RequesterCredentials>
+  ${itemId ? `<ItemID>${itemId}</ItemID>` : ''}
+  <BestOfferStatus>All</BestOfferStatus>
+  <Pagination>
+    <EntriesPerPage>100</EntriesPerPage>
+    <PageNumber>1</PageNumber>
+  </Pagination>
+</GetBestOffersRequest>`
+
+  try {
+    console.log('[v0] Fetching eBay Best Offers...')
+    
+    const response = await fetch(getEbayEndpoint(), {
+      method: 'POST',
+      headers: buildEbayHeaders('GetBestOffers', accessToken),
+      body: requestBody,
+    })
+    
+    const responseText = await response.text()
+    
+    console.log('[v0] GetBestOffers response status:', response.status)
+    console.log('[v0] GetBestOffers response (first 1000 chars):', responseText.substring(0, 1000))
+    
+    if (responseText.includes('<Ack>Failure</Ack>')) {
+      const errorMatch = responseText.match(/<LongMessage>([^<]+)<\/LongMessage>/)
+      const shortErrorMatch = responseText.match(/<ShortMessage>([^<]+)<\/ShortMessage>/)
+      const error = errorMatch?.[1] || shortErrorMatch?.[1] || 'Unknown eBay API error'
+      console.log('[v0] GetBestOffers error:', error)
+      return { success: false, offers: [], totalCount: 0, error }
+    }
+    
+    // Parse offers
+    const offers: EbayOffer[] = []
+    const offerRegex = /<BestOffer>([\s\S]*?)<\/BestOffer>/gi
+    let match
+    
+    // Get item title from response
+    const itemTitleMatch = responseText.match(/<Title>([^<]+)<\/Title>/i)
+    const itemTitle = itemTitleMatch?.[1] || ''
+    
+    // Get item ID from response if not provided
+    const responseItemIdMatch = responseText.match(/<ItemID>([^<]+)<\/ItemID>/i)
+    const responseItemId = itemId || responseItemIdMatch?.[1] || ''
+    
+    while ((match = offerRegex.exec(responseText)) !== null) {
+      const offerXml = match[1]
+      
+      const getVal = (tag: string) => {
+        const r = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i')
+        const m = offerXml.match(r)
+        return m ? m[1].trim() : ''
+      }
+      
+      const getNestedVal = (parent: string, child: string) => {
+        const parentRegex = new RegExp(`<${parent}[^>]*>([\\s\\S]*?)</${parent}>`, 'i')
+        const parentMatch = offerXml.match(parentRegex)
+        if (!parentMatch) return ''
+        const childRegex = new RegExp(`<${child}[^>]*>([^<]*)</${child}>`, 'i')
+        const childMatch = parentMatch[1].match(childRegex)
+        return childMatch ? childMatch[1].trim() : ''
+      }
+      
+      const offer: EbayOffer = {
+        offerId: getVal('BestOfferID'),
+        itemId: responseItemId,
+        itemTitle: itemTitle,
+        offerPrice: parseFloat(getVal('Price') || '0'),
+        currency: getVal('Price')?.match(/currencyID="([^"]+)"/)?.[1] || 'USD',
+        quantity: parseInt(getVal('Quantity') || '1', 10),
+        buyerUserId: getNestedVal('Buyer', 'UserID'),
+        offerStatus: getVal('Status'),
+        expirationTime: getVal('ExpirationTime'),
+        createdTime: getVal('CreationTime'),
+        bestOfferCodeType: getVal('BestOfferCodeType'),
+        message: getVal('BuyerMessage') || undefined,
+      }
+      
+      if (offer.offerId) {
+        offers.push(offer)
+      }
+    }
+    
+    console.log('[v0] Parsed', offers.length, 'offers')
+    
+    return { success: true, offers, totalCount: offers.length }
+    
+  } catch (error) {
+    console.log('[v0] GetBestOffers error:', error)
+    return {
+      success: false,
+      offers: [],
+      totalCount: 0,
+      error: error instanceof Error ? error.message : 'Network error fetching offers'
+    }
+  }
+}
+
 // Get a single item's details
 export async function getEbayItem(itemId: string): Promise<{ success: boolean; item?: EbayListing; error?: string }> {
   await getUserId()

@@ -11,6 +11,7 @@ import { AuditHistory } from '@/components/audit-history'
 import { PublishControl } from '@/components/publish-control'
 import { DashboardHeader } from '@/components/dashboard-header'
 import { EbayInventory } from '@/components/ebay-inventory'
+import { EbayOffers } from '@/components/ebay-offers'
 import { ShopifyInventory } from '@/components/shopify-inventory'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getAuditLogs, exportAuditLogs } from '@/app/actions/rules'
@@ -78,7 +79,10 @@ export default async function DashboardPage() {
           </TabsContent>
 
           <TabsContent value="ebay">
-            <EbayInventory />
+            <div className="space-y-6">
+              <EbayOffers />
+              <EbayInventory />
+            </div>
           </TabsContent>
 
           <TabsContent value="shopify">

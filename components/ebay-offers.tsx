@@ -1,0 +1,207 @@
+'use client'
+
+import { useState, useEffect, useCallback } from 'react'
+import { getEbayOffers, type EbayOffer } from '@/app/actions/ebay'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { RefreshCw, Clock, DollarSign, User, MessageSquare, AlertCircle } from 'lucide-react'
+import { formatDistanceToNow } from 'date-fns'
+
+export function EbayOffers() {
+  const [offers, setOffers] = useState<EbayOffer[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
+  const [autoRefresh, setAutoRefresh] = useState(true)
+
+  const fetchOffers = useCallback(async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      const result = await getEbayOffers()
+      
+      if (result.success) {
+        setOffers(result.offers)
+        setLastUpdated(new Date())
+      } else {
+        setError(result.error || 'Failed to fetch offers')
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchOffers()
+  }, [fetchOffers])
+
+  // Auto-refresh every 30 seconds
+  useEffect(() => {
+    if (!autoRefresh) return
+    
+    const interval = setInterval(() => {
+      fetchOffers()
+    }, 30000)
+    
+    return () => clearInterval(interval)
+  }, [autoRefresh, fetchOffers])
+
+  const getStatusBadge = (status: string) => {
+    switch (status?.toLowerCase()) {
+      case 'pending':
+        return <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">Pending</Badge>
+      case 'accepted':
+        return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Accepted</Badge>
+      case 'declined':
+        return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">Declined</Badge>
+      case 'expired':
+        return <Badge variant="outline" className="bg-gray-50 text-gray-700 border-gray-200">Expired</Badge>
+      case 'countered':
+        return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">Countered</Badge>
+      default:
+        return <Badge variant="outline">{status || 'Unknown'}</Badge>
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="flex items-center gap-2">
+            <svg className="h-6 w-auto" viewBox="0 0 300 120" xmlns="http://www.w3.org/2000/svg">
+              <text x="0" y="85" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="90">
+                <tspan fill="#E53238">e</tspan>
+                <tspan fill="#0064D2">b</tspan>
+                <tspan fill="#F5AF02">a</tspan>
+                <tspan fill="#86B817">y</tspan>
+              </text>
+            </svg>
+            Best Offers
+            {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending').length > 0 && (
+              <Badge className="ml-2 bg-yellow-500">
+                {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending').length} Pending
+              </Badge>
+            )}
+          </CardTitle>
+          <div className="flex items-center gap-2">
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={autoRefresh}
+                onChange={(e) => setAutoRefresh(e.target.checked)}
+                className="rounded"
+              />
+              Auto-refresh
+            </label>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={fetchOffers}
+              disabled={loading}
+            >
+              <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          </div>
+        </div>
+        {lastUpdated && (
+          <p className="text-xs text-muted-foreground mt-1">
+            Last updated: {formatDistanceToNow(lastUpdated, { addSuffix: true })}
+          </p>
+        )}
+      </CardHeader>
+      <CardContent>
+        {error ? (
+          <div className="flex items-center gap-2 p-4 bg-destructive/10 text-destructive rounded-lg">
+            <AlertCircle className="h-5 w-5" />
+            <div>
+              <p className="font-medium">Error fetching offers</p>
+              <p className="text-sm">{error}</p>
+            </div>
+          </div>
+        ) : loading && offers.length === 0 ? (
+          <div className="flex items-center justify-center py-8">
+            <RefreshCw className="h-6 w-6 animate-spin text-muted-foreground" />
+            <span className="ml-2 text-muted-foreground">Loading offers...</span>
+          </div>
+        ) : offers.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            <DollarSign className="h-12 w-12 mx-auto mb-3 opacity-50" />
+            <p>No Best Offers found</p>
+            <p className="text-sm">Offers from buyers will appear here in real-time</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {offers.map((offer) => (
+              <div
+                key={offer.offerId}
+                className="flex items-start gap-4 p-4 border rounded-lg hover:bg-muted/50 transition-colors"
+              >
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    {getStatusBadge(offer.offerStatus)}
+                    <span className="text-lg font-bold text-green-600">
+                      ${offer.offerPrice.toFixed(2)}
+                    </span>
+                    {offer.quantity > 1 && (
+                      <span className="text-sm text-muted-foreground">
+                        x{offer.quantity}
+                      </span>
+                    )}
+                  </div>
+                  
+                  <h4 className="font-medium text-sm truncate" title={offer.itemTitle}>
+                    {offer.itemTitle || `Item ${offer.itemId}`}
+                  </h4>
+                  
+                  <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1">
+                      <User className="h-3 w-3" />
+                      {offer.buyerUserId || 'Unknown Buyer'}
+                    </span>
+                    {offer.createdTime && (
+                      <span className="flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {formatDistanceToNow(new Date(offer.createdTime), { addSuffix: true })}
+                      </span>
+                    )}
+                    {offer.expirationTime && (
+                      <span className="flex items-center gap-1 text-orange-600">
+                        <Clock className="h-3 w-3" />
+                        Expires {formatDistanceToNow(new Date(offer.expirationTime), { addSuffix: true })}
+                      </span>
+                    )}
+                  </div>
+                  
+                  {offer.message && (
+                    <div className="mt-2 p-2 bg-muted rounded text-sm flex items-start gap-2">
+                      <MessageSquare className="h-4 w-4 mt-0.5 shrink-0" />
+                      <p className="italic">&quot;{offer.message}&quot;</p>
+                    </div>
+                  )}
+                </div>
+                
+                {offer.offerStatus?.toLowerCase() === 'pending' && (
+                  <div className="flex flex-col gap-2">
+                    <Button size="sm" className="bg-green-600 hover:bg-green-700">
+                      Accept
+                    </Button>
+                    <Button size="sm" variant="outline">
+                      Counter
+                    </Button>
+                    <Button size="sm" variant="outline" className="text-red-600 hover:text-red-700">
+                      Decline
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
