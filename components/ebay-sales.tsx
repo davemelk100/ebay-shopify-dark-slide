@@ -188,15 +188,14 @@ export function EbaySales() {
             </Button>
           </div>
         ) : loading && sales.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            <RefreshCw className="h-8 w-8 mx-auto mb-2 animate-spin" />
-            <p>Loading recent sales...</p>
+          <div className="flex items-center justify-center py-4">
+            <RefreshCw className="h-5 w-5 animate-spin text-muted-foreground" />
+            <span className="ml-2 text-muted-foreground text-sm">Loading sales...</span>
           </div>
         ) : sales.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            <ShoppingCart className="h-12 w-12 mx-auto mb-3 opacity-50" />
-            <p>No recent sales found</p>
-            <p className="text-sm">Sales from the last 30 days will appear here</p>
+          <div className="text-center py-4 text-muted-foreground">
+            <ShoppingCart className="h-8 w-8 mx-auto mb-2 opacity-50" />
+            <p className="text-sm">No recent sales found</p>
           </div>
         ) : (
           <>
