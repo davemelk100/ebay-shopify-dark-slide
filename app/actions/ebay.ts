@@ -33,8 +33,8 @@ async function getUserId() {
   return session.user.id
 }
 
-function buildEbayHeaders(callName: string) {
-  return {
+function buildEbayHeaders(callName: string, useOAuth: boolean = false) {
+  const baseHeaders: Record<string, string> = {
     'Content-Type': 'text/xml',
     'X-EBAY-API-SITEID': process.env.EBAY_SITE_ID || '0',
     'X-EBAY-API-COMPATIBILITY-LEVEL': process.env.EBAY_COMPAT_LEVEL || '967',
@@ -43,6 +43,18 @@ function buildEbayHeaders(callName: string) {
     'X-EBAY-API-DEV-NAME': process.env.EBAY_DEV_ID || '',
     'X-EBAY-API-CERT-NAME': process.env.EBAY_CERT_ID || '',
   }
+  
+  // If using OAuth token, add IAF header instead of XML token
+  if (useOAuth) {
+    baseHeaders['X-EBAY-API-IAF-TOKEN'] = process.env.EBAY_AUTH_TOKEN || ''
+  }
+  
+  return baseHeaders
+}
+
+// Detect if token is OAuth (starts with v^1) or Auth'n'Auth (longer base64)
+function isOAuthToken(token: string): boolean {
+  return token.startsWith('v^1') || token.startsWith('v^2')
 }
 
 function getEbayEndpoint() {
@@ -131,7 +143,23 @@ export async function getEbayInventory(pageNumber: number = 1, entriesPerPage: n
     return { success: false, items: [], totalCount: 0, error: 'EBAY_AUTH_TOKEN not configured' }
   }
   
-  const requestBody = `<?xml version="1.0" encoding="utf-8"?>
+  const useOAuth = isOAuthToken(ebayToken)
+  
+  // For OAuth tokens, don't include RequesterCredentials in XML - use header instead
+  const requestBody = useOAuth 
+    ? `<?xml version="1.0" encoding="utf-8"?>
+<GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <ActiveList>
+    <Include>true</Include>
+    <Pagination>
+      <EntriesPerPage>${entriesPerPage}</EntriesPerPage>
+      <PageNumber>${pageNumber}</PageNumber>
+    </Pagination>
+    <Sort>TimeLeft</Sort>
+  </ActiveList>
+  <DetailLevel>ReturnAll</DetailLevel>
+</GetMyeBaySellingRequest>`
+    : `<?xml version="1.0" encoding="utf-8"?>
 <GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
   <RequesterCredentials>
     <eBayAuthToken>${ebayToken}</eBayAuthToken>
@@ -149,10 +177,11 @@ export async function getEbayInventory(pageNumber: number = 1, entriesPerPage: n
 
   try {
     console.log('[v0] Fetching eBay inventory from:', getEbayEndpoint())
+    console.log('[v0] Using OAuth token:', useOAuth)
     
     const response = await fetch(getEbayEndpoint(), {
       method: 'POST',
-      headers: buildEbayHeaders('GetMyeBaySelling'),
+      headers: buildEbayHeaders('GetMyeBaySelling', useOAuth),
       body: requestBody,
     })
     
@@ -202,7 +231,15 @@ export async function getEbayItem(itemId: string): Promise<{ success: boolean; i
     return { success: false, error: 'EBAY_AUTH_TOKEN not configured' }
   }
   
-  const requestBody = `<?xml version="1.0" encoding="utf-8"?>
+  const useOAuth = isOAuthToken(ebayToken)
+  
+  const requestBody = useOAuth
+    ? `<?xml version="1.0" encoding="utf-8"?>
+<GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <ItemID>${itemId}</ItemID>
+  <DetailLevel>ReturnAll</DetailLevel>
+</GetItemRequest>`
+    : `<?xml version="1.0" encoding="utf-8"?>
 <GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents">
   <RequesterCredentials>
     <eBayAuthToken>${ebayToken}</eBayAuthToken>
@@ -214,7 +251,7 @@ export async function getEbayItem(itemId: string): Promise<{ success: boolean; i
   try {
     const response = await fetch(getEbayEndpoint(), {
       method: 'POST',
-      headers: buildEbayHeaders('GetItem'),
+      headers: buildEbayHeaders('GetItem', useOAuth),
       body: requestBody,
     })
     
