@@ -65,12 +65,10 @@ export async function getShopifyProducts(first: number = 25, after?: string): Pr
     return { success: false, products: [], error: 'Shopify credentials not configured' }
   }
   
-  const { shopDomain, apiKey, apiSecretKey } = credentials
-  
-  // Use Basic Auth with API key and secret for private apps
-  const basicAuth = Buffer.from(`${apiKey}:${apiSecretKey}`).toString('base64')
+  const { shopDomain, apiSecretKey } = credentials
   
   // Use Shopify Admin API with GraphQL
+  // The API secret key (shpss_) is used as the access token for custom apps
   const query = `
     query getProducts($first: Int!, $after: String) {
       products(first: $first, after: $after) {
@@ -126,7 +124,7 @@ export async function getShopifyProducts(first: number = 25, after?: string): Pr
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Basic ${basicAuth}`,
+        'X-Shopify-Access-Token': apiSecretKey,
       },
       body: JSON.stringify({
         query,
@@ -208,8 +206,7 @@ export async function getShopifyProduct(productId: string): Promise<{ success: b
     return { success: false, error: 'Shopify credentials not configured' }
   }
   
-  const { shopDomain, apiKey, apiSecretKey } = credentials
-  const basicAuth = Buffer.from(`${apiKey}:${apiSecretKey}`).toString('base64')
+  const { shopDomain, apiSecretKey } = credentials
   
   const query = `
     query getProduct($id: ID!) {
@@ -254,7 +251,7 @@ export async function getShopifyProduct(productId: string): Promise<{ success: b
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Basic ${basicAuth}`,
+        'X-Shopify-Access-Token': apiSecretKey,
       },
       body: JSON.stringify({
         query,
