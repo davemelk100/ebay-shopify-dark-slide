@@ -237,17 +237,18 @@ export function EbayOffers() {
           </div>
         </div>
       </CardHeader>
-      <CardContent>
-        {error ? (
-          <div className="flex items-center gap-2 p-4 bg-destructive/10 text-destructive rounded-lg">
-            <AlertCircle className="h-5 w-5" />
-            <div>
-              <p className="font-medium">Error fetching offers</p>
-              <p className="text-sm">{error}</p>
+      {(error || offers.length > 0) && (
+        <CardContent>
+          {error ? (
+            <div className="flex items-center gap-2 p-4 bg-destructive/10 text-destructive rounded-lg">
+              <AlertCircle className="h-5 w-5" />
+              <div>
+                <p className="font-medium">Error fetching offers</p>
+                <p className="text-sm">{error}</p>
+              </div>
             </div>
-          </div>
-        ) : offers.length === 0 ? null : (
-          <>
+          ) : (
+            <>
             {totalPages > 1 && (
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4 pb-4 border-b">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -429,7 +430,8 @@ export function EbayOffers() {
             </div>
           </>
         )}
-      </CardContent>
+        </CardContent>
+      )}
     </Card>
   )
 }
