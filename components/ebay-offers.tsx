@@ -214,11 +214,6 @@ export function EbayOffers() {
             {offers.length === 0 && (
               <span className="text-sm font-normal text-muted-foreground ml-2">No offers or bids</span>
             )}
-            {lastUpdated && (
-              <span className="text-xs font-normal text-muted-foreground ml-2">
-                Updated {formatDistanceToNow(lastUpdated, { addSuffix: true })}
-              </span>
-            )}
           </CardTitle>
           <div className="flex items-center gap-2">
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
