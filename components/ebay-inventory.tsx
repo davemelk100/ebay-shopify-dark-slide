@@ -138,78 +138,8 @@ export function EbayInventory({ className }: EbayInventoryProps) {
           </div>
         ) : (
           <>
-            <div className="space-y-3">
-              {items.map((item) => (
-                <div
-                  key={item.itemId}
-                  className="flex items-center gap-4 p-3 border rounded-lg hover:bg-muted/50 transition-colors"
-                >
-                  {item.pictureUrl ? (
-                    <img
-                      src={item.pictureUrl}
-                      alt={item.title}
-                      className="h-16 w-16 object-cover rounded"
-                      onError={(e) => {
-                        e.currentTarget.src = ''
-                        e.currentTarget.className = 'hidden'
-                      }}
-                    />
-                  ) : (
-                    <div className="h-16 w-16 bg-muted rounded flex items-center justify-center">
-                      <Package className="h-6 w-6 text-muted-foreground" />
-                    </div>
-                  )}
-                  
-                  <div className="flex-1 min-w-0">
-                    <h4 className="font-medium text-sm truncate" title={item.title}>
-                      {item.title}
-                    </h4>
-                    <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1">
-                        <Tag className="h-3 w-3" />
-                        ${item.currentPrice.toFixed(2)}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Eye className="h-3 w-3" />
-                        {item.watchCount} watching
-                      </span>
-                      <span>
-                        Qty: {item.quantity - item.quantitySold} / {item.quantity}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 mt-1">
-                      {item.bestOfferEnabled ? (
-                        <Badge variant="default" className="text-xs h-5">
-                          <CheckCircle2 className="h-3 w-3 mr-1" />
-                          Best Offer
-                        </Badge>
-                      ) : (
-                        <Badge variant="secondary" className="text-xs h-5">
-                          No Best Offer
-                        </Badge>
-                      )}
-                      <Badge variant="outline" className="text-xs h-5">
-                        {item.listingType}
-                      </Badge>
-                    </div>
-                  </div>
-                  
-                  <a
-                    href={item.viewItemUrl || `https://www.ebay.com/itm/${item.itemId}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="shrink-0"
-                  >
-                    <Button variant="ghost" size="sm">
-                      <ExternalLink className="h-4 w-4" />
-                    </Button>
-                  </a>
-                </div>
-              ))}
-            </div>
-
             {totalPages > 1 && (
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-4 pt-4 border-t">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4 pb-4 border-b">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <span>Show</span>
                   <Select value={String(entriesPerPage)} onValueChange={handleEntriesPerPageChange}>
@@ -287,6 +217,76 @@ export function EbayInventory({ className }: EbayInventoryProps) {
                 </div>
               </div>
             )}
+
+            <div className="space-y-3">
+              {items.map((item) => (
+                <div
+                  key={item.itemId}
+                  className="flex items-center gap-4 p-3 border rounded-lg hover:bg-muted/50 transition-colors"
+                >
+                  {item.pictureUrl ? (
+                    <img
+                      src={item.pictureUrl}
+                      alt={item.title}
+                      className="h-16 w-16 object-cover rounded"
+                      onError={(e) => {
+                        e.currentTarget.src = ''
+                        e.currentTarget.className = 'hidden'
+                      }}
+                    />
+                  ) : (
+                    <div className="h-16 w-16 bg-muted rounded flex items-center justify-center">
+                      <Package className="h-6 w-6 text-muted-foreground" />
+                    </div>
+                  )}
+                  
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-medium text-sm truncate" title={item.title}>
+                      {item.title}
+                    </h4>
+                    <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <Tag className="h-3 w-3" />
+                        ${item.currentPrice.toFixed(2)}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Eye className="h-3 w-3" />
+                        {item.watchCount} watching
+                      </span>
+                      <span>
+                        Qty: {item.quantity - item.quantitySold} / {item.quantity}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 mt-1">
+                      {item.bestOfferEnabled ? (
+                        <Badge variant="default" className="text-xs h-5">
+                          <CheckCircle2 className="h-3 w-3 mr-1" />
+                          Best Offer
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary" className="text-xs h-5">
+                          No Best Offer
+                        </Badge>
+                      )}
+                      <Badge variant="outline" className="text-xs h-5">
+                        {item.listingType}
+                      </Badge>
+                    </div>
+                  </div>
+                  
+                  <a
+                    href={item.viewItemUrl || `https://www.ebay.com/itm/${item.itemId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="shrink-0"
+                  >
+                    <Button variant="ghost" size="sm">
+                      <ExternalLink className="h-4 w-4" />
+                    </Button>
+                  </a>
+                </div>
+              ))}
+            </div>
           </>
         )}
       </CardContent>
