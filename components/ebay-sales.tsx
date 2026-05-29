@@ -5,7 +5,7 @@ import { getEbaySales, type EbaySale } from '@/app/actions/ebay'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { RefreshCw, Clock, DollarSign, User, ShoppingCart, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
+import { RefreshCw, Clock, DollarSign, User, ShoppingCart, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -290,10 +290,40 @@ export function EbaySales() {
                       : 'hover:bg-muted/50'
                   }`}
                 >
+                  <div className="flex items-start gap-3 mb-3">
+                    {sale.pictureUrl ? (
+                      <img
+                        src={sale.pictureUrl}
+                        alt={sale.title}
+                        className="h-16 w-16 object-cover rounded shrink-0"
+                        onError={(e) => {
+                          e.currentTarget.src = ''
+                          e.currentTarget.className = 'hidden'
+                        }}
+                      />
+                    ) : (
+                      <div className="h-16 w-16 bg-muted rounded flex items-center justify-center shrink-0">
+                        <Package className="h-6 w-6 text-muted-foreground" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                          Sold
+                        </Badge>
+                      </div>
+                      <h4 className="font-medium text-sm line-clamp-2" title={sale.title}>
+                        {sale.title}
+                      </h4>
+                      {sale.sku && (
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          SKU: {sale.sku}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  
                   <div className="flex items-center gap-2 mb-2">
-                    <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-                      Sold
-                    </Badge>
                     <span className="text-lg font-bold text-green-600">
                       ${sale.salePrice.toFixed(2)}
                     </span>
@@ -303,15 +333,6 @@ export function EbaySales() {
                       </span>
                     )}
                   </div>
-                  
-                  <h4 className="font-medium text-sm line-clamp-2 mb-1" title={sale.title}>
-                    {sale.title}
-                  </h4>
-                  {sale.sku && (
-                    <p className="text-xs text-muted-foreground mb-2">
-                      SKU: {sale.sku}
-                    </p>
-                  )}
                   
                   <div className="flex flex-col gap-1 mt-auto text-xs text-muted-foreground">
                     {sale.buyerUserId && (

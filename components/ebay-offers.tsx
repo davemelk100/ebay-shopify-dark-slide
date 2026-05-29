@@ -5,7 +5,7 @@ import { getEbayOffers, type EbayOffer } from '@/app/actions/ebay'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { RefreshCw, Clock, DollarSign, User, MessageSquare, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
+import { RefreshCw, Clock, DollarSign, User, MessageSquare, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -351,8 +351,38 @@ export function EbayOffers() {
                     : 'hover:bg-muted/50'
                 }`}
               >
+                <div className="flex items-start gap-3 mb-3">
+                  {offer.itemPictureUrl ? (
+                    <img
+                      src={offer.itemPictureUrl}
+                      alt={offer.itemTitle}
+                      className="h-16 w-16 object-cover rounded shrink-0"
+                      onError={(e) => {
+                        e.currentTarget.src = ''
+                        e.currentTarget.className = 'hidden'
+                      }}
+                    />
+                  ) : (
+                    <div className="h-16 w-16 bg-muted rounded flex items-center justify-center shrink-0">
+                      <Package className="h-6 w-6 text-muted-foreground" />
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      {getStatusBadge(offer.offerStatus, offer.offerType)}
+                    </div>
+                    <h4 className="font-medium text-sm line-clamp-2" title={offer.itemTitle}>
+                      {offer.itemTitle || `Item ${offer.itemId}`}
+                    </h4>
+                    {offer.itemSku && (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        SKU: {offer.itemSku}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                
                 <div className="flex items-center gap-2 mb-2">
-                  {getStatusBadge(offer.offerStatus, offer.offerType)}
                   <span className="text-lg font-bold text-green-600">
                     ${offer.offerPrice.toFixed(2)}
                   </span>
@@ -361,22 +391,12 @@ export function EbayOffers() {
                       x{offer.quantity}
                     </span>
                   )}
+                  {offer.offerType === 'bid' && offer.bidCount && (
+                    <span className="text-sm text-purple-600 font-medium">
+                      ({offer.bidCount} {offer.bidCount === 1 ? 'bid' : 'bids'})
+                    </span>
+                  )}
                 </div>
-                
-                {offer.offerType === 'bid' && offer.bidCount && (
-                  <span className="text-sm text-purple-600 font-medium mb-2">
-                    ({offer.bidCount} {offer.bidCount === 1 ? 'bid' : 'bids'})
-                  </span>
-                )}
-                
-                <h4 className="font-medium text-sm line-clamp-2 mb-1" title={offer.itemTitle}>
-                  {offer.itemTitle || `Item ${offer.itemId}`}
-                </h4>
-                {offer.itemSku && (
-                  <p className="text-xs text-muted-foreground mb-2">
-                    SKU: {offer.itemSku}
-                  </p>
-                )}
                 
                 <div className="flex flex-col gap-1 mt-auto text-xs text-muted-foreground">
                   <span className="flex items-center gap-1">

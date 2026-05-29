@@ -311,6 +311,7 @@ export interface EbayOffer {
   itemId: string
   itemTitle: string
   itemSku: string | null
+  itemPictureUrl: string | null
   offerPrice: number
   currency: string
   quantity: number
@@ -365,6 +366,9 @@ function extractBidsFromInventory(xml: string): EbayOffer[] {
       const itemId = getVal('ItemID')
       const title = getVal('Title')
       const sku = getVal('SKU') || null
+      const pictureMatch = itemXml.match(/<GalleryURL>([^<]+)<\/GalleryURL>/i) ||
+                          itemXml.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
+      const pictureUrl = pictureMatch ? pictureMatch[1] : null
       const currentPrice = parseFloat(getNestedVal('SellingStatus', 'CurrentPrice') || '0')
       const highBidder = getNestedVal('SellingStatus', 'HighBidder')
       const highBidderUserId = highBidder ? (() => {
@@ -386,6 +390,7 @@ function extractBidsFromInventory(xml: string): EbayOffer[] {
         itemId,
         itemTitle: title,
         itemSku: sku,
+        itemPictureUrl: pictureUrl,
         offerPrice: currentPrice,
         currency: 'USD',
         quantity: 1,
@@ -550,6 +555,7 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
               itemId: item.itemId,
               itemTitle: item.title,
               itemSku: item.sku,
+              itemPictureUrl: item.pictureUrl,
               offerPrice: parseFloat(getVal('Price') || '0'),
               currency: 'USD',
               quantity: parseInt(getVal('Quantity') || '1', 10),
