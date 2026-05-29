@@ -5,7 +5,7 @@ import { getShopifyProducts, type ShopifyProduct } from '@/app/actions/shopify'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, RefreshCw, ExternalLink, Package, ShoppingBag } from 'lucide-react'
+import { Loader2, RefreshCw, ExternalLink, Package, ShoppingBag, WifiOff, AlertTriangle } from 'lucide-react'
 import {
   Table,
   TableBody,
@@ -123,11 +123,39 @@ export function ShopifyInventory() {
           </div>
         ) : error ? (
           <div className="text-center py-12">
-            <div className="p-3 rounded-full bg-destructive/10 w-fit mx-auto mb-4">
-              <Package className="h-6 w-6 text-destructive" />
-            </div>
-            <p className="text-destructive font-medium mb-2">Error fetching inventory</p>
-            <p className="text-sm text-muted-foreground mb-4">{error}</p>
+            {error.includes('timeout') || error.includes('connect') || error.includes('endpoint') || error.includes('not found') ? (
+              <>
+                <div className="p-3 rounded-full bg-orange-100 w-fit mx-auto mb-4">
+                  <WifiOff className="h-6 w-6 text-orange-600" />
+                </div>
+                <p className="text-orange-600 font-medium mb-2">Connection Failed</p>
+                <p className="text-sm text-muted-foreground mb-4 max-w-md mx-auto">{error}</p>
+              </>
+            ) : error.includes('credentials') || error.includes('not configured') ? (
+              <>
+                <div className="p-3 rounded-full bg-yellow-100 w-fit mx-auto mb-4">
+                  <AlertTriangle className="h-6 w-6 text-yellow-600" />
+                </div>
+                <p className="text-yellow-600 font-medium mb-2">Configuration Required</p>
+                <p className="text-sm text-muted-foreground mb-4 max-w-md mx-auto">{error}</p>
+              </>
+            ) : error.includes('authentication') || error.includes('401') || error.includes('403') ? (
+              <>
+                <div className="p-3 rounded-full bg-red-100 w-fit mx-auto mb-4">
+                  <AlertTriangle className="h-6 w-6 text-red-600" />
+                </div>
+                <p className="text-red-600 font-medium mb-2">Authentication Failed</p>
+                <p className="text-sm text-muted-foreground mb-4 max-w-md mx-auto">{error}</p>
+              </>
+            ) : (
+              <>
+                <div className="p-3 rounded-full bg-destructive/10 w-fit mx-auto mb-4">
+                  <Package className="h-6 w-6 text-destructive" />
+                </div>
+                <p className="text-destructive font-medium mb-2">Error fetching inventory</p>
+                <p className="text-sm text-muted-foreground mb-4">{error}</p>
+              </>
+            )}
             <Button variant="outline" size="sm" onClick={() => fetchProducts()}>
               Try Again
             </Button>

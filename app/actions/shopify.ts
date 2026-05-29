@@ -120,6 +120,9 @@ export async function getShopifyProducts(first: number = 25, after?: string): Pr
   try {
     console.log('[v0] Fetching Shopify products from:', shopDomain)
     
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), 15000) // 15 second timeout
+    
     const response = await fetch(`https://${shopDomain}/admin/api/2024-01/graphql.json`, {
       method: 'POST',
       headers: {
@@ -130,11 +133,20 @@ export async function getShopifyProducts(first: number = 25, after?: string): Pr
         query,
         variables: { first, after },
       }),
+      signal: controller.signal,
     })
+    
+    clearTimeout(timeoutId)
     
     if (!response.ok) {
       const errorText = await response.text()
       console.log('[v0] Shopify API error:', response.status, errorText)
+      if (response.status === 401 || response.status === 403) {
+        return { success: false, products: [], error: 'Shopify authentication failed. Please check your API credentials.' }
+      }
+      if (response.status === 404) {
+        return { success: false, products: [], error: 'Shopify store not found. Please check your shop domain.' }
+      }
       return { success: false, products: [], error: `Shopify API error: ${response.status}` }
     }
     
@@ -189,6 +201,14 @@ export async function getShopifyProducts(first: number = 25, after?: string): Pr
     }
   } catch (error) {
     console.log('[v0] Shopify fetch error:', error)
+    if (error instanceof Error) {
+      if (error.name === 'AbortError') {
+        return { success: false, products: [], error: 'Connection timeout. Unable to reach Shopify endpoint.' }
+      }
+      if (error.message.includes('fetch failed') || error.message.includes('ENOTFOUND') || error.message.includes('ECONNREFUSED')) {
+        return { success: false, products: [], error: 'Unable to connect to Shopify. Please check your shop domain.' }
+      }
+    }
     return { 
       success: false, 
       products: [], 
