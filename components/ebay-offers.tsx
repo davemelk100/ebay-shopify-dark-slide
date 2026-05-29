@@ -249,14 +249,14 @@ export function EbayOffers() {
             </div>
           </div>
         ) : loading && offers.length === 0 ? (
-          <div className="flex items-center justify-center py-4">
-            <RefreshCw className="h-5 w-5 animate-spin text-muted-foreground" />
-            <span className="ml-2 text-muted-foreground text-sm">Loading offers...</span>
+          <div className="flex items-center justify-center py-2 text-sm text-muted-foreground">
+            <RefreshCw className="h-4 w-4 animate-spin mr-2" />
+            Loading...
           </div>
         ) : offers.length === 0 ? (
-          <div className="text-center py-4 text-muted-foreground">
-            <DollarSign className="h-8 w-8 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">No offers or bids found</p>
+          <div className="flex items-center justify-center gap-2 py-2 text-sm text-muted-foreground">
+            <DollarSign className="h-4 w-4 opacity-50" />
+            No offers or bids
           </div>
         ) : (
           <>

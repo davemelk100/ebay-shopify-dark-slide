@@ -138,9 +138,9 @@ export function EbayInventory({ className }: EbayInventoryProps) {
             ))}
           </div>
         ) : items.length === 0 && !error ? (
-          <div className="text-center py-4 text-muted-foreground">
-            <Package className="h-8 w-8 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">No active listings found</p>
+          <div className="flex items-center justify-center gap-2 py-2 text-sm text-muted-foreground">
+            <Package className="h-4 w-4 opacity-50" />
+            No active listings
           </div>
         ) : (
           <>
