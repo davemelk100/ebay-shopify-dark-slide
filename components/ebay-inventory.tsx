@@ -210,15 +210,15 @@ export function EbayInventory({ className }: EbayInventoryProps) {
                       <img
                         src={item.pictureUrl}
                         alt={item.title}
-                        className="w-16 lg:w-24 h-auto object-contain rounded shrink-0"
+                        className="h-[22%] w-auto object-contain rounded shrink-0"
                         onError={(e) => {
                           e.currentTarget.src = ''
                           e.currentTarget.className = 'hidden'
                         }}
                       />
                     ) : (
-                      <div className="h-16 w-16 lg:h-24 lg:w-24 bg-muted rounded flex items-center justify-center shrink-0">
-                        <Package className="h-6 w-6 lg:h-8 lg:w-8 text-muted-foreground" />
+                      <div className="h-[22%] w-auto aspect-square bg-muted rounded flex items-center justify-center shrink-0">
+                        <Package className="h-6 w-6 text-muted-foreground" />
                       </div>
                     )}
                     <div className="flex-1 min-w-0">
