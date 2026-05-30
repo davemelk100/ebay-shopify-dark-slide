@@ -1,14 +1,22 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Badge } from '@/components/ui/badge'
+import { Loader2 } from 'lucide-react'
 import { EbayOffers } from '@/components/ebay-offers'
 import { EbaySales } from '@/components/ebay-sales'
 import { EbayInventory } from '@/components/ebay-inventory'
 
 export function EbayAccordion() {
   const [salesStats, setSalesStats] = useState<{ count: number; total: number } | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+
+  useEffect(() => {
+    // Show loading state briefly on initial mount
+    const timer = setTimeout(() => setIsLoading(false), 500)
+    return () => clearTimeout(timer)
+  }, [])
 
   const handleSalesStatsChange = useCallback((count: number, total: number) => {
     setSalesStats(prev => {
@@ -16,6 +24,15 @@ export function EbayAccordion() {
       return { count, total }
     })
   }, [])
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <span className="ml-3 text-muted-foreground">Loading eBay data...</span>
+      </div>
+    )
+  }
 
   return (
     <Accordion type="multiple" defaultValue={["offers", "sales", "inventory"]} className="space-y-4">
