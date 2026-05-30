@@ -4,8 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbaySales, type EbaySale } from '@/app/actions/ebay'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Clock, User, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
-import { formatDistanceToNow } from 'date-fns'
+import { User, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 interface EbaySalesProps {
@@ -299,15 +298,9 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                   
                   <div className="flex flex-col gap-1 mt-auto text-xs text-muted-foreground">
                     {sale.buyerUserId && (
-                      <span className="flex items-center gap-1">
+                      <span className="text-xs text-muted-foreground flex items-center gap-1">
                         <User className="h-3 w-3" />
                         {sale.buyerUserId}
-                      </span>
-                    )}
-                    {sale.saleTime && (
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {formatDistanceToNow(new Date(sale.saleTime), { addSuffix: true })}
                       </span>
                     )}
                   </div>
