@@ -4,8 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbaySales, type EbaySale } from '@/app/actions/ebay'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Clock, User, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
-import { formatDistanceToNow } from 'date-fns'
+import { User, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 interface EbaySalesProps {
