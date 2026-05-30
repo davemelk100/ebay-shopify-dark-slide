@@ -48,10 +48,13 @@ export default async function DashboardPage() {
               <TabsTrigger value="fees">Fee Profiles</TabsTrigger>
               <TabsTrigger value="history">Audit History</TabsTrigger>
             </TabsList>
-            <TabsList className="grid grid-cols-2">
-              <TabsTrigger value="ebay">eBay</TabsTrigger>
-              <TabsTrigger value="shopify">Shopify</TabsTrigger>
-            </TabsList>
+            <div className="flex flex-col items-end gap-1">
+              <span className="text-xs text-muted-foreground">Inventory</span>
+              <TabsList className="grid grid-cols-2">
+                <TabsTrigger value="ebay">eBay</TabsTrigger>
+                <TabsTrigger value="shopify">Shopify</TabsTrigger>
+              </TabsList>
+            </div>
           </div>
 
           <TabsContent value="rules" className="space-y-6">

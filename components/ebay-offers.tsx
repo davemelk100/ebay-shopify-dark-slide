@@ -309,7 +309,7 @@ export function EbayOffers() {
                     <img
                       src={offer.itemPictureUrl}
                       alt={offer.itemTitle}
-                      className="h-16 w-16 lg:h-24 lg:w-24 object-cover rounded shrink-0"
+                      className="w-16 lg:w-24 h-auto object-contain rounded shrink-0"
                       onError={(e) => {
                         e.currentTarget.src = ''
                         e.currentTarget.className = 'hidden'
