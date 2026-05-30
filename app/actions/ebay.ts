@@ -410,7 +410,7 @@ function extractBidsFromInventory(xml: string): EbayOffer[] {
   return bids
 }
 
-// Get Bids from auction listings (fast - extracted from inventory response)
+// Get Best Offers and Bids
 export async function getEbayOffers(): Promise<EbayOffersResponse> {
   await getUserId()
   
@@ -432,7 +432,95 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
   }
 
   try {
-    // Get active listings and extract bids from auction items
+    // Fetch Best Offers using GetBestOffers API (without ItemID to get all)
+    const bestOffersRequestBody = useOAuth 
+      ? `<?xml version="1.0" encoding="utf-8"?>
+<GetBestOffersRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <BestOfferStatus>All</BestOfferStatus>
+</GetBestOffersRequest>`
+      : `<?xml version="1.0" encoding="utf-8"?>
+<GetBestOffersRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <RequesterCredentials>
+    <eBayAuthToken>${ebayToken}</eBayAuthToken>
+  </RequesterCredentials>
+  <BestOfferStatus>All</BestOfferStatus>
+</GetBestOffersRequest>`
+
+    console.log('[v0] Fetching Best Offers...')
+    
+    const bestOffersResponse = await fetch(getEbayEndpoint(), {
+      method: 'POST',
+      headers: buildEbayHeaders('GetBestOffers', accessToken),
+      body: bestOffersRequestBody,
+    })
+    
+    const bestOffersText = await bestOffersResponse.text()
+    console.log('[v0] Best Offers response (first 500 chars):', bestOffersText.substring(0, 500))
+    
+    const allOffers: EbayOffer[] = []
+    
+    // Parse Best Offers from response
+    if (!bestOffersText.includes('<Ack>Failure</Ack>')) {
+      const itemBestOffersRegex = /<ItemBestOffersArray>([\s\S]*?)<\/ItemBestOffersArray>/gi
+      const itemBestOffersMatch = bestOffersText.match(itemBestOffersRegex)
+      
+      if (itemBestOffersMatch) {
+        for (const itemSection of itemBestOffersMatch) {
+          // Get item details
+          const itemIdMatch = itemSection.match(/<ItemID>([^<]+)<\/ItemID>/i)
+          const itemId = itemIdMatch ? itemIdMatch[1] : ''
+          
+          // Parse each best offer
+          const offerRegex = /<BestOffer>([\s\S]*?)<\/BestOffer>/gi
+          let offerMatch
+          
+          while ((offerMatch = offerRegex.exec(itemSection)) !== null) {
+            const offerXml = offerMatch[1]
+            
+            const getVal = (tag: string) => {
+              const r = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i')
+              const m = offerXml.match(r)
+              return m ? m[1].trim() : ''
+            }
+            
+            const getNestedVal = (parent: string, child: string) => {
+              const parentRegex = new RegExp(`<${parent}[^>]*>([\\s\\S]*?)</${parent}>`, 'i')
+              const parentMatch = offerXml.match(parentRegex)
+              if (!parentMatch) return ''
+              const childRegex = new RegExp(`<${child}[^>]*>([^<]*)</${child}>`, 'i')
+              const childMatch = parentMatch[1].match(childRegex)
+              return childMatch ? childMatch[1].trim() : ''
+            }
+            
+            const offer: EbayOffer = {
+              offerId: getVal('BestOfferID'),
+              itemId: itemId,
+              itemTitle: getVal('Title') || `Item ${itemId}`,
+              itemSku: getVal('SKU') || null,
+              itemPictureUrl: null,
+              offerPrice: parseFloat(getVal('Price') || '0'),
+              currency: 'USD',
+              quantity: parseInt(getVal('Quantity') || '1', 10),
+              buyerUserId: getNestedVal('Buyer', 'UserID'),
+              offerStatus: getVal('Status'),
+              expirationTime: getVal('ExpirationTime'),
+              createdTime: getVal('CreationTime'),
+              bestOfferCodeType: getVal('BestOfferCodeType'),
+              offerType: 'best_offer',
+              message: getVal('BuyerMessage') || undefined,
+            }
+            
+            if (offer.offerId) {
+              allOffers.push(offer)
+            }
+          }
+        }
+      }
+    }
+    
+    console.log('[v0] Found', allOffers.length, 'Best Offers')
+    
+    // Also get auction bids from inventory
     const inventoryRequestBody = useOAuth 
       ? `<?xml version="1.0" encoding="utf-8"?>
 <GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
@@ -468,17 +556,18 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     
     const inventoryText = await inventoryResponse.text()
     
-    if (inventoryText.includes('<Ack>Failure</Ack>')) {
-      const errorMatch = inventoryText.match(/<LongMessage>([^<]+)<\/LongMessage>/)
-      return { success: false, offers: [], totalCount: 0, error: errorMatch?.[1] || 'Failed to fetch inventory' }
+    if (!inventoryText.includes('<Ack>Failure</Ack>')) {
+      const auctionBids = extractBidsFromInventory(inventoryText)
+      console.log('[v0] Found', auctionBids.length, 'auction bids')
+      allOffers.push(...auctionBids)
     }
     
-    // Extract bids from auction listings - this is fast, no extra API calls
-    const auctionBids = extractBidsFromInventory(inventoryText)
+    console.log('[v0] Total offers (best offers + bids):', allOffers.length)
     
-    return { success: true, offers: auctionBids, totalCount: auctionBids.length }
+    return { success: true, offers: allOffers, totalCount: allOffers.length }
     
   } catch (error) {
+    console.log('[v0] GetEbayOffers error:', error)
     return {
       success: false,
       offers: [],

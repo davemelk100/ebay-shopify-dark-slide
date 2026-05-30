@@ -309,24 +309,30 @@ export function EbayOffers() {
                     <img
                       src={offer.itemPictureUrl}
                       alt={offer.itemTitle}
-                      className="h-16 w-16 object-cover rounded shrink-0"
+                      className="h-16 w-16 lg:h-24 lg:w-24 object-cover rounded shrink-0"
                       onError={(e) => {
                         e.currentTarget.src = ''
                         e.currentTarget.className = 'hidden'
                       }}
                     />
                   ) : (
-                    <div className="h-16 w-16 bg-muted rounded flex items-center justify-center shrink-0">
-                      <Package className="h-6 w-6 text-muted-foreground" />
+                    <div className="h-16 w-16 lg:h-24 lg:w-24 bg-muted rounded flex items-center justify-center shrink-0">
+                      <Package className="h-6 w-6 lg:h-8 lg:w-8 text-muted-foreground" />
                     </div>
                   )}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       {getStatusBadge(offer.offerStatus, offer.offerType)}
                     </div>
-                    <h4 className="font-medium text-sm line-clamp-2" title={offer.itemTitle}>
+                    <a 
+                      href={`https://www.ebay.com/itm/${offer.itemId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-sm line-clamp-2 hover:text-primary hover:underline"
+                      title={offer.itemTitle}
+                    >
                       {offer.itemTitle || `Item ${offer.itemId}`}
-                    </h4>
+                    </a>
                     {offer.itemSku && (
                       <p className="text-xs text-muted-foreground mt-0.5">
                         SKU: {offer.itemSku}
