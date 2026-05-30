@@ -235,21 +235,20 @@ export function EbayInventory({ className }: EbayInventoryProps) {
                         SKU: {item.sku || item.itemId}
                       </p>
                       <div className="flex items-center justify-between mt-1">
-                        <span className="text-lg font-bold text-green-600">
-                          ${item.currentPrice.toFixed(2)}
-                        </span>
+                        <div className="flex flex-col">
+                          <span className="text-lg font-bold text-green-600">
+                            ${item.currentPrice.toFixed(2)}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            Qty: {item.quantity - item.quantitySold} / {item.quantity}
+                          </span>
+                        </div>
                         <span className="text-xs text-muted-foreground flex items-center gap-1">
                           <Eye className="h-3 w-3" />
                           {item.watchCount} watching
                         </span>
                       </div>
                     </div>
-                  </div>
-                  
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm text-muted-foreground">
-                      Qty: {item.quantity - item.quantitySold} / {item.quantity}
-                    </span>
                   </div>
                   
                   <div className="flex items-center gap-2 mt-auto">
