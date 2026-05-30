@@ -269,9 +269,15 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                           Sold
                         </Badge>
                       </div>
-                      <h4 className="font-medium text-sm line-clamp-2" title={sale.title}>
+                      <a
+                        href={`https://www.ebay.com/itm/${sale.itemId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-sm line-clamp-2 hover:text-primary hover:underline"
+                        title={sale.title}
+                      >
                         {sale.title}
-                      </h4>
+                      </a>
                       {sale.sku && (
                         <p className="text-xs text-muted-foreground mt-0.5">
                           SKU: {sale.sku}

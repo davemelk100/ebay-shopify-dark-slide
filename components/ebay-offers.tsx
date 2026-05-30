@@ -324,9 +324,15 @@ export function EbayOffers() {
                     <div className="flex items-center gap-2 mb-1">
                       {getStatusBadge(offer.offerStatus, offer.offerType)}
                     </div>
-                    <h4 className="font-medium text-sm line-clamp-2" title={offer.itemTitle}>
+                    <a 
+                      href={`https://www.ebay.com/itm/${offer.itemId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-sm line-clamp-2 hover:text-primary hover:underline"
+                      title={offer.itemTitle}
+                    >
                       {offer.itemTitle || `Item ${offer.itemId}`}
-                    </h4>
+                    </a>
                     {offer.itemSku && (
                       <p className="text-xs text-muted-foreground mt-0.5">
                         SKU: {offer.itemSku}

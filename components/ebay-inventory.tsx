@@ -222,9 +222,15 @@ export function EbayInventory({ className }: EbayInventoryProps) {
                       </div>
                     )}
                     <div className="flex-1 min-w-0">
-                      <h4 className="font-medium text-sm line-clamp-2" title={item.title}>
+                      <a
+                        href={`https://www.ebay.com/itm/${item.itemId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-sm line-clamp-2 hover:text-primary hover:underline"
+                        title={item.title}
+                      >
                         {item.title}
-                      </h4>
+                      </a>
                       {item.sku && (
                         <p className="text-xs text-muted-foreground mt-0.5">
                           SKU: {item.sku}
