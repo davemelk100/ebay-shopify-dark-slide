@@ -1,11 +1,12 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { ExternalLink, Eye, Package, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { ExternalLink, Eye, Package, AlertCircle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, X } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getEbayInventory, type EbayListing } from '@/app/actions/ebay'
 
@@ -20,6 +21,11 @@ export function EbayInventory({ className }: EbayInventoryProps) {
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [entriesPerPage, setEntriesPerPage] = useState(25)
+  
+  // Filter states
+  const [searchQuery, setSearchQuery] = useState('')
+  const [listingTypeFilter, setListingTypeFilter] = useState<string>('all')
+  const [bestOfferFilter, setBestOfferFilter] = useState<string>('all')
 
   const fetchInventory = async (pageNum: number) => {
     setLoading(true)
@@ -46,6 +52,42 @@ export function EbayInventory({ className }: EbayInventoryProps) {
   useEffect(() => {
     fetchInventory(page)
   }, [page, entriesPerPage])
+
+  // Filter items based on search and filters
+  const filteredItems = useMemo(() => {
+    return items.filter(item => {
+      // Search filter
+      if (searchQuery) {
+        const query = searchQuery.toLowerCase()
+        const matchesTitle = item.title.toLowerCase().includes(query)
+        const matchesSku = item.sku?.toLowerCase().includes(query)
+        const matchesItemId = item.itemId.toLowerCase().includes(query)
+        if (!matchesTitle && !matchesSku && !matchesItemId) return false
+      }
+      
+      // Listing type filter
+      if (listingTypeFilter !== 'all') {
+        if (listingTypeFilter === 'fixedprice' && item.listingType !== 'FixedPriceItem') return false
+        if (listingTypeFilter === 'auction' && !['Chinese', 'Auction'].includes(item.listingType)) return false
+      }
+      
+      // Best offer filter
+      if (bestOfferFilter !== 'all') {
+        if (bestOfferFilter === 'enabled' && !item.bestOfferEnabled) return false
+        if (bestOfferFilter === 'disabled' && item.bestOfferEnabled) return false
+      }
+      
+      return true
+    })
+  }, [items, searchQuery, listingTypeFilter, bestOfferFilter])
+
+  const clearFilters = () => {
+    setSearchQuery('')
+    setListingTypeFilter('all')
+    setBestOfferFilter('all')
+  }
+
+  const hasActiveFilters = searchQuery || listingTypeFilter !== 'all' || bestOfferFilter !== 'all'
 
   const totalPages = Math.ceil(totalCount / entriesPerPage)
   const startItem = (page - 1) * entriesPerPage + 1
@@ -90,6 +132,56 @@ export function EbayInventory({ className }: EbayInventoryProps) {
           {loading ? 'Loading...' : `${totalCount} active listings`}
         </span>
       </div>
+      
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-3 mb-4 pb-4 border-b">
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by title, SKU, or item ID..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9 h-9"
+          />
+        </div>
+        
+        <Select value={listingTypeFilter} onValueChange={setListingTypeFilter}>
+          <SelectTrigger className="w-[140px] h-9">
+            <SelectValue placeholder="Listing Type" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Types</SelectItem>
+            <SelectItem value="fixedprice">Fixed Price</SelectItem>
+            <SelectItem value="auction">Auction</SelectItem>
+          </SelectContent>
+        </Select>
+        
+        <Select value={bestOfferFilter} onValueChange={setBestOfferFilter}>
+          <SelectTrigger className="w-[140px] h-9">
+            <SelectValue placeholder="Best Offer" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Offers</SelectItem>
+            <SelectItem value="enabled">Best Offer On</SelectItem>
+            <SelectItem value="disabled">Best Offer Off</SelectItem>
+          </SelectContent>
+        </Select>
+        
+        {hasActiveFilters && (
+          <Button variant="ghost" size="sm" onClick={clearFilters} className="h-9">
+            <X className="h-4 w-4 mr-1" />
+            Clear
+          </Button>
+        )}
+      </div>
+      
+      {/* Filter results count */}
+      {hasActiveFilters && !loading && (
+        <div className="text-sm text-muted-foreground mb-4">
+          Showing {filteredItems.length} of {items.length} items on this page
+        </div>
+      )}
+      
       <div>
         {error && (
           <Alert variant="destructive" className="mb-4">
@@ -112,10 +204,10 @@ export function EbayInventory({ className }: EbayInventoryProps) {
               </div>
             ))}
           </div>
-        ) : items.length === 0 && !error ? (
+        ) : filteredItems.length === 0 && !error ? (
           <div className="flex items-center justify-center gap-2 py-2 text-sm text-muted-foreground">
             <Package className="h-4 w-4 opacity-50" />
-            No active listings
+            {hasActiveFilters ? 'No items match your filters' : 'No active listings'}
           </div>
         ) : (
           <>
@@ -200,7 +292,7 @@ export function EbayInventory({ className }: EbayInventoryProps) {
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {items.map((item) => (
+              {filteredItems.map((item) => (
                 <div
                   key={item.itemId}
                   className="flex flex-col p-4 border rounded-lg hover:bg-muted/50 transition-colors"

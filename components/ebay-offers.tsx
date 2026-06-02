@@ -295,15 +295,15 @@ export function EbayOffers() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {paginatedOffers.map((offer) => (
-              <div
-                key={offer.offerId}
-                className={`flex flex-col p-4 border rounded-lg transition-all duration-500 ${
-                  newOfferIds.has(offer.offerId) 
-                    ? 'bg-green-50 border-green-300 ring-2 ring-green-400 animate-pulse' 
-                    : 'hover:bg-muted/50'
-                }`}
-              >
-                <div className="flex items-start gap-3 mb-3">
+                <div
+                  key={offer.offerId}
+                  className={`flex p-4 border rounded-lg transition-all duration-500 ${
+                    newOfferIds.has(offer.offerId) 
+                      ? 'bg-green-50 border-green-300 ring-2 ring-green-400 animate-pulse' 
+                      : 'hover:bg-muted/50'
+                  }`}
+                >
+                  {/* Left: Thumbnail */}
                   {offer.itemPictureUrl ? (
                     <img
                       src={offer.itemPictureUrl}
@@ -319,10 +319,10 @@ export function EbayOffers() {
                       <Package className="h-6 w-6 lg:h-8 lg:w-8 text-muted-foreground" />
                     </div>
                   )}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      {getStatusBadge(offer.offerStatus, offer.offerType)}
-                    </div>
+                  
+                  {/* Right: Details */}
+                  <div className="flex-1 min-w-0 ml-4 flex flex-col">
+                    {/* Row 1: Title */}
                     <a 
                       href={`https://www.ebay.com/itm/${offer.itemId}`}
                       target="_blank"
@@ -332,70 +332,45 @@ export function EbayOffers() {
                     >
                       {offer.itemTitle || `Item ${offer.itemId}`}
                     </a>
-                    {offer.itemSku && (
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        SKU: {offer.itemSku}
-                      </p>
+                    
+                    {/* Row 2: SKU */}
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      SKU: {offer.itemSku || offer.itemId}
+                    </p>
+                    
+                    {/* Row 3: Price and Qty */}
+                    <div className="flex items-center justify-between mt-2">
+                      <span className="text-lg font-bold text-green-600">
+                        ${offer.offerPrice.toFixed(2)}
+                      </span>
+                      <span className="text-sm text-muted-foreground">
+                        Qty: {offer.quantity}
+                      </span>
+                    </div>
+                    
+                    {/* Row 4: Badges */}
+                    <div className="flex items-center gap-2 mt-2">
+                      {getStatusBadge(offer.offerStatus, offer.offerType)}
+                      {offer.offerType === 'bid' ? (
+                        <Badge variant="outline" className="text-xs h-5">
+                          Auction
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-xs h-5">
+                          Best Offer
+                        </Badge>
+                      )}
+                    </div>
+                    
+                    {/* Buyer info */}
+                    {offer.buyerUserId && (
+                      <span className="text-xs text-muted-foreground flex items-center gap-1 mt-2">
+                        <User className="h-3 w-3" />
+                        {offer.buyerUserId}
+                      </span>
                     )}
                   </div>
                 </div>
-                
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-lg font-bold text-green-600">
-                    ${offer.offerPrice.toFixed(2)}
-                  </span>
-                  {offer.quantity > 1 && (
-                    <span className="text-sm text-muted-foreground">
-                      x{offer.quantity}
-                    </span>
-                  )}
-                  {offer.offerType === 'bid' && offer.bidCount && (
-                    <span className="text-sm text-purple-600 font-medium">
-                      ({offer.bidCount} {offer.bidCount === 1 ? 'bid' : 'bids'})
-                    </span>
-                  )}
-                </div>
-                
-                <div className="flex flex-col gap-1 mt-auto text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <User className="h-3 w-3" />
-                    {offer.buyerUserId || 'Unknown Buyer'}
-                  </span>
-                  {offer.createdTime && (
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      {formatDistanceToNow(new Date(offer.createdTime), { addSuffix: true })}
-                    </span>
-                  )}
-                  {offer.expirationTime && (
-                    <span className="flex items-center gap-1 text-orange-600">
-                      <Clock className="h-3 w-3" />
-                      Expires {formatDistanceToNow(new Date(offer.expirationTime), { addSuffix: true })}
-                    </span>
-                  )}
-                </div>
-                
-                {offer.message && (
-                  <div className="mt-2 p-2 bg-muted rounded text-sm flex items-start gap-2">
-                    <MessageSquare className="h-4 w-4 mt-0.5 shrink-0" />
-                    <p className="italic line-clamp-2">&quot;{offer.message}&quot;</p>
-                  </div>
-                )}
-                
-                {offer.offerStatus?.toLowerCase() === 'pending' && offer.offerType !== 'bid' && (
-                  <div className="flex gap-2 mt-3 pt-3 border-t">
-                    <Button size="sm" className="flex-1 bg-green-600 hover:bg-green-700" disabled>
-                      Accept
-                    </Button>
-                    <Button size="sm" variant="outline" className="flex-1" disabled>
-                      Counter
-                    </Button>
-                    <Button size="sm" variant="outline" className="flex-1 text-red-600 hover:text-red-700" disabled>
-                      Decline
-                    </Button>
-                  </div>
-                )}
-              </div>
               ))}
             </div>
           </>
