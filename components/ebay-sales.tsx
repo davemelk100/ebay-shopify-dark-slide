@@ -20,7 +20,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
   const [autoRefresh, setAutoRefresh] = useState(true)
   const [newSaleIds, setNewSaleIds] = useState<Set<string>>(new Set())
   const [page, setPage] = useState(1)
-  const [itemsPerPage, setItemsPerPage] = useState(9)
+  const [itemsPerPage, setItemsPerPage] = useState(10)
   const previousSaleIds = useRef<Set<string>>(new Set())
   const isFirstLoad = useRef(true)
 
@@ -176,10 +176,10 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="6">6</SelectItem>
-                      <SelectItem value="9">9</SelectItem>
-                      <SelectItem value="12">12</SelectItem>
-                      <SelectItem value="24">24</SelectItem>
+                      <SelectItem value="10">10</SelectItem>
+                      <SelectItem value="25">25</SelectItem>
+                      <SelectItem value="50">50</SelectItem>
+                      <SelectItem value="100">100</SelectItem>
                     </SelectContent>
                   </Select>
                   <span>per page</span>
