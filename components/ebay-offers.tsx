@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, type EbayOffer } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
-import { User, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package, Clock } from 'lucide-react'
+import { User, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatDistanceToNow } from 'date-fns'
 
@@ -308,7 +308,7 @@ export function EbayOffers() {
                   }`}
                 >
                   {/* Left: Thumbnail */}
-                  {offer.itemPictureUrl ? (
+                  {offer.itemPictureUrl && (
                     <img
                       src={offer.itemPictureUrl}
                       alt={offer.itemTitle}
@@ -318,14 +318,10 @@ export function EbayOffers() {
                         e.currentTarget.className = 'hidden'
                       }}
                     />
-                  ) : (
-                    <div className="h-16 w-16 lg:h-24 lg:w-24 bg-muted rounded flex items-center justify-center shrink-0">
-                      <Package className="h-6 w-6 lg:h-8 lg:w-8 text-muted-foreground" />
-                    </div>
                   )}
                   
                   {/* Right: Details */}
-                  <div className="flex-1 min-w-0 ml-4 flex flex-col">
+                  <div className={`flex-1 min-w-0 flex flex-col ${offer.itemPictureUrl ? 'ml-4' : ''}`}>
                     {/* Row 1: Title */}
                     <a 
                       href={`https://www.ebay.com/itm/${offer.itemId}`}
