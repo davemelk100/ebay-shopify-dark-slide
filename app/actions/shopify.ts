@@ -163,9 +163,144 @@ export async function getShopifyProducts(first: number = 25, after?: string): Pr
                   inventoryQuantity
                   inventoryPolicy
                 }
+    }
+  }
+}
+
+// Find the most recently created active Shopify product with a matching SKU
+export async function findShopifyProductBySku(sku: string): Promise<{ success: boolean; product?: ShopifyProduct; error?: string }> {
+  if (!sku) {
+    return { success: false, error: 'SKU is required' }
+  }
+  
+  const credentials = getShopifyCredentials()
+  
+  if (!credentials) {
+    return { success: false, error: 'Shopify credentials not configured' }
+  }
+  
+  const { shopDomain, clientId, clientSecret } = credentials
+  
+  // Get access token via OAuth
+  const accessToken = await getShopifyAccessToken(shopDomain, clientId, clientSecret)
+  
+  if (!accessToken) {
+    return { success: false, error: 'Failed to obtain Shopify access token' }
+  }
+  
+  // Query for active products with matching SKU, sorted by created date descending
+  const query = `
+    query findProductBySku($query: String!) {
+      products(first: 10, query: $query, sortKey: CREATED_AT, reverse: true) {
+        edges {
+          node {
+            id
+            title
+            handle
+            status
+            vendor
+            productType
+            createdAt
+            updatedAt
+            publishedAt
+            totalInventory
+            images(first: 1) {
+              edges {
+                node {
+                  src
+                  altText
+                }
+              }
+            }
+            variants(first: 100) {
+              edges {
+                node {
+                  id
+                  title
+                  price
+                  compareAtPrice
+                  sku
+                  inventoryQuantity
+                  inventoryPolicy
+                }
               }
             }
           }
+        }
+      }
+    }
+  `
+  
+  try {
+    const response = await fetch(`https://${shopDomain}/admin/api/2024-01/graphql.json`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Shopify-Access-Token': accessToken,
+      },
+      body: JSON.stringify({
+        query,
+        variables: { query: `sku:${sku} status:active` },
+      }),
+    })
+    
+    if (!response.ok) {
+      const errorText = await response.text()
+      console.log('[v0] Shopify SKU search error:', response.status, errorText)
+      return { success: false, error: `Shopify API error: ${response.status}` }
+    }
+    
+    const data = await response.json()
+    
+    if (data.errors) {
+      console.log('[v0] Shopify GraphQL errors:', data.errors)
+      return { success: false, error: data.errors[0]?.message || 'GraphQL error' }
+    }
+    
+    const products = data.data?.products?.edges || []
+    
+    // Find the first product that actually has a variant with the exact SKU match
+    for (const edge of products) {
+      const node = edge.node
+      const matchingVariant = node.variants.edges.find(
+        (v: { node: { sku: string | null } }) => v.node.sku === sku
+      )
+      
+      if (matchingVariant && node.status === 'ACTIVE') {
+        const product: ShopifyProduct = {
+          id: node.id,
+          title: node.title,
+          handle: node.handle,
+          status: node.status,
+          vendor: node.vendor,
+          productType: node.productType,
+          createdAt: node.createdAt,
+          updatedAt: node.updatedAt,
+          publishedAt: node.publishedAt,
+          totalInventory: node.totalInventory,
+          imageUrl: node.images.edges[0]?.node.src || null,
+          imageAlt: node.images.edges[0]?.node.altText || null,
+          variants: node.variants.edges.map((varEdge: { node: { id: string; title: string; price: string; compareAtPrice: string | null; sku: string | null; inventoryQuantity: number; inventoryPolicy: string } }) => ({
+            id: varEdge.node.id,
+            title: varEdge.node.title,
+            price: parseFloat(varEdge.node.price),
+            compareAtPrice: varEdge.node.compareAtPrice ? parseFloat(varEdge.node.compareAtPrice) : null,
+            sku: varEdge.node.sku,
+            inventoryQuantity: varEdge.node.inventoryQuantity,
+            inventoryPolicy: varEdge.node.inventoryPolicy,
+          })),
+        }
+        
+        return { success: true, product }
+      }
+    }
+    
+    return { success: true, product: undefined } // No matching product found
+  } catch (error) {
+    console.log('[v0] Shopify SKU search failed:', error)
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+  }
+}
         }
       }
     }
