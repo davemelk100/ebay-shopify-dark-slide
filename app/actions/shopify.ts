@@ -333,7 +333,7 @@ export async function findShopifyProductBySku(sku: string): Promise<{ success: b
       },
       body: JSON.stringify({
         query: graphqlQuery,
-        variables: { searchQuery: `sku:${sku} status:active` },
+        variables: { searchQuery: `sku:${sku}` },
       }),
     })
     
