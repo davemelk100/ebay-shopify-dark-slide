@@ -46,14 +46,13 @@ async function getUserId() {
 
 function getShopifyCredentials() {
   const shopDomain = process.env.SHOPIFY_SHOP_DOMAIN
-  const apiKey = process.env.SHOPIFY_API_KEY
-  const apiSecretKey = process.env.SHOPIFY_API_SECRET_KEY
+  const accessToken = process.env.SHOPIFY_ACCESS_TOKEN
   
-  if (!shopDomain || !apiKey || !apiSecretKey) {
+  if (!shopDomain || !accessToken) {
     return null
   }
   
-  return { shopDomain, apiKey, apiSecretKey }
+  return { shopDomain, accessToken }
 }
 
 export async function getShopifyProducts(first: number = 25, after?: string): Promise<ShopifyInventoryResponse> {
@@ -65,10 +64,9 @@ export async function getShopifyProducts(first: number = 25, after?: string): Pr
     return { success: false, products: [], error: 'Shopify credentials not configured' }
   }
   
-  const { shopDomain, apiSecretKey } = credentials
+  const { shopDomain, accessToken } = credentials
   
   // Use Shopify Admin API with GraphQL
-  // The API secret key (shpss_) is used as the access token for custom apps
   const query = `
     query getProducts($first: Int!, $after: String) {
       products(first: $first, after: $after) {
@@ -127,7 +125,7 @@ export async function getShopifyProducts(first: number = 25, after?: string): Pr
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Shopify-Access-Token': apiSecretKey,
+        'X-Shopify-Access-Token': accessToken,
       },
       body: JSON.stringify({
         query,
@@ -226,7 +224,7 @@ export async function getShopifyProduct(productId: string): Promise<{ success: b
     return { success: false, error: 'Shopify credentials not configured' }
   }
   
-  const { shopDomain, apiSecretKey } = credentials
+  const { shopDomain, accessToken } = credentials
   
   const query = `
     query getProduct($id: ID!) {
@@ -271,7 +269,7 @@ export async function getShopifyProduct(productId: string): Promise<{ success: b
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Shopify-Access-Token': apiSecretKey,
+        'X-Shopify-Access-Token': accessToken,
       },
       body: JSON.stringify({
         query,

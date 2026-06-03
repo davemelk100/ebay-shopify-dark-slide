@@ -3,8 +3,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, type EbayOffer } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
-import { User, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package, Loader2 } from 'lucide-react'
+import { User, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { formatDistanceToNow } from 'date-fns'
 
 export function EbayOffers() {
   const [offers, setOffers] = useState<EbayOffer[]>([])
@@ -179,9 +180,13 @@ export function EbayOffers() {
     return pages
   }
 
+  if (!hasFetched) {
+    return null
+  }
+
   return (
     <div>
-      <div className="flex items-center gap-2 mb-4">
+      <div className="flex items-center gap-2 mb-4 min-h-[28px]">
         {newOfferIds.size > 0 && (
           <Badge className="bg-red-500 animate-pulse flex items-center gap-1">
             <Bell className="h-3 w-3" />
@@ -199,20 +204,12 @@ export function EbayOffers() {
             {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length} Pending Offers
           </Badge>
         )}
-        {!loading && hasFetched && offers.length === 0 && (
+        {offers.length === 0 && (
           <span className="text-sm text-muted-foreground">No offers or bids</span>
         )}
       </div>
       
-      {/* Loading indicator */}
-      {loading && (
-        <div className="flex items-center justify-center py-8">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          <span className="ml-3 text-muted-foreground">Loading offers...</span>
-        </div>
-      )}
-      
-      {!loading && (error || offers.length > 0) && (
+      {(error || offers.length > 0) && (
         <div>
           {error ? (
             <div className="flex items-center gap-2 p-4 bg-destructive/10 text-destructive rounded-lg">
@@ -315,7 +312,7 @@ export function EbayOffers() {
                   }`}
                 >
                   {/* Left: Thumbnail */}
-                  {offer.itemPictureUrl ? (
+                  {offer.itemPictureUrl && (
                     <img
                       src={offer.itemPictureUrl}
                       alt={offer.itemTitle}
@@ -325,14 +322,10 @@ export function EbayOffers() {
                         e.currentTarget.className = 'hidden'
                       }}
                     />
-                  ) : (
-                    <div className="h-16 w-16 lg:h-24 lg:w-24 bg-muted rounded flex items-center justify-center shrink-0">
-                      <Package className="h-6 w-6 lg:h-8 lg:w-8 text-muted-foreground" />
-                    </div>
                   )}
                   
                   {/* Right: Details */}
-                  <div className="flex-1 min-w-0 ml-4 flex flex-col">
+                  <div className={`flex-1 min-w-0 flex flex-col ${offer.itemPictureUrl ? 'ml-4' : ''}`}>
                     {/* Row 1: Title */}
                     <a 
                       href={`https://www.ebay.com/itm/${offer.itemId}`}
@@ -373,13 +366,21 @@ export function EbayOffers() {
                       )}
                     </div>
                     
-                    {/* Buyer info */}
-                    {offer.buyerUserId && (
-                      <span className="text-xs text-muted-foreground flex items-center gap-1 mt-2">
-                        <User className="h-3 w-3" />
-                        {offer.buyerUserId}
-                      </span>
-                    )}
+                    {/* Buyer info and timestamp */}
+                    <div className="flex flex-col gap-1 mt-2 text-xs text-muted-foreground">
+                      {offer.buyerUserId && (
+                        <span className="flex items-center gap-1">
+                          <User className="h-3 w-3" />
+                          {offer.buyerUserId}
+                        </span>
+                      )}
+                      {offer.createdTime && (
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {offer.offerType === 'bid' ? 'Bid placed' : 'Offered'} {formatDistanceToNow(new Date(offer.createdTime), { addSuffix: true })}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
