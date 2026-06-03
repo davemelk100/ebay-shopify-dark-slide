@@ -14,9 +14,10 @@ import { formatDistanceToNow } from 'date-fns'
 
 interface EbayInventoryProps {
   className?: string
+  onCountChange?: (count: number) => void
 }
 
-export function EbayInventory({ className }: EbayInventoryProps) {
+export function EbayInventory({ className, onCountChange }: EbayInventoryProps) {
   const [items, setItems] = useState<EbayListing[]>([])
   const [totalCount, setTotalCount] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -55,6 +56,11 @@ export function EbayInventory({ className }: EbayInventoryProps) {
   useEffect(() => {
     fetchInventory(page)
   }, [page, entriesPerPage])
+
+  // Report count to parent
+  useEffect(() => {
+    onCountChange?.(totalCount)
+  }, [totalCount, onCountChange])
 
   // Filter items based on search and filters
   const filteredItems = useMemo(() => {
@@ -130,11 +136,6 @@ export function EbayInventory({ className }: EbayInventoryProps) {
 
   return (
     <div className={className}>
-      <div className="mb-4">
-        <span className="text-sm text-muted-foreground">
-          {loading ? 'Loading...' : `${totalCount} active listings`}
-        </span>
-      </div>
       
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3 mb-4 pb-4 border-b">
