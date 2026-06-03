@@ -146,41 +146,15 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-2 mb-4 min-h-[36px]">
-        <div className="flex items-center gap-2">
-          {newSaleIds.size > 0 && (
-            <Badge className="bg-red-500 animate-pulse flex items-center gap-1">
-              <Bell className="h-3 w-3" />
-              {newSaleIds.size} New!
-            </Badge>
-          )}
-          {sales.length === 0 && (
-            <span className="text-sm text-muted-foreground">No recent sales</span>
-          )}
-        </div>
-        
-        {/* View Mode Toggle */}
-        {sales.length > 0 && (
-          <div className="flex items-center gap-1 border rounded-lg p-1">
-            <Button
-              variant={viewMode === 'card' ? 'default' : 'ghost'}
-              size="sm"
-              className="h-7 px-2"
-              onClick={() => setViewMode('card')}
-              title="Card View"
-            >
-              <LayoutGrid className="h-4 w-4" />
-            </Button>
-            <Button
-              variant={viewMode === 'table' ? 'default' : 'ghost'}
-              size="sm"
-              className="h-7 px-2"
-              onClick={() => setViewMode('table')}
-              title="Table View"
-            >
-              <Table2 className="h-4 w-4" />
-            </Button>
-          </div>
+      <div className="flex items-center gap-2 mb-4 min-h-[36px]">
+        {newSaleIds.size > 0 && (
+          <Badge className="bg-red-500 animate-pulse flex items-center gap-1">
+            <Bell className="h-3 w-3" />
+            {newSaleIds.size} New!
+          </Badge>
+        )}
+        {sales.length === 0 && (
+          <span className="text-sm text-muted-foreground">No recent sales</span>
         )}
       </div>
       
@@ -267,6 +241,76 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                     disabled={page >= totalPages || loading}
                   >
                     <ChevronsRight className="h-4 w-4" />
+                  </Button>
+                  
+                  {/* View Mode Toggle */}
+                  <div className="hidden lg:flex items-center gap-1 border rounded-lg p-1 ml-4">
+                    <Button
+                      variant={viewMode === 'card' ? 'default' : 'ghost'}
+                      size="sm"
+                      className="h-7 px-2"
+                      onClick={() => setViewMode('card')}
+                      title="Card View"
+                    >
+                      <LayoutGrid className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant={viewMode === 'table' ? 'default' : 'ghost'}
+                      size="sm"
+                      className="h-7 px-2"
+                      onClick={() => setViewMode('table')}
+                      title="Table View"
+                    >
+                      <Table2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+                
+                {/* View Mode Toggle - Mobile */}
+                <div className="flex lg:hidden items-center gap-1 border rounded-lg p-1">
+                  <Button
+                    variant={viewMode === 'card' ? 'default' : 'ghost'}
+                    size="sm"
+                    className="h-7 px-2"
+                    onClick={() => setViewMode('card')}
+                    title="Card View"
+                  >
+                    <LayoutGrid className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant={viewMode === 'table' ? 'default' : 'ghost'}
+                    size="sm"
+                    className="h-7 px-2"
+                    onClick={() => setViewMode('table')}
+                    title="Table View"
+                  >
+                    <Table2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+            
+            {/* View Mode Toggle - when pagination is hidden (single page) */}
+            {totalPages <= 1 && sales.length > 0 && (
+              <div className="flex justify-end mb-4">
+                <div className="flex items-center gap-1 border rounded-lg p-1">
+                  <Button
+                    variant={viewMode === 'card' ? 'default' : 'ghost'}
+                    size="sm"
+                    className="h-7 px-2"
+                    onClick={() => setViewMode('card')}
+                    title="Card View"
+                  >
+                    <LayoutGrid className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant={viewMode === 'table' ? 'default' : 'ghost'}
+                    size="sm"
+                    className="h-7 px-2"
+                    onClick={() => setViewMode('table')}
+                    title="Table View"
+                  >
+                    <Table2 className="h-4 w-4" />
                   </Button>
                 </div>
               </div>
