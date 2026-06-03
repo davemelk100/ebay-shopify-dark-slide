@@ -606,7 +606,7 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
     while (hasNextPage) {
       const query = `
         query getProducts($first: Int!, $after: String) {
-          products(first: 100, after: $after, query: "status:active") {
+          products(first: $first, after: $after) {
             pageInfo {
               hasNextPage
               endCursor
