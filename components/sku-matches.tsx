@@ -166,6 +166,11 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           <div className="flex items-center gap-2 mb-3">
             <Star className="h-4 w-4 text-blue-600" />
             <span className="text-sm font-semibold text-blue-700 dark:text-blue-400">Most Recent Shopify Match</span>
+            {mostRecentMatch.shopifyProduct.status === 'ACTIVE' ? (
+              <Badge className="bg-green-500 text-white text-xs">Active</Badge>
+            ) : (
+              <Badge variant="secondary" className="text-xs">{mostRecentMatch.shopifyProduct.status}</Badge>
+            )}
           </div>
           <div className="flex gap-4">
             {mostRecentMatch.shopifyProduct.imageUrl ? (
