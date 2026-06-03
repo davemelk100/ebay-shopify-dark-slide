@@ -187,6 +187,8 @@ export function ShopifySkuMatcher() {
               {matchingVariant && (
                 <>
                   <span className="mx-2">|</span>
+                  <span className="font-medium">Shopify SKU:</span> {matchingVariant.sku || 'N/A'}
+                  <span className="mx-2">|</span>
                   <span className="font-medium">Price:</span> ${matchingVariant.price.toFixed(2)}
                   <span className="mx-2">|</span>
                   <span className="font-medium">Stock:</span> {matchingVariant.inventoryQuantity}
