@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { findShopifyProductBySku, type ShopifyProduct } from '@/app/actions/shopify'
 import { getEbayInventory } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
@@ -69,20 +69,28 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         return
       }
       
-      // Find matching Shopify products for each SKU
+      // Find matching Shopify products for each SKU - PARALLEL batch processing
+      const batchSize = 10
       const matches: MatchedProduct[] = []
       
-      for (const sku of skus) {
-        const result = await findShopifyProductBySku(sku)
-        if (result.success && result.product) {
-          const ebayData = skuMap.get(sku)!
-          matches.push({
-            ebaySku: sku,
-            ebayPrice: ebayData.price,
-            ebayTitle: ebayData.title,
-            shopifyProduct: result.product,
-          })
-        }
+      for (let i = 0; i < skus.length; i += batchSize) {
+        const batch = skus.slice(i, i + batchSize)
+        const results = await Promise.all(
+          batch.map(sku => findShopifyProductBySku(sku))
+        )
+        
+        results.forEach((result, index) => {
+          if (result.success && result.product) {
+            const sku = batch[index]
+            const ebayData = skuMap.get(sku)!
+            matches.push({
+              ebaySku: sku,
+              ebayPrice: ebayData.price,
+              ebayTitle: ebayData.title,
+              shopifyProduct: result.product,
+            })
+          }
+        })
       }
       
       // Sort by Shopify product creation date (most recent first)
@@ -103,8 +111,8 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   useEffect(() => {
     fetchMatches()
     
-    // Refresh every 5 minutes
-    const interval = setInterval(fetchMatches, 5 * 60 * 1000)
+    // Refresh every 10 minutes (reduced frequency for performance)
+    const interval = setInterval(fetchMatches, 10 * 60 * 1000)
     return () => clearInterval(interval)
   }, [fetchMatches])
 
