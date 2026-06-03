@@ -189,9 +189,9 @@ export async function findShopifyProductBySku(sku: string): Promise<{ success: b
   }
   
   // Query for active products with matching SKU, sorted by created date descending
-  const query = `
-    query findProductBySku($query: String!) {
-      products(first: 10, query: $query, sortKey: CREATED_AT, reverse: true) {
+  const graphqlQuery = `
+    query findProductBySku($searchQuery: String!) {
+      products(first: 10, query: $searchQuery, sortKey: CREATED_AT, reverse: true) {
         edges {
           node {
             id
@@ -239,8 +239,8 @@ export async function findShopifyProductBySku(sku: string): Promise<{ success: b
         'X-Shopify-Access-Token': accessToken,
       },
       body: JSON.stringify({
-        query,
-        variables: { query: `sku:${sku} status:active` },
+        query: graphqlQuery,
+        variables: { searchQuery: `sku:${sku} status:active` },
       }),
     })
     
