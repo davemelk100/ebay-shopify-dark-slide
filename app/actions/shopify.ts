@@ -310,6 +310,11 @@ export async function findShopifyProductBySku(sku: string): Promise<{ success: b
                   sku
                   inventoryQuantity
                   inventoryPolicy
+                  inventoryItem {
+                    unitCost {
+                      amount
+                    }
+                  }
                 }
               }
             }
