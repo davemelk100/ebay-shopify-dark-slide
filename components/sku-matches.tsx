@@ -38,6 +38,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const fetchMatches = useCallback(async () => {
     setLoading(true)
     setError(null)
+    setMatchedProducts([]) // Reset matches
     setProgress('Fetching Shopify products...')
     
     try {
@@ -72,31 +73,56 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       
       setProgress(`Found ${shopifySkuMap.size} Shopify SKUs. Fetching eBay inventory...`)
       
-      // Step 2: Fetch ALL eBay inventory in parallel batches
-      const ebaySkuMap = new Map<string, { price: number; title: string }>()
+      // Step 2: Fetch eBay inventory and match incrementally
+      const matchesFound: MatchedProduct[] = []
+      const seenEbaySkus = new Set<string>()
       
-      // First, get page 1 to determine total pages needed
+      // Helper to check for matches and update UI
+      const processEbayItems = (items: Array<{ sku?: string; currentPrice: number; title: string }>) => {
+        let newMatchesFound = false
+        for (const item of items) {
+          if (item.sku && !seenEbaySkus.has(item.sku)) {
+            seenEbaySkus.add(item.sku)
+            const shopifyProduct = shopifySkuMap.get(item.sku)
+            if (shopifyProduct) {
+              matchesFound.push({
+                ebaySku: item.sku,
+                ebayPrice: item.currentPrice,
+                ebayTitle: item.title,
+                shopifyProduct,
+              })
+              newMatchesFound = true
+            }
+          }
+        }
+        
+        if (newMatchesFound) {
+          // Sort and update state immediately when new matches found
+          const sorted = [...matchesFound].sort((a, b) => 
+            new Date(b.shopifyProduct.createdAt).getTime() - new Date(a.shopifyProduct.createdAt).getTime()
+          )
+          setMatchedProducts(sorted)
+          onMatchCountChange?.(sorted.length)
+        }
+      }
+      
+      // First page
       const firstPage = await getEbayInventory(1, 100)
       if (!firstPage.success) {
         throw new Error(firstPage.error || 'Failed to fetch eBay inventory')
       }
       
-      // Process first page
-      for (const item of firstPage.items || []) {
-        if (item.sku && !ebaySkuMap.has(item.sku)) {
-          ebaySkuMap.set(item.sku, { price: item.currentPrice, title: item.title })
-        }
-      }
+      processEbayItems(firstPage.items || [])
       
       // Calculate total pages and fetch remaining in parallel batches
       const totalItems = firstPage.totalItems || firstPage.items?.length || 0
       const totalPages = Math.ceil(totalItems / 100)
       
       if (totalPages > 1) {
-        const batchSize = 10 // Fetch 10 pages at a time
+        const batchSize = 10
         for (let startPage = 2; startPage <= totalPages; startPage += batchSize) {
           const endPage = Math.min(startPage + batchSize - 1, totalPages)
-          setProgress(`Fetching eBay inventory (pages ${startPage}-${endPage} of ${totalPages})...`)
+          setProgress(`Fetching eBay inventory (pages ${startPage}-${endPage} of ${totalPages})... ${matchesFound.length} matches found`)
           
           const pagePromises = []
           for (let p = startPage; p <= endPage; p++) {
@@ -106,42 +132,14 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           const results = await Promise.all(pagePromises)
           for (const result of results) {
             if (result.success && result.items) {
-              for (const item of result.items) {
-                if (item.sku && !ebaySkuMap.has(item.sku)) {
-                  ebaySkuMap.set(item.sku, { price: item.currentPrice, title: item.title })
-                }
-              }
+              processEbayItems(result.items)
             }
           }
         }
       }
       
-      setProgress(`Matching ${ebaySkuMap.size} eBay SKUs against ${shopifySkuMap.size} Shopify SKUs...`)
-      
-      // Step 3: Match eBay SKUs to Shopify products (instant - client-side)
-      const matches: MatchedProduct[] = []
-      
-      for (const [sku, ebayData] of ebaySkuMap) {
-        const shopifyProduct = shopifySkuMap.get(sku)
-        if (shopifyProduct) {
-          matches.push({
-            ebaySku: sku,
-            ebayPrice: ebayData.price,
-            ebayTitle: ebayData.title,
-            shopifyProduct,
-          })
-        }
-      }
-      
-      // Sort by Shopify product creation date (most recent first)
-      matches.sort((a, b) => 
-        new Date(b.shopifyProduct.createdAt).getTime() - new Date(a.shopifyProduct.createdAt).getTime()
-      )
-      
-      setMatchedProducts(matches)
       setLastUpdated(new Date())
       setProgress('')
-      onMatchCountChange?.(matches.length)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
       setProgress('')
@@ -170,7 +168,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     )
   }
 
-  if (error) {
+  if (error && matchedProducts.length === 0) {
     return (
       <div className="py-8 text-center">
         <p className="text-sm text-destructive mb-4">{error}</p>
@@ -182,7 +180,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     )
   }
 
-  if (matchedProducts.length === 0) {
+  if (!loading && matchedProducts.length === 0) {
     return (
       <div className="py-8 text-center text-sm text-muted-foreground">
         No matching Shopify products found for eBay SKUs
@@ -259,11 +257,17 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
 
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          {lastUpdated && (
-            <span>Updated {format(lastUpdated, 'MMM d, yyyy h:mm a')}</span>
+          {loading ? (
+            <>
+              <Loader2 className="h-3 w-3 animate-spin" />
+              <span className="text-xs">{progress || 'Loading...'}</span>
+            </>
+          ) : (
+            lastUpdated && (
+              <span>Updated {format(lastUpdated, 'MMM d, yyyy h:mm a')}</span>
+            )
           )}
-          <Badge variant="secondary">{matchedProducts.length} matches</Badge>
-          {loading && <Loader2 className="h-3 w-3 animate-spin" />}
+          <Badge variant="secondary">{matchedProducts.length} matches{loading ? '...' : ''}</Badge>
         </div>
         <Button variant="outline" size="sm" onClick={fetchMatches} disabled={loading}>
           <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
