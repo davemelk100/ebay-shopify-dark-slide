@@ -16,7 +16,6 @@ import {
 } from '@/components/ui/table'
 import { formatDistanceToNow } from 'date-fns'
 import { ShopifySkuMatcher } from '@/components/shopify-sku-matcher'
-import { SkuScanResults } from '@/components/sku-scan-results'
 
 export function ShopifyInventory() {
   const [products, setProducts] = useState<ShopifyProduct[]>([])
@@ -95,8 +94,6 @@ export function ShopifyInventory() {
 
   return (
     <div>
-      <SkuScanResults />
-      
       <ShopifySkuMatcher />
       
       <Card>
