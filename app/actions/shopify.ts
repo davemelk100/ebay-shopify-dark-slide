@@ -763,11 +763,6 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
       }
     }
     
-    console.log('[v0] scanAllSkus DEBUG: Shopify products:', allShopifyProducts.length, 'Shopify SKUs:', shopifySkuMap.size)
-    console.log('[v0] scanAllSkus DEBUG: eBay items with SKU:', allEbayItems.length)
-    console.log('[v0] scanAllSkus DEBUG: Sample Shopify SKUs:', [...shopifySkuMap.keys()].slice(0, 5))
-    console.log('[v0] scanAllSkus DEBUG: Sample eBay SKUs:', allEbayItems.slice(0, 5).map(i => i.sku))
-    
     // Build results - match eBay SKUs to Shopify
     const matches: SkuScanResult[] = []
     let matchedCount = 0
