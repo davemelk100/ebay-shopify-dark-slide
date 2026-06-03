@@ -144,7 +144,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
             {newSaleIds.size} New!
           </Badge>
         )}
-        {sales.length === 0 && (
+        {!loading && sales.length === 0 && (
           <span className="text-sm text-muted-foreground">No recent sales</span>
         )}
       </div>

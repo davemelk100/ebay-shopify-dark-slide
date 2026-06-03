@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, type EbayOffer } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
-import { User, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
+import { User, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package, Loader2 } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 export function EbayOffers() {
@@ -197,11 +197,20 @@ export function EbayOffers() {
             {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length} Pending Offers
           </Badge>
         )}
-        {offers.length === 0 && (
+        {!loading && offers.length === 0 && (
           <span className="text-sm text-muted-foreground">No offers or bids</span>
         )}
       </div>
-      {(error || offers.length > 0) && (
+      
+      {/* Loading indicator */}
+      {loading && (
+        <div className="flex items-center justify-center py-8">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <span className="ml-3 text-muted-foreground">Loading offers...</span>
+        </div>
+      )}
+      
+      {!loading && (error || offers.length > 0) && (
         <div>
           {error ? (
             <div className="flex items-center gap-2 p-4 bg-destructive/10 text-destructive rounded-lg">
