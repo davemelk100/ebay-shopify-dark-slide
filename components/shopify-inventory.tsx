@@ -5,7 +5,7 @@ import { getShopifyProducts, type ShopifyProduct } from '@/app/actions/shopify'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, RefreshCw, ExternalLink, Package, ShoppingBag, WifiOff, AlertTriangle } from 'lucide-react'
+import { Loader2, RefreshCw, ExternalLink, Package, ShoppingBag, WifiOff, AlertTriangle, Clock } from 'lucide-react'
 import {
   Table,
   TableBody,
@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { formatDistanceToNow } from 'date-fns'
 
 export function ShopifyInventory() {
   const [products, setProducts] = useState<ShopifyProduct[]>([])
@@ -180,6 +181,7 @@ export function ShopifyInventory() {
                     <TableHead className="text-right">Price</TableHead>
                     <TableHead className="text-right">Inventory</TableHead>
                     <TableHead className="text-right">Variants</TableHead>
+                    <TableHead>Created</TableHead>
                     <TableHead className="w-[50px]"></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -187,10 +189,10 @@ export function ShopifyInventory() {
                   {products.map((product) => (
                     <TableRow key={product.id}>
                       <TableCell>
-                        {product.images[0] ? (
+                        {product.imageUrl ? (
                           <img
-                            src={product.images[0].src}
-                            alt={product.images[0].alt || product.title}
+                            src={product.imageUrl}
+                            alt={product.imageAlt || product.title}
                             className="w-12 h-12 object-cover rounded-md"
                           />
                         ) : (
@@ -225,6 +227,12 @@ export function ShopifyInventory() {
                       </TableCell>
                       <TableCell className="text-right text-muted-foreground">
                         {product.variants.length}
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {formatDistanceToNow(new Date(product.createdAt), { addSuffix: true })}
+                        </span>
                       </TableCell>
                       <TableCell>
                         <Button
