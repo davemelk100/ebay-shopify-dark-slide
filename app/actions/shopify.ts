@@ -534,6 +534,7 @@ export interface SkuScanResult {
     status: string
     sku: string
     price: number
+    cost: number | null
     inventoryQuantity: number
     createdAt: string
     imageUrl: string | null
@@ -593,7 +594,7 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
       status: string
       createdAt: string
       imageUrl: string | null
-      variants: Array<{ sku: string | null; price: string; inventoryQuantity: number }>
+      variants: Array<{ sku: string | null; price: string; inventoryQuantity: number; cost: number | null }>
     }> = []
     
     let hasNextPage = true
@@ -627,6 +628,11 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
                       sku
                       price
                       inventoryQuantity
+                      inventoryItem {
+                        unitCost {
+                          amount
+                        }
+                      }
                     }
                   }
                 }
@@ -670,6 +676,7 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
             sku: v.node.sku,
             price: v.node.price,
             inventoryQuantity: v.node.inventoryQuantity,
+            cost: v.node.inventoryItem?.unitCost?.amount ? parseFloat(v.node.inventoryItem.unitCost.amount) : null,
           })),
         })
       }
@@ -689,6 +696,7 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
       status: string
       sku: string
       price: number
+      cost: number | null
       inventoryQuantity: number
       createdAt: string
       imageUrl: string | null
@@ -707,6 +715,7 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
             status: product.status,
             sku: variant.sku,
             price: parseFloat(variant.price),
+            cost: variant.cost,
             inventoryQuantity: variant.inventoryQuantity,
             createdAt: product.createdAt,
             imageUrl: product.imageUrl,
