@@ -3,8 +3,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, type EbayOffer } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
-import { User, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
+import { User, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package, Clock } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { formatDistanceToNow } from 'date-fns'
 
 export function EbayOffers() {
   const [offers, setOffers] = useState<EbayOffer[]>([])
@@ -365,13 +366,21 @@ export function EbayOffers() {
                       )}
                     </div>
                     
-                    {/* Buyer info */}
-                    {offer.buyerUserId && (
-                      <span className="text-xs text-muted-foreground flex items-center gap-1 mt-2">
-                        <User className="h-3 w-3" />
-                        {offer.buyerUserId}
-                      </span>
-                    )}
+                    {/* Buyer info and timestamp */}
+                    <div className="flex flex-col gap-1 mt-2 text-xs text-muted-foreground">
+                      {offer.buyerUserId && (
+                        <span className="flex items-center gap-1">
+                          <User className="h-3 w-3" />
+                          {offer.buyerUserId}
+                        </span>
+                      )}
+                      {offer.createdTime && (
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {offer.offerType === 'bid' ? 'Bid placed' : 'Offered'} {formatDistanceToNow(new Date(offer.createdTime), { addSuffix: true })}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}

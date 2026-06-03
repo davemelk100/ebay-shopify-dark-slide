@@ -6,9 +6,10 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
-import { ExternalLink, Eye, Package, AlertCircle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, X } from 'lucide-react'
+import { ExternalLink, Eye, Package, AlertCircle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, X, Clock, CheckCircle2 } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getEbayInventory, type EbayListing } from '@/app/actions/ebay'
+import { formatDistanceToNow } from 'date-fns'
 
 interface EbayInventoryProps {
   className?: string
@@ -337,6 +338,12 @@ export function EbayInventory({ className }: EbayInventoryProps) {
                           <Eye className="h-3 w-3" />
                           {item.watchCount} watching
                         </span>
+                        {item.startTime && (
+                          <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                            <Clock className="h-3 w-3" />
+                            Listed {formatDistanceToNow(new Date(item.startTime), { addSuffix: true })}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
