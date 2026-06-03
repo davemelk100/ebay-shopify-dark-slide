@@ -204,15 +204,15 @@ export function EbayOffers() {
         )}
       </div>
       
-      {/* Loading indicator */}
-      {loading && (
+      {/* Loading indicator - only on initial page load */}
+      {loading && !hasFetched && (
         <div className="flex items-center justify-center py-8">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           <span className="ml-3 text-muted-foreground">Loading offers...</span>
         </div>
       )}
       
-      {!loading && (error || offers.length > 0) && (
+      {(hasFetched || !loading) && (error || offers.length > 0) && (
         <div>
           {error ? (
             <div className="flex items-center gap-2 p-4 bg-destructive/10 text-destructive rounded-lg">

@@ -151,15 +151,15 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
         )}
       </div>
       
-      {/* Loading indicator */}
-      {loading && (
+      {/* Loading indicator - only on initial page load */}
+      {loading && !hasFetched && (
         <div className="flex items-center justify-center py-8">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           <span className="ml-3 text-muted-foreground">Loading sales...</span>
         </div>
       )}
       
-      {!loading && (error || sales.length > 0) && (
+      {(hasFetched || !loading) && (error || sales.length > 0) && (
         <div>
           {error ? (
             <div className="text-center py-4 text-red-500">
