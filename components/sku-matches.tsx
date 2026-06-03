@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { findShopifyProductBySku, type ShopifyProduct } from '@/app/actions/shopify'
 import { getEbayInventory } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, Package, Clock, RefreshCw } from 'lucide-react'
+import { Card, CardContent } from '@/components/ui/card'
+import { Loader2, Package, Clock, RefreshCw, Star } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { format } from 'date-fns'
 import {
@@ -151,8 +152,68 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     )
   }
 
+  // Get the most recently created match (already sorted by createdAt desc)
+  const mostRecentMatch = matchedProducts[0]
+  const mostRecentVariant = mostRecentMatch.shopifyProduct.variants.find(v => v.sku === mostRecentMatch.ebaySku)
+  const mostRecentPrice = mostRecentVariant?.price ?? 0
+  const mostRecentCost = mostRecentVariant?.cost ?? null
+
   return (
     <div>
+      {/* Most Recent Match Highlight */}
+      <Card className="mb-6 border-blue-200 bg-blue-50/50 dark:border-blue-900 dark:bg-blue-950/20">
+        <CardContent className="p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <Star className="h-4 w-4 text-blue-600" />
+            <span className="text-sm font-semibold text-blue-700 dark:text-blue-400">Most Recent Shopify Match</span>
+          </div>
+          <div className="flex gap-4">
+            {mostRecentMatch.shopifyProduct.imageUrl ? (
+              <img
+                src={mostRecentMatch.shopifyProduct.imageUrl}
+                alt={mostRecentMatch.shopifyProduct.title}
+                className="w-20 h-20 object-cover rounded-lg border"
+              />
+            ) : (
+              <div className="w-20 h-20 bg-muted rounded-lg flex items-center justify-center border">
+                <Package className="h-8 w-8 text-muted-foreground" />
+              </div>
+            )}
+            <div className="flex-1 min-w-0">
+              <h3 className="font-semibold text-base truncate" title={mostRecentMatch.shopifyProduct.title}>
+                {mostRecentMatch.shopifyProduct.title}
+              </h3>
+              <p className="text-sm text-muted-foreground truncate" title={mostRecentMatch.ebayTitle}>
+                eBay: {mostRecentMatch.ebayTitle}
+              </p>
+              <div className="flex flex-wrap items-center gap-3 mt-2">
+                <code className="text-xs bg-muted px-2 py-1 rounded font-mono">
+                  SKU: {mostRecentMatch.ebaySku}
+                </code>
+                <span className="text-xs text-muted-foreground flex items-center gap-1">
+                  <Clock className="h-3 w-3" />
+                  Created {format(new Date(mostRecentMatch.shopifyProduct.createdAt), 'MMM d, yyyy')}
+                </span>
+              </div>
+              <div className="flex gap-4 mt-2 text-sm">
+                <span>
+                  <span className="text-muted-foreground">eBay:</span>{' '}
+                  <span className="font-semibold">${mostRecentMatch.ebayPrice.toFixed(2)}</span>
+                </span>
+                <span>
+                  <span className="text-muted-foreground">Shopify:</span>{' '}
+                  <span className="font-semibold">${mostRecentPrice.toFixed(2)}</span>
+                </span>
+                <span>
+                  <span className="text-muted-foreground">Cost:</span>{' '}
+                  <span className="font-semibold">{mostRecentCost !== null ? `$${mostRecentCost.toFixed(2)}` : '-'}</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           {lastUpdated && (
