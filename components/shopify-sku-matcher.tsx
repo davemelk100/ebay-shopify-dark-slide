@@ -25,10 +25,18 @@ export function ShopifySkuMatcher() {
     
     try {
       // Get eBay inventory to extract SKUs
+      console.log('[v0] SKU Matcher: Fetching eBay inventory...')
       const ebayResult = await getEbayInventory(1, 100)
+      console.log('[v0] SKU Matcher: eBay result:', ebayResult.success, 'listings:', ebayResult.listings?.length)
       
-      if (!ebayResult.success || !ebayResult.listings) {
-        setError('Failed to fetch eBay inventory')
+      if (!ebayResult.success) {
+        setError(ebayResult.error || 'Failed to fetch eBay inventory')
+        setLoading(false)
+        return
+      }
+      
+      if (!ebayResult.listings || ebayResult.listings.length === 0) {
+        setError('No eBay listings found')
         setLoading(false)
         return
       }
@@ -40,11 +48,21 @@ export function ShopifySkuMatcher() {
           .map(listing => listing.sku as string)
       )].slice(0, 20) // Limit to first 20 unique SKUs to avoid too many API calls
       
+      console.log('[v0] SKU Matcher: Found', skus.length, 'unique SKUs:', skus.slice(0, 5))
+      
+      if (skus.length === 0) {
+        setError('No SKUs found in eBay listings')
+        setLoading(false)
+        return
+      }
+      
       // Find matching Shopify products for each SKU
       const matches: MatchedProduct[] = []
       
       for (const sku of skus) {
+        console.log('[v0] SKU Matcher: Searching Shopify for SKU:', sku)
         const result = await findShopifyProductBySku(sku)
+        console.log('[v0] SKU Matcher: Result for', sku, ':', result.success, result.product?.title)
         if (result.success && result.product) {
           matches.push({
             ebaySku: sku,
@@ -52,6 +70,8 @@ export function ShopifySkuMatcher() {
           })
         }
       }
+      
+      console.log('[v0] SKU Matcher: Found', matches.length, 'matches')
       
       // Sort by Shopify product creation date (most recent first)
       matches.sort((a, b) => 
