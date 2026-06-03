@@ -7,12 +7,10 @@ import { Loader2 } from 'lucide-react'
 import { EbayOffers } from '@/components/ebay-offers'
 import { EbaySales } from '@/components/ebay-sales'
 import { EbayInventory } from '@/components/ebay-inventory'
-import { SkuMatches } from '@/components/sku-matches'
 
 export function EbayAccordion() {
   const [salesStats, setSalesStats] = useState<{ count: number; total: number } | null>(null)
   const [inventoryCount, setInventoryCount] = useState<number | null>(null)
-  const [matchCount, setMatchCount] = useState<number | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
@@ -32,10 +30,6 @@ export function EbayAccordion() {
     setInventoryCount(prev => prev === count ? prev : count)
   }, [])
 
-  const handleMatchCountChange = useCallback((count: number) => {
-    setMatchCount(prev => prev === count ? prev : count)
-  }, [])
-
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -46,7 +40,7 @@ export function EbayAccordion() {
   }
 
   return (
-    <Accordion type="multiple" defaultValue={["offers", "sales", "inventory", "matches"]} className="space-y-4">
+    <Accordion type="multiple" defaultValue={["offers", "sales", "inventory"]} className="space-y-4">
       <AccordionItem value="offers" className="border rounded-lg px-4">
         <AccordionTrigger className="text-base font-semibold">Offers & Bids</AccordionTrigger>
         <AccordionContent>
@@ -81,21 +75,6 @@ export function EbayAccordion() {
         </AccordionTrigger>
         <AccordionContent>
           <EbayInventory onCountChange={handleInventoryCountChange} />
-        </AccordionContent>
-      </AccordionItem>
-      <AccordionItem value="matches" className="border rounded-lg px-4">
-        <AccordionTrigger className="text-base font-semibold">
-          <div className="flex items-center gap-2">
-            Matches
-            {matchCount !== null && matchCount > 0 && (
-              <Badge className="bg-blue-500 font-normal">
-                {matchCount} SKU matches
-              </Badge>
-            )}
-          </div>
-        </AccordionTrigger>
-        <AccordionContent>
-          <SkuMatches onMatchCountChange={handleMatchCountChange} />
         </AccordionContent>
       </AccordionItem>
     </Accordion>
