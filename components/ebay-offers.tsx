@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 export function EbayOffers() {
   const [offers, setOffers] = useState<EbayOffer[]>([])
   const [loading, setLoading] = useState(true)
+  const [hasFetched, setHasFetched] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [autoRefresh, setAutoRefresh] = useState(true)
@@ -98,6 +99,7 @@ export function EbayOffers() {
       setError(err instanceof Error ? err.message : 'An error occurred')
     } finally {
       setLoading(false)
+      setHasFetched(true)
     }
   }, [])
 
@@ -197,7 +199,7 @@ export function EbayOffers() {
             {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length} Pending Offers
           </Badge>
         )}
-        {!loading && offers.length === 0 && (
+        {!loading && hasFetched && offers.length === 0 && (
           <span className="text-sm text-muted-foreground">No offers or bids</span>
         )}
       </div>

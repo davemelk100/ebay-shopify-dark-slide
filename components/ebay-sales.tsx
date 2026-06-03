@@ -14,6 +14,7 @@ interface EbaySalesProps {
 export function EbaySales({ onStatsChange }: EbaySalesProps) {
   const [sales, setSales] = useState<EbaySale[]>([])
   const [loading, setLoading] = useState(true)
+  const [hasFetched, setHasFetched] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [autoRefresh, setAutoRefresh] = useState(true)
@@ -70,6 +71,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
       setError(err instanceof Error ? err.message : 'An error occurred')
     } finally {
       setLoading(false)
+      setHasFetched(true)
     }
   }, [])
 
@@ -144,7 +146,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
             {newSaleIds.size} New!
           </Badge>
         )}
-        {!loading && sales.length === 0 && (
+        {!loading && hasFetched && sales.length === 0 && (
           <span className="text-sm text-muted-foreground">No recent sales</span>
         )}
       </div>
