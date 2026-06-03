@@ -15,7 +15,6 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatDistanceToNow } from 'date-fns'
-import { ShopifySkuMatcher } from '@/components/shopify-sku-matcher'
 
 export function ShopifyInventory() {
   const [products, setProducts] = useState<ShopifyProduct[]>([])
@@ -93,10 +92,7 @@ export function ShopifyInventory() {
   }
 
   return (
-    <div>
-      <ShopifySkuMatcher />
-      
-      <Card>
+    <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -292,6 +288,5 @@ export function ShopifyInventory() {
         )}
       </CardContent>
     </Card>
-    </div>
   )
 }
