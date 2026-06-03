@@ -13,15 +13,18 @@ export interface ShopifyProduct {
   createdAt: string
   updatedAt: string
   publishedAt: string | null
-  images: { src: string; alt: string | null }[]
+  imageUrl?: string | null
+  imageAlt?: string | null
+  images?: { src: string; alt: string | null }[]
   variants: {
     id: string
     title: string
-    price: string
-    compareAtPrice: string | null
+    price: number
+    compareAtPrice: number | null
     sku: string | null
     inventoryQuantity: number
     inventoryPolicy: string
+    cost?: number | null
   }[]
   totalInventory: number
 }
@@ -365,7 +368,7 @@ export async function findShopifyProductBySku(sku: string): Promise<{ success: b
           totalInventory: node.totalInventory,
           imageUrl: node.images.edges[0]?.node.src || null,
           imageAlt: node.images.edges[0]?.node.altText || null,
-          variants: node.variants.edges.map((varEdge: { node: { id: string; title: string; price: string; compareAtPrice: string | null; sku: string | null; inventoryQuantity: number; inventoryPolicy: string } }) => ({
+          variants: node.variants.edges.map((varEdge: { node: { id: string; title: string; price: string; compareAtPrice: string | null; sku: string | null; inventoryQuantity: number; inventoryPolicy: string; inventoryItem?: { unitCost?: { amount?: string } } } }) => ({
             id: varEdge.node.id,
             title: varEdge.node.title,
             price: parseFloat(varEdge.node.price),
@@ -373,6 +376,7 @@ export async function findShopifyProductBySku(sku: string): Promise<{ success: b
             sku: varEdge.node.sku,
             inventoryQuantity: varEdge.node.inventoryQuantity,
             inventoryPolicy: varEdge.node.inventoryPolicy,
+            cost: varEdge.node.inventoryItem?.unitCost?.amount ? parseFloat(varEdge.node.inventoryItem.unitCost.amount) : null,
           })),
         }
         
@@ -426,19 +430,24 @@ export async function getShopifyProduct(productId: string): Promise<{ success: b
             }
           }
         }
-        variants(first: 100) {
-          edges {
-            node {
-              id
-              title
-              price
-              compareAtPrice
-              sku
-              inventoryQuantity
-              inventoryPolicy
+            variants(first: 100) {
+              edges {
+                node {
+                  id
+                  title
+                  price
+                  compareAtPrice
+                  sku
+                  inventoryQuantity
+                  inventoryPolicy
+                  inventoryItem {
+                    unitCost {
+                      amount
+                    }
+                  }
+                }
+              }
             }
-          }
-        }
       }
     }
   `
