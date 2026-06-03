@@ -146,7 +146,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-4 min-h-[36px]">
+      <div className="flex items-center gap-2 mb-2 min-h-[28px]">
         {newSaleIds.size > 0 && (
           <Badge className="bg-red-500 animate-pulse flex items-center gap-1">
             <Bell className="h-3 w-3" />
@@ -167,7 +167,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
           ) : (
             <>
             {totalPages > 1 && (
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4 pb-4 border-b">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-2 mb-2 pb-2 border-b">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <span>Show</span>
                   <Select value={String(itemsPerPage)} onValueChange={handleItemsPerPageChange}>
@@ -292,7 +292,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
             
             {/* View Mode Toggle - when pagination is hidden (single page) */}
             {totalPages <= 1 && sales.length > 0 && (
-              <div className="flex justify-end mb-4">
+              <div className="flex justify-end mb-2">
                 <div className="flex items-center gap-1 border rounded-lg p-1">
                   <Button
                     variant={viewMode === 'card' ? 'default' : 'ghost'}
