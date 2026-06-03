@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbaySales, type EbaySale } from '@/app/actions/ebay'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { User, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package, Clock, LayoutGrid, Table2 } from 'lucide-react'
+import { User, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock, LayoutGrid, Table2 } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatDistanceToNow } from 'date-fns'
@@ -281,7 +281,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                     }`}
                   >
                     <div className="flex items-start gap-3 mb-3">
-                      {sale.pictureUrl ? (
+                      {sale.pictureUrl && (
                         <img
                           src={sale.pictureUrl}
                           alt={sale.title}
@@ -291,10 +291,6 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                             e.currentTarget.className = 'hidden'
                           }}
                         />
-                      ) : (
-                        <div className="h-16 w-16 lg:h-24 lg:w-24 bg-muted rounded flex items-center justify-center shrink-0">
-                          <Package className="h-6 w-6 lg:h-8 lg:w-8 text-muted-foreground" />
-                        </div>
                       )}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
@@ -371,7 +367,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                         className={newSaleIds.has(sale.transactionId) ? 'bg-green-50' : ''}
                       >
                         <TableCell>
-                          {sale.pictureUrl ? (
+                          {sale.pictureUrl && (
                             <img
                               src={sale.pictureUrl}
                               alt={sale.title}
@@ -381,10 +377,6 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                                 e.currentTarget.className = 'hidden'
                               }}
                             />
-                          ) : (
-                            <div className="w-10 h-10 bg-muted rounded flex items-center justify-center">
-                              <Package className="h-4 w-4 text-muted-foreground" />
-                            </div>
                           )}
                         </TableCell>
                         <TableCell>
