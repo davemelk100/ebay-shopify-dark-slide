@@ -358,7 +358,7 @@ export async function findShopifyProductBySku(sku: string): Promise<{ success: b
         (v: { node: { sku: string | null } }) => v.node.sku === sku
       )
       
-      if (matchingVariant && node.status === 'ACTIVE') {
+      if (matchingVariant) {
         const product: ShopifyProduct = {
           id: node.id,
           title: node.title,
