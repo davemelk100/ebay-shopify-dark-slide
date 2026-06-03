@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, type EbayOffer } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
-import { User, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package, Loader2 } from 'lucide-react'
+import { User, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 export function EbayOffers() {
@@ -204,15 +204,7 @@ export function EbayOffers() {
         )}
       </div>
       
-      {/* Loading indicator - only on initial page load */}
-      {loading && !hasFetched && (
-        <div className="flex items-center justify-center py-8">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          <span className="ml-3 text-muted-foreground">Loading offers...</span>
-        </div>
-      )}
-      
-      {(hasFetched || !loading) && (error || offers.length > 0) && (
+      {(error || offers.length > 0) && (
         <div>
           {error ? (
             <div className="flex items-center gap-2 p-4 bg-destructive/10 text-destructive rounded-lg">

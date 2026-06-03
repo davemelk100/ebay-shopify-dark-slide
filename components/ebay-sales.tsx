@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbaySales, type EbaySale } from '@/app/actions/ebay'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { User, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package, Loader2 } from 'lucide-react'
+import { User, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 interface EbaySalesProps {
@@ -151,15 +151,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
         )}
       </div>
       
-      {/* Loading indicator - only on initial page load */}
-      {loading && !hasFetched && (
-        <div className="flex items-center justify-center py-8">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          <span className="ml-3 text-muted-foreground">Loading sales...</span>
-        </div>
-      )}
-      
-      {(hasFetched || !loading) && (error || sales.length > 0) && (
+      {(error || sales.length > 0) && (
         <div>
           {error ? (
             <div className="text-center py-4 text-red-500">
