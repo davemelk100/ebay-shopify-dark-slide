@@ -4,8 +4,9 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbaySales, type EbaySale } from '@/app/actions/ebay'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { User, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package, Clock } from 'lucide-react'
+import { User, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package, Clock, LayoutGrid, Table2 } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatDistanceToNow } from 'date-fns'
 
 interface EbaySalesProps {
@@ -22,6 +23,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
   const [newSaleIds, setNewSaleIds] = useState<Set<string>>(new Set())
   const [page, setPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(10)
+  const [viewMode, setViewMode] = useState<'card' | 'table'>('card')
   const previousSaleIds = useRef<Set<string>>(new Set())
   const isFirstLoad = useRef(true)
 
@@ -140,15 +142,41 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-4">
-        {newSaleIds.size > 0 && (
-          <Badge className="bg-red-500 animate-pulse flex items-center gap-1">
-            <Bell className="h-3 w-3" />
-            {newSaleIds.size} New!
-          </Badge>
-        )}
-        {!loading && hasFetched && sales.length === 0 && (
-          <span className="text-sm text-muted-foreground">No recent sales</span>
+      <div className="flex items-center justify-between gap-2 mb-4">
+        <div className="flex items-center gap-2">
+          {newSaleIds.size > 0 && (
+            <Badge className="bg-red-500 animate-pulse flex items-center gap-1">
+              <Bell className="h-3 w-3" />
+              {newSaleIds.size} New!
+            </Badge>
+          )}
+          {!loading && hasFetched && sales.length === 0 && (
+            <span className="text-sm text-muted-foreground">No recent sales</span>
+          )}
+        </div>
+        
+        {/* View Mode Toggle */}
+        {sales.length > 0 && (
+          <div className="flex items-center gap-1 border rounded-lg p-1">
+            <Button
+              variant={viewMode === 'card' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-7 px-2"
+              onClick={() => setViewMode('card')}
+              title="Card View"
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </Button>
+            <Button
+              variant={viewMode === 'table' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-7 px-2"
+              onClick={() => setViewMode('table')}
+              title="Table View"
+            >
+              <Table2 className="h-4 w-4" />
+            </Button>
+          </div>
         )}
       </div>
       
@@ -240,83 +268,149 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {paginatedSales.map((sale) => (
-                <div
-                  key={sale.transactionId}
-                  className={`flex flex-col p-4 border rounded-lg transition-all duration-500 ${
-                    newSaleIds.has(sale.transactionId) 
-                      ? 'bg-green-50 border-green-300 ring-2 ring-green-400 animate-pulse' 
-                      : 'hover:bg-muted/50'
-                  }`}
-                >
-                  <div className="flex items-start gap-3 mb-3">
-                    {sale.pictureUrl ? (
-                      <img
-                        src={sale.pictureUrl}
-                        alt={sale.title}
-                        className="w-16 lg:w-24 h-auto object-contain rounded shrink-0"
-                        onError={(e) => {
-                          e.currentTarget.src = ''
-                          e.currentTarget.className = 'hidden'
-                        }}
-                      />
-                    ) : (
-                      <div className="h-16 w-16 lg:h-24 lg:w-24 bg-muted rounded flex items-center justify-center shrink-0">
-                        <Package className="h-6 w-6 lg:h-8 lg:w-8 text-muted-foreground" />
+            {/* Card View */}
+            {viewMode === 'card' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {paginatedSales.map((sale) => (
+                  <div
+                    key={sale.transactionId}
+                    className={`flex flex-col p-4 border rounded-lg transition-all duration-500 ${
+                      newSaleIds.has(sale.transactionId) 
+                        ? 'bg-green-50 border-green-300 ring-2 ring-green-400 animate-pulse' 
+                        : 'hover:bg-muted/50'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3 mb-3">
+                      {sale.pictureUrl ? (
+                        <img
+                          src={sale.pictureUrl}
+                          alt={sale.title}
+                          className="w-16 lg:w-24 h-auto object-contain rounded shrink-0"
+                          onError={(e) => {
+                            e.currentTarget.src = ''
+                            e.currentTarget.className = 'hidden'
+                          }}
+                        />
+                      ) : (
+                        <div className="h-16 w-16 lg:h-24 lg:w-24 bg-muted rounded flex items-center justify-center shrink-0">
+                          <Package className="h-6 w-6 lg:h-8 lg:w-8 text-muted-foreground" />
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                            Sold
+                          </Badge>
+                        </div>
+                        <a
+                          href={`https://www.ebay.com/itm/${sale.itemId}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-sm line-clamp-2 hover:text-primary hover:underline"
+                          title={sale.title}
+                        >
+                          {sale.title}
+                        </a>
+                        {sale.sku && (
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            SKU: {sale.sku}
+                          </p>
+                        )}
                       </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-                          Sold
-                        </Badge>
-                      </div>
-                      <a
-                        href={`https://www.ebay.com/itm/${sale.itemId}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-medium text-sm line-clamp-2 hover:text-primary hover:underline"
-                        title={sale.title}
-                      >
-                        {sale.title}
-                      </a>
-                      {sale.sku && (
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          SKU: {sale.sku}
-                        </p>
+                    </div>
+                    
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-lg font-bold text-green-600">
+                        ${sale.salePrice.toFixed(2)}
+                      </span>
+                      {sale.quantity > 1 && (
+                        <span className="text-sm text-muted-foreground">
+                          x{sale.quantity}
+                        </span>
+                      )}
+                    </div>
+                    
+                    <div className="flex flex-col gap-1 mt-auto text-xs text-muted-foreground">
+                      {sale.buyerUserId && (
+                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                          <User className="h-3 w-3" />
+                          {sale.buyerUserId}
+                        </span>
+                      )}
+                      {sale.saleTime && (
+                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          Sold {formatDistanceToNow(new Date(sale.saleTime), { addSuffix: true })}
+                        </span>
                       )}
                     </div>
                   </div>
-                  
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-lg font-bold text-green-600">
-                      ${sale.salePrice.toFixed(2)}
-                    </span>
-                    {sale.quantity > 1 && (
-                      <span className="text-sm text-muted-foreground">
-                        x{sale.quantity}
-                      </span>
-                    )}
-                  </div>
-                  
-                  <div className="flex flex-col gap-1 mt-auto text-xs text-muted-foreground">
-                    {sale.buyerUserId && (
-                      <span className="text-xs text-muted-foreground flex items-center gap-1">
-                        <User className="h-3 w-3" />
-                        {sale.buyerUserId}
-                      </span>
-                    )}
-                    {sale.saleTime && (
-                      <span className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        Sold {formatDistanceToNow(new Date(sale.saleTime), { addSuffix: true })}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
+            
+            {/* Table View */}
+            {viewMode === 'table' && (
+              <div className="border rounded-lg overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[50px]">Image</TableHead>
+                      <TableHead>Title</TableHead>
+                      <TableHead>SKU</TableHead>
+                      <TableHead className="text-right">Price</TableHead>
+                      <TableHead className="text-center">Qty</TableHead>
+                      <TableHead>Buyer</TableHead>
+                      <TableHead>Sale Time</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {paginatedSales.map((sale) => (
+                      <TableRow 
+                        key={sale.transactionId}
+                        className={newSaleIds.has(sale.transactionId) ? 'bg-green-50' : ''}
+                      >
+                        <TableCell>
+                          {sale.pictureUrl ? (
+                            <img
+                              src={sale.pictureUrl}
+                              alt={sale.title}
+                              className="w-10 h-10 object-contain rounded"
+                              onError={(e) => {
+                                e.currentTarget.src = ''
+                                e.currentTarget.className = 'hidden'
+                              }}
+                            />
+                          ) : (
+                            <div className="w-10 h-10 bg-muted rounded flex items-center justify-center">
+                              <Package className="h-4 w-4 text-muted-foreground" />
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <a
+                            href={`https://www.ebay.com/itm/${sale.itemId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-sm hover:text-primary hover:underline line-clamp-1"
+                            title={sale.title}
+                          >
+                            {sale.title}
+                          </a>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{sale.sku || '-'}</TableCell>
+                        <TableCell className="text-right font-bold text-green-600">${sale.salePrice.toFixed(2)}</TableCell>
+                        <TableCell className="text-center">{sale.quantity}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{sale.buyerUserId || '-'}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {sale.saleTime ? formatDistanceToNow(new Date(sale.saleTime), { addSuffix: true }) : '-'}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
           </>
         )}
         </div>

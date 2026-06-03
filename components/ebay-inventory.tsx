@@ -6,8 +6,9 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
-import { ExternalLink, Eye, Package, AlertCircle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, X, Clock, CheckCircle2 } from 'lucide-react'
+import { ExternalLink, Eye, Package, AlertCircle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, X, Clock, CheckCircle2, LayoutGrid, Table2 } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { getEbayInventory, type EbayListing } from '@/app/actions/ebay'
 import { formatDistanceToNow } from 'date-fns'
 
@@ -27,6 +28,7 @@ export function EbayInventory({ className }: EbayInventoryProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [listingTypeFilter, setListingTypeFilter] = useState<string>('all')
   const [bestOfferFilter, setBestOfferFilter] = useState<string>('all')
+  const [viewMode, setViewMode] = useState<'card' | 'table'>('card')
 
   const fetchInventory = async (pageNum: number) => {
     setLoading(true)
@@ -174,6 +176,28 @@ export function EbayInventory({ className }: EbayInventoryProps) {
             Clear
           </Button>
         )}
+        
+        {/* View Mode Toggle */}
+        <div className="flex items-center gap-1 border rounded-lg p-1 ml-auto">
+          <Button
+            variant={viewMode === 'card' ? 'default' : 'ghost'}
+            size="sm"
+            className="h-7 px-2"
+            onClick={() => setViewMode('card')}
+            title="Card View"
+          >
+            <LayoutGrid className="h-4 w-4" />
+          </Button>
+          <Button
+            variant={viewMode === 'table' ? 'default' : 'ghost'}
+            size="sm"
+            className="h-7 px-2"
+            onClick={() => setViewMode('table')}
+            title="Table View"
+          >
+            <Table2 className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
       
       {/* Filter results count */}
@@ -292,90 +316,175 @@ export function EbayInventory({ className }: EbayInventoryProps) {
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredItems.map((item) => (
-                <div
-                  key={item.itemId}
-                  className="flex flex-col p-4 border rounded-lg hover:bg-muted/50 transition-colors"
-                >
-                  <div className="flex items-start gap-3 mb-3">
-                    {item.pictureUrl ? (
-                      <img
-                        src={item.pictureUrl}
-                        alt={item.title}
-                        className="w-16 lg:w-24 h-auto object-contain rounded shrink-0"
-                        onError={(e) => {
-                          e.currentTarget.src = ''
-                          e.currentTarget.className = 'hidden'
-                        }}
-                      />
-                    ) : (
-                      <div className="h-16 w-16 lg:h-24 lg:w-24 bg-muted rounded flex items-center justify-center shrink-0">
-                        <Package className="h-6 w-6 lg:h-8 lg:w-8 text-muted-foreground" />
-                      </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <a
-                        href={`https://www.ebay.com/itm/${item.itemId}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-medium text-sm line-clamp-2 hover:text-primary hover:underline"
-                        title={item.title}
-                      >
-                        {item.title}
-                      </a>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        SKU: {item.sku || item.itemId}
-                      </p>
-                      <div className="flex flex-col mt-1">
-                        <span className="text-lg font-bold text-green-600">
-                          ${item.currentPrice.toFixed(2)}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          Qty: {item.quantity - item.quantitySold} / {item.quantity}
-                        </span>
-                        <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                          <Eye className="h-3 w-3" />
-                          {item.watchCount} watching
-                        </span>
-                        {item.startTime && (
-                          <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                            <Clock className="h-3 w-3" />
-                            Listed {formatDistanceToNow(new Date(item.startTime), { addSuffix: true })}
+            {/* Card View */}
+            {viewMode === 'card' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filteredItems.map((item) => (
+                  <div
+                    key={item.itemId}
+                    className="flex flex-col p-4 border rounded-lg hover:bg-muted/50 transition-colors"
+                  >
+                    <div className="flex items-start gap-3 mb-3">
+                      {item.pictureUrl ? (
+                        <img
+                          src={item.pictureUrl}
+                          alt={item.title}
+                          className="w-16 lg:w-24 h-auto object-contain rounded shrink-0"
+                          onError={(e) => {
+                            e.currentTarget.src = ''
+                            e.currentTarget.className = 'hidden'
+                          }}
+                        />
+                      ) : (
+                        <div className="h-16 w-16 lg:h-24 lg:w-24 bg-muted rounded flex items-center justify-center shrink-0">
+                          <Package className="h-6 w-6 lg:h-8 lg:w-8 text-muted-foreground" />
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <a
+                          href={`https://www.ebay.com/itm/${item.itemId}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-sm line-clamp-2 hover:text-primary hover:underline"
+                          title={item.title}
+                        >
+                          {item.title}
+                        </a>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          SKU: {item.sku || item.itemId}
+                        </p>
+                        <div className="flex flex-col mt-1">
+                          <span className="text-lg font-bold text-green-600">
+                            ${item.currentPrice.toFixed(2)}
                           </span>
-                        )}
+                          <span className="text-xs text-muted-foreground">
+                            Qty: {item.quantity - item.quantitySold} / {item.quantity}
+                          </span>
+                          <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                            <Eye className="h-3 w-3" />
+                            {item.watchCount} watching
+                          </span>
+                          {item.startTime && (
+                            <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                              <Clock className="h-3 w-3" />
+                              Listed {formatDistanceToNow(new Date(item.startTime), { addSuffix: true })}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  
-                  <div className="flex items-center gap-2 mt-auto">
-                    {item.bestOfferEnabled ? (
-                      <Badge variant="default" className="text-xs h-5">
-                        <CheckCircle2 className="h-3 w-3 mr-1" />
-                        Best Offer
+                    
+                    <div className="flex items-center gap-2 mt-auto">
+                      {item.bestOfferEnabled ? (
+                        <Badge variant="default" className="text-xs h-5">
+                          <CheckCircle2 className="h-3 w-3 mr-1" />
+                          Best Offer
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary" className="text-xs h-5">
+                          No Best Offer
+                        </Badge>
+                      )}
+                      <Badge variant="outline" className="text-xs h-5">
+                        {item.listingType}
                       </Badge>
-                    ) : (
-                      <Badge variant="secondary" className="text-xs h-5">
-                        No Best Offer
-                      </Badge>
-                    )}
-                    <Badge variant="outline" className="text-xs h-5">
-                      {item.listingType}
-                    </Badge>
-                    <a
-                      href={item.viewItemUrl || `https://www.ebay.com/itm/${item.itemId}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ml-auto"
-                    >
-                      <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
-                        <ExternalLink className="h-4 w-4" />
-                      </Button>
-                    </a>
+                      <a
+                        href={item.viewItemUrl || `https://www.ebay.com/itm/${item.itemId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ml-auto"
+                      >
+                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                          <ExternalLink className="h-4 w-4" />
+                        </Button>
+                      </a>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
+            
+            {/* Table View */}
+            {viewMode === 'table' && (
+              <div className="border rounded-lg overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[50px]">Image</TableHead>
+                      <TableHead>Title</TableHead>
+                      <TableHead>SKU</TableHead>
+                      <TableHead className="text-right">Price</TableHead>
+                      <TableHead className="text-center">Qty</TableHead>
+                      <TableHead className="text-center">Watching</TableHead>
+                      <TableHead>Best Offer</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Listed</TableHead>
+                      <TableHead className="w-[50px]"></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredItems.map((item) => (
+                      <TableRow key={item.itemId}>
+                        <TableCell>
+                          {item.pictureUrl ? (
+                            <img
+                              src={item.pictureUrl}
+                              alt={item.title}
+                              className="w-10 h-10 object-contain rounded"
+                              onError={(e) => {
+                                e.currentTarget.src = ''
+                                e.currentTarget.className = 'hidden'
+                              }}
+                            />
+                          ) : (
+                            <div className="w-10 h-10 bg-muted rounded flex items-center justify-center">
+                              <Package className="h-4 w-4 text-muted-foreground" />
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <a
+                            href={`https://www.ebay.com/itm/${item.itemId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-sm hover:text-primary hover:underline line-clamp-1"
+                            title={item.title}
+                          >
+                            {item.title}
+                          </a>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{item.sku || item.itemId}</TableCell>
+                        <TableCell className="text-right font-bold text-green-600">${item.currentPrice.toFixed(2)}</TableCell>
+                        <TableCell className="text-center">{item.quantity - item.quantitySold} / {item.quantity}</TableCell>
+                        <TableCell className="text-center">{item.watchCount}</TableCell>
+                        <TableCell>
+                          {item.bestOfferEnabled ? (
+                            <Badge variant="default" className="text-xs h-5">On</Badge>
+                          ) : (
+                            <Badge variant="secondary" className="text-xs h-5">Off</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-xs">{item.listingType}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {item.startTime ? formatDistanceToNow(new Date(item.startTime), { addSuffix: true }) : '-'}
+                        </TableCell>
+                        <TableCell>
+                          <a
+                            href={item.viewItemUrl || `https://www.ebay.com/itm/${item.itemId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                              <ExternalLink className="h-4 w-4" />
+                            </Button>
+                          </a>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
           </>
         )}
       </div>
