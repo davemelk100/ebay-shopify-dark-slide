@@ -141,7 +141,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
   }, [sales.length, totalSalesValue, onStatsChange])
 
   return (
-    <div>
+    <div className={`transition-opacity duration-300 ${hasFetched ? 'opacity-100 visible' : 'opacity-0 invisible'}`}>
       <div className="flex items-center justify-between gap-2 mb-4">
         <div className="flex items-center gap-2">
           {newSaleIds.size > 0 && (

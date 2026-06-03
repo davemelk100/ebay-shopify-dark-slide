@@ -181,7 +181,7 @@ export function EbayOffers() {
   }
 
   return (
-    <div>
+    <div className={`transition-opacity duration-300 ${hasFetched ? 'opacity-100 visible' : 'opacity-0 invisible'}`}>
       <div className="flex items-center gap-2 mb-4">
         {newOfferIds.size > 0 && (
           <Badge className="bg-red-500 animate-pulse flex items-center gap-1">
