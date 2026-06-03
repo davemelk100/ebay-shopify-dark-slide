@@ -180,9 +180,13 @@ export function EbayOffers() {
     return pages
   }
 
+  if (!hasFetched) {
+    return null
+  }
+
   return (
-    <div className={`transition-opacity duration-300 ${hasFetched ? 'opacity-100 visible' : 'opacity-0 invisible'}`}>
-      <div className="flex items-center gap-2 mb-4">
+    <div>
+      <div className="flex items-center gap-2 mb-4 min-h-[28px]">
         {newOfferIds.size > 0 && (
           <Badge className="bg-red-500 animate-pulse flex items-center gap-1">
             <Bell className="h-3 w-3" />
@@ -200,7 +204,7 @@ export function EbayOffers() {
             {offers.filter(o => o.offerStatus?.toLowerCase() === 'pending' && o.offerType !== 'bid').length} Pending Offers
           </Badge>
         )}
-        {!loading && hasFetched && offers.length === 0 && (
+        {offers.length === 0 && (
           <span className="text-sm text-muted-foreground">No offers or bids</span>
         )}
       </div>

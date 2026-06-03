@@ -140,9 +140,13 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
     onStatsChange?.(sales.length, totalSalesValue)
   }, [sales.length, totalSalesValue, onStatsChange])
 
+  if (!hasFetched) {
+    return null
+  }
+
   return (
-    <div className={`transition-opacity duration-300 ${hasFetched ? 'opacity-100 visible' : 'opacity-0 invisible'}`}>
-      <div className="flex items-center justify-between gap-2 mb-4">
+    <div>
+      <div className="flex items-center justify-between gap-2 mb-4 min-h-[36px]">
         <div className="flex items-center gap-2">
           {newSaleIds.size > 0 && (
             <Badge className="bg-red-500 animate-pulse flex items-center gap-1">
@@ -150,7 +154,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
               {newSaleIds.size} New!
             </Badge>
           )}
-          {!loading && hasFetched && sales.length === 0 && (
+          {sales.length === 0 && (
             <span className="text-sm text-muted-foreground">No recent sales</span>
           )}
         </div>
