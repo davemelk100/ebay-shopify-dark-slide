@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
-import { ExternalLink, Eye, Package, AlertCircle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, X, Clock, CheckCircle2, LayoutGrid, Table2 } from 'lucide-react'
+import { ExternalLink, Eye, Package, AlertCircle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, X, Clock, CheckCircle2, LayoutGrid, Table2, Loader2 } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { getEbayInventory, type EbayListing } from '@/app/actions/ebay'
@@ -130,10 +130,13 @@ export function EbayInventory({ className }: EbayInventoryProps) {
 
   return (
     <div className={className}>
-      <div className="mb-4">
+      <div className="flex items-center gap-2 mb-4">
         <span className="text-sm text-muted-foreground">
-          {loading ? 'Loading...' : `${totalCount} active listings`}
+          {totalCount} active listings
         </span>
+        {loading && (
+          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+        )}
       </div>
       
       {/* Filters */}
