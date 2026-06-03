@@ -589,10 +589,13 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
     // Import eBay function
     const { getEbayInventory } = await import('./ebay')
     
-    // Start eBay fetch immediately in parallel
+    // Start eBay fetch immediately in parallel - fetch more pages to find matches
     const ebayPromise = Promise.all([
       getEbayInventory(1, 100),
-      getEbayInventory(2, 100)
+      getEbayInventory(2, 100),
+      getEbayInventory(3, 100),
+      getEbayInventory(4, 100),
+      getEbayInventory(5, 100),
     ])
     
     // Fetch Shopify products (limit to 300 for performance)
@@ -693,8 +696,8 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
       hasNextPage = products.pageInfo.hasNextPage
       cursor = products.pageInfo.endCursor
       
-      // Limit to 300 products (3 pages) for performance
-      if (allShopifyProducts.length >= 300) break
+      // Limit to 500 products (5 pages) for performance
+      if (allShopifyProducts.length >= 500) break
     }
     
     // Build a map of Shopify SKUs to products (most recent first)
@@ -742,9 +745,9 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
       quantity: number
     }> = []
     
-    const [ebayPage1, ebayPage2] = await ebayPromise
+    const ebayPages = await ebayPromise
     
-    for (const ebayResult of [ebayPage1, ebayPage2]) {
+    for (const ebayResult of ebayPages) {
       if (ebayResult.success && ebayResult.items) {
         for (const item of ebayResult.items) {
           if (item.sku) {
@@ -759,6 +762,11 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
         }
       }
     }
+    
+    console.log('[v0] scanAllSkus DEBUG: Shopify products:', allShopifyProducts.length, 'Shopify SKUs:', shopifySkuMap.size)
+    console.log('[v0] scanAllSkus DEBUG: eBay items with SKU:', allEbayItems.length)
+    console.log('[v0] scanAllSkus DEBUG: Sample Shopify SKUs:', [...shopifySkuMap.keys()].slice(0, 5))
+    console.log('[v0] scanAllSkus DEBUG: Sample eBay SKUs:', allEbayItems.slice(0, 5).map(i => i.sku))
     
     // Build results - match eBay SKUs to Shopify
     const matches: SkuScanResult[] = []
