@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
-import { getShopifyProducts, findShopifyProductBySku, type ShopifyProduct } from '@/app/actions/shopify'
+import { useState, useEffect, useCallback } from 'react'
+import { scanAllSkus, findShopifyProductBySku, type ShopifyProduct, type SkuScanResult } from '@/app/actions/shopify'
 import { getEbayInventory } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
@@ -17,14 +17,25 @@ import {
   TableRow,
 } from '@/components/ui/table'
 
-const STORAGE_KEY = 'sku-matches-cache'
+const STORAGE_KEY = 'sku-matches-cache-v2'
 const CACHE_DURATION = 30 * 60 * 1000 // 30 minutes
 
 interface MatchedProduct {
   ebaySku: string
   ebayPrice: number
   ebayTitle: string
-  shopifyProduct: ShopifyProduct
+  shopifyProduct: {
+    id: string
+    title: string
+    handle: string
+    status: string
+    sku: string
+    price: number
+    cost: number | null
+    inventoryQuantity: number
+    createdAt: string
+    imageUrl: string | null
+  }
 }
 
 interface CachedData {
@@ -44,7 +55,6 @@ function getFromStorage(): CachedData | null {
     const data = localStorage.getItem(STORAGE_KEY)
     if (!data) return null
     const parsed = JSON.parse(data) as CachedData
-    // Check if cache is still valid
     const cacheAge = Date.now() - new Date(parsed.lastUpdated).getTime()
     if (cacheAge > CACHE_DURATION) return null
     return parsed
@@ -59,7 +69,7 @@ function saveToStorage(matches: MatchedProduct[], lastUpdated: Date) {
     const data: CachedData = {
       matches,
       lastUpdated: lastUpdated.toISOString(),
-      version: 1,
+      version: 2,
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
   } catch {
@@ -72,10 +82,8 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [matchedProducts, setMatchedProducts] = useState<MatchedProduct[]>([])
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
-  const [progress, setProgress] = useState<string>('')
   const [pollingForActive, setPollingForActive] = useState(false)
   const [newActiveMatch, setNewActiveMatch] = useState<MatchedProduct | null>(null)
-  const shopifySkuMapRef = useRef<Map<string, ShopifyProduct>>(new Map())
   
   // Load from cache on mount
   useEffect(() => {
@@ -91,190 +99,103 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const fetchMatches = useCallback(async () => {
     setLoading(true)
     setError(null)
-    setMatchedProducts([]) // Reset matches
-    setProgress('Fetching Shopify products...')
     
     try {
-      // Step 1: Fetch ALL Shopify products and build SKU map (cursor-based pagination)
-      const shopifySkuMap = new Map<string, ShopifyProduct>()
-      let cursor: string | undefined
-      let hasMoreShopify = true
-      let shopifyPageCount = 0
+      // Use server-side scanAllSkus - does all fetching and matching server-side
+      const result = await scanAllSkus()
       
-      while (hasMoreShopify) {
-        shopifyPageCount++
-        setProgress(`Fetching Shopify products (page ${shopifyPageCount})...`)
-        const result = await getShopifyProducts(100, cursor)
-        
-        if (!result.success || !result.products || result.products.length === 0) {
-          hasMoreShopify = false
-          break
-        }
-        
-        for (const product of result.products) {
-          for (const variant of product.variants) {
-            if (variant.sku && !shopifySkuMap.has(variant.sku)) {
-              shopifySkuMap.set(variant.sku, product)
-            }
-          }
-        }
-        
-        hasMoreShopify = result.pageInfo?.hasNextPage ?? false
-        cursor = result.pageInfo?.endCursor
-        if (shopifyPageCount > 200) break // Safety limit
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to scan SKUs')
       }
       
-      setProgress(`Found ${shopifySkuMap.size} Shopify SKUs. Fetching eBay inventory...`)
+      // Convert to MatchedProduct format and filter to only matches
+      const matches: MatchedProduct[] = result.matches
+        .filter(m => m.shopifyProduct)
+        .map(m => ({
+          ebaySku: m.ebaySku,
+          ebayPrice: m.ebayPrice,
+          ebayTitle: m.ebayTitle,
+          shopifyProduct: m.shopifyProduct!,
+        }))
+        .sort((a, b) => 
+          new Date(b.shopifyProduct.createdAt).getTime() - new Date(a.shopifyProduct.createdAt).getTime()
+        )
       
-      // Step 2: Fetch eBay inventory and match incrementally
-      const matchesFound: MatchedProduct[] = []
-      const seenEbaySkus = new Set<string>()
-      
-      // Helper to check for matches and update UI
-      const processEbayItems = (items: Array<{ sku?: string; currentPrice: number; title: string }>) => {
-        let newMatchesFound = false
-        for (const item of items) {
-          if (item.sku && !seenEbaySkus.has(item.sku)) {
-            seenEbaySkus.add(item.sku)
-            const shopifyProduct = shopifySkuMap.get(item.sku)
-            if (shopifyProduct) {
-              matchesFound.push({
-                ebaySku: item.sku,
-                ebayPrice: item.currentPrice,
-                ebayTitle: item.title,
-                shopifyProduct,
-              })
-              newMatchesFound = true
-            }
-          }
-        }
-        
-        if (newMatchesFound) {
-          // Sort and update state immediately when new matches found
-          const sorted = [...matchesFound].sort((a, b) => 
-            new Date(b.shopifyProduct.createdAt).getTime() - new Date(a.shopifyProduct.createdAt).getTime()
-          )
-          setMatchedProducts(sorted)
-          onMatchCountChange?.(sorted.length)
-        }
-      }
-      
-      // First page
-      const firstPage = await getEbayInventory(1, 100)
-      if (!firstPage.success) {
-        throw new Error(firstPage.error || 'Failed to fetch eBay inventory')
-      }
-      
-      processEbayItems(firstPage.items || [])
-      
-      // Calculate total pages and fetch remaining in parallel batches
-      const totalItems = firstPage.totalItems || firstPage.items?.length || 0
-      const totalPages = Math.ceil(totalItems / 100)
-      
-      if (totalPages > 1) {
-        const batchSize = 10
-        for (let startPage = 2; startPage <= totalPages; startPage += batchSize) {
-          const endPage = Math.min(startPage + batchSize - 1, totalPages)
-          setProgress(`Fetching eBay inventory (pages ${startPage}-${endPage} of ${totalPages})... ${matchesFound.length} matches found`)
-          
-          const pagePromises = []
-          for (let p = startPage; p <= endPage; p++) {
-            pagePromises.push(getEbayInventory(p, 100))
-          }
-          
-          const results = await Promise.all(pagePromises)
-          for (const result of results) {
-            if (result.success && result.items) {
-              processEbayItems(result.items)
-            }
-          }
-        }
-      }
-      
+      setMatchedProducts(matches)
       setLastUpdated(new Date())
-      setProgress('')
-      
-      // Save to localStorage
-      const finalMatches = [...matchesFound].sort((a, b) => 
-        new Date(b.shopifyProduct.createdAt).getTime() - new Date(a.shopifyProduct.createdAt).getTime()
-      )
-      saveToStorage(finalMatches, new Date())
+      saveToStorage(matches, new Date())
+      onMatchCountChange?.(matches.length)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
-      setProgress('')
     } finally {
       setLoading(false)
     }
   }, [onMatchCountChange])
 
   useEffect(() => {
-    // Only fetch if no cache or cache is stale
+    // Only fetch if no cache
     const cached = getFromStorage()
     if (!cached) {
       fetchMatches()
     }
-    
-    // Refresh every 10 minutes
-    const interval = setInterval(fetchMatches, 10 * 60 * 1000)
-    return () => clearInterval(interval)
   }, [fetchMatches])
   
-  // Poll for new ACTIVE matches every 30 seconds
+  // Poll for new ACTIVE matches every 60 seconds
   useEffect(() => {
     if (matchedProducts.length === 0) return
     
     const checkForActiveMatches = async () => {
       setPollingForActive(true)
       try {
-        // Get first page of eBay to check for new active Shopify products
-        const ebayResult = await getEbayInventory(1, 50)
+        const ebayResult = await getEbayInventory(1, 20)
         if (!ebayResult.success || !ebayResult.items) return
         
-        // Check each eBay SKU for an ACTIVE Shopify product
         for (const item of ebayResult.items) {
           if (!item.sku) continue
           
-          // Check if we already have this as an active match
           const existingMatch = matchedProducts.find(m => m.ebaySku === item.sku && m.shopifyProduct.status === 'ACTIVE')
           if (existingMatch) continue
           
-          // Search Shopify for this specific SKU
           const result = await findShopifyProductBySku(item.sku)
           if (result.success && result.product && result.product.status === 'ACTIVE') {
+            const variant = result.product.variants.find(v => v.sku === item.sku)
             const newMatch: MatchedProduct = {
               ebaySku: item.sku,
               ebayPrice: item.currentPrice,
               ebayTitle: item.title,
-              shopifyProduct: result.product,
+              shopifyProduct: {
+                id: result.product.id,
+                title: result.product.title,
+                handle: result.product.handle,
+                status: result.product.status,
+                sku: item.sku,
+                price: variant?.price ?? 0,
+                cost: variant?.cost ?? null,
+                inventoryQuantity: variant?.inventoryQuantity ?? 0,
+                createdAt: result.product.createdAt,
+                imageUrl: result.product.imageUrl,
+              },
             }
             
-            // Found a new active match!
             setNewActiveMatch(newMatch)
-            
-            // Add to matches list at the top
             setMatchedProducts(prev => {
               const updated = [newMatch, ...prev.filter(m => m.ebaySku !== item.sku)]
               saveToStorage(updated, new Date())
               onMatchCountChange?.(updated.length)
               return updated
             })
-            
-            // Only show one new active match at a time
             break
           }
         }
-      } catch (err) {
+      } catch {
         // Silently fail polling
       } finally {
         setPollingForActive(false)
       }
     }
     
-    // Initial check after 5 seconds
-    const initialTimeout = setTimeout(checkForActiveMatches, 5000)
-    
-    // Then poll every 30 seconds
-    const pollInterval = setInterval(checkForActiveMatches, 30 * 1000)
+    const initialTimeout = setTimeout(checkForActiveMatches, 10000)
+    const pollInterval = setInterval(checkForActiveMatches, 60 * 1000)
     
     return () => {
       clearTimeout(initialTimeout)
@@ -289,7 +210,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           <Loader2 className="h-4 w-4 animate-spin" />
           Scanning for SKU matches...
         </div>
-        {progress && <div className="text-xs">{progress}</div>}
       </div>
     )
   }
@@ -316,9 +236,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
 
   // Get the most recently created match (already sorted by createdAt desc)
   const mostRecentMatch = matchedProducts[0]
-  const mostRecentVariant = mostRecentMatch.shopifyProduct.variants.find(v => v.sku === mostRecentMatch.ebaySku)
-  const mostRecentPrice = mostRecentVariant?.price ?? 0
-  const mostRecentCost = mostRecentVariant?.cost ?? null
 
   return (
     <div>
@@ -409,11 +326,25 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                 </span>
                 <span>
                   <span className="text-muted-foreground">Shopify:</span>{' '}
-                  <span className="font-semibold">${mostRecentPrice.toFixed(2)}</span>
+                  <span className="font-semibold">${mostRecentMatch.shopifyProduct.price.toFixed(2)}</span>
                 </span>
                 <span>
                   <span className="text-muted-foreground">Cost:</span>{' '}
-                  <span className="font-semibold">{mostRecentCost !== null ? `$${mostRecentCost.toFixed(2)}` : '-'}</span>
+                  <span className="font-semibold">{mostRecentMatch.shopifyProduct.cost !== null ? `$${mostRecentMatch.shopifyProduct.cost.toFixed(2)}` : '-'}</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+                </span>
+                <span>
+                  <span className="text-muted-foreground">Shopify:</span>{' '}
+                  <span className="font-semibold">${mostRecentMatch.shopifyProduct.price.toFixed(2)}</span>
+                </span>
+                <span>
+                  <span className="text-muted-foreground">Cost:</span>{' '}
+                  <span className="font-semibold">{mostRecentMatch.shopifyProduct.cost !== null ? `$${mostRecentMatch.shopifyProduct.cost.toFixed(2)}` : '-'}</span>
                 </span>
               </div>
             </div>
@@ -426,7 +357,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           {loading ? (
             <>
               <Loader2 className="h-3 w-3 animate-spin" />
-              <span className="text-xs">{progress || 'Loading...'}</span>
+              <span className="text-xs">Loading...</span>
             </>
           ) : (
             lastUpdated && (
@@ -461,63 +392,57 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {matchedProducts.map((match) => {
-              const variant = match.shopifyProduct.variants.find(v => v.sku === match.ebaySku)
-              const shopifyPrice = variant?.price ?? 0
-              const cost = variant?.cost ?? null
-              
-              return (
-                <TableRow key={match.ebaySku}>
-                  <TableCell>
-                    {match.shopifyProduct.imageUrl ? (
-                      <img
-                        src={match.shopifyProduct.imageUrl}
-                        alt={match.shopifyProduct.title}
-                        className="w-10 h-10 object-cover rounded"
-                      />
-                    ) : (
-                      <div className="w-10 h-10 bg-muted rounded flex items-center justify-center">
-                        <Package className="h-4 w-4 text-muted-foreground" />
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div className="max-w-[300px]">
-                      <p className="text-sm font-medium truncate" title={match.shopifyProduct.title}>
-                        {match.shopifyProduct.title}
-                      </p>
-                      <p className="text-xs text-muted-foreground truncate" title={match.ebayTitle}>
-                        eBay: {match.ebayTitle}
-                      </p>
+            {matchedProducts.map((match) => (
+              <TableRow key={match.ebaySku}>
+                <TableCell>
+                  {match.shopifyProduct.imageUrl ? (
+                    <img
+                      src={match.shopifyProduct.imageUrl}
+                      alt={match.shopifyProduct.title}
+                      className="w-10 h-10 object-cover rounded"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 bg-muted rounded flex items-center justify-center">
+                      <Package className="h-4 w-4 text-muted-foreground" />
                     </div>
-                  </TableCell>
-                  <TableCell>
-                    <code className="text-xs bg-muted px-1.5 py-0.5 rounded">
-                      {match.ebaySku}
-                    </code>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      {format(new Date(match.shopifyProduct.createdAt), 'MMM d, yyyy')}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-right font-medium">
-                    ${match.ebayPrice.toFixed(2)}
-                  </TableCell>
-                  <TableCell className="text-right font-medium">
-                    ${shopifyPrice.toFixed(2)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {cost !== null ? (
-                      <span className="font-medium">${cost.toFixed(2)}</span>
-                    ) : (
-                      <span className="text-muted-foreground">-</span>
-                    )}
-                  </TableCell>
-                </TableRow>
-              )
-            })}
+                  )}
+                </TableCell>
+                <TableCell>
+                  <div className="max-w-[300px]">
+                    <p className="text-sm font-medium truncate" title={match.shopifyProduct.title}>
+                      {match.shopifyProduct.title}
+                    </p>
+                    <p className="text-xs text-muted-foreground truncate" title={match.ebayTitle}>
+                      eBay: {match.ebayTitle}
+                    </p>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <code className="text-xs bg-muted px-1.5 py-0.5 rounded">
+                    {match.ebaySku}
+                  </code>
+                </TableCell>
+                <TableCell>
+                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                    <Clock className="h-3 w-3" />
+                    {format(new Date(match.shopifyProduct.createdAt), 'MMM d, yyyy')}
+                  </span>
+                </TableCell>
+                <TableCell className="text-right font-medium">
+                  ${match.ebayPrice.toFixed(2)}
+                </TableCell>
+                <TableCell className="text-right font-medium">
+                  ${match.shopifyProduct.price.toFixed(2)}
+                </TableCell>
+                <TableCell className="text-right">
+                  {match.shopifyProduct.cost !== null ? (
+                    <span className="font-medium">${match.shopifyProduct.cost.toFixed(2)}</span>
+                  ) : (
+                    <span className="text-muted-foreground">-</span>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
           </TableBody>
         </Table>
       </div>
