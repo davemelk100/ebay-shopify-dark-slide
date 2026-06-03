@@ -27,7 +27,7 @@ export function ShopifySkuMatcher() {
       // Get eBay inventory to extract SKUs
       console.log('[v0] SKU Matcher: Fetching eBay inventory...')
       const ebayResult = await getEbayInventory(1, 100)
-      console.log('[v0] SKU Matcher: eBay result:', ebayResult.success, 'listings:', ebayResult.listings?.length)
+      console.log('[v0] SKU Matcher: eBay result:', ebayResult.success, 'items:', ebayResult.items?.length)
       
       if (!ebayResult.success) {
         setError(ebayResult.error || 'Failed to fetch eBay inventory')
@@ -35,7 +35,7 @@ export function ShopifySkuMatcher() {
         return
       }
       
-      if (!ebayResult.listings || ebayResult.listings.length === 0) {
+      if (!ebayResult.items || ebayResult.items.length === 0) {
         setError('No eBay listings found')
         setLoading(false)
         return
@@ -43,9 +43,9 @@ export function ShopifySkuMatcher() {
       
       // Get unique SKUs from eBay listings
       const skus = [...new Set(
-        ebayResult.listings
-          .filter(listing => listing.sku)
-          .map(listing => listing.sku as string)
+        ebayResult.items
+          .filter(item => item.sku)
+          .map(item => item.sku as string)
       )].slice(0, 20) // Limit to first 20 unique SKUs to avoid too many API calls
       
       console.log('[v0] SKU Matcher: Found', skus.length, 'unique SKUs:', skus.slice(0, 5))
