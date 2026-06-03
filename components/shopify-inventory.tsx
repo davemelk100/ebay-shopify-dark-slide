@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { formatDistanceToNow } from 'date-fns'
+import { format } from 'date-fns'
 
 export function ShopifyInventory() {
   const [products, setProducts] = useState<ShopifyProduct[]>([])
@@ -237,7 +237,7 @@ export function ShopifyInventory() {
                       <TableCell>
                         <span className="text-xs text-muted-foreground flex items-center gap-1">
                           <Clock className="h-3 w-3" />
-                          {formatDistanceToNow(new Date(product.createdAt), { addSuffix: true })}
+                          {format(new Date(product.createdAt), 'MMM d, yyyy')}
                         </span>
                       </TableCell>
                       <TableCell>

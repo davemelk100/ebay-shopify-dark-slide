@@ -6,7 +6,7 @@ import { getEbayInventory } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
 import { Loader2, Package, Clock, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { formatDistanceToNow } from 'date-fns'
+import { format } from 'date-fns'
 import {
   Table,
   TableBody,
@@ -150,7 +150,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           {lastUpdated && (
-            <span>Updated {formatDistanceToNow(lastUpdated, { addSuffix: true })}</span>
+            <span>Updated {format(lastUpdated, 'MMM d, yyyy h:mm a')}</span>
           )}
           {loading && <Loader2 className="h-3 w-3 animate-spin" />}
         </div>
@@ -212,7 +212,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                   <TableCell>
                     <span className="text-xs text-muted-foreground flex items-center gap-1">
                       <Clock className="h-3 w-3" />
-                      {formatDistanceToNow(new Date(match.shopifyProduct.createdAt), { addSuffix: true })}
+                      {format(new Date(match.shopifyProduct.createdAt), 'MMM d, yyyy')}
                     </span>
                   </TableCell>
                   <TableCell className="text-right font-medium">
