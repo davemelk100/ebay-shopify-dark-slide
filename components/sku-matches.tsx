@@ -1,11 +1,11 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { getShopifyProducts, type ShopifyProduct } from '@/app/actions/shopify'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { getShopifyProducts, findShopifyProductBySku, type ShopifyProduct } from '@/app/actions/shopify'
 import { getEbayInventory } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Loader2, Package, Clock, RefreshCw, Star } from 'lucide-react'
+import { Loader2, Package, Clock, RefreshCw, Star, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { format } from 'date-fns'
 import {
@@ -17,6 +17,9 @@ import {
   TableRow,
 } from '@/components/ui/table'
 
+const STORAGE_KEY = 'sku-matches-cache'
+const CACHE_DURATION = 30 * 60 * 1000 // 30 minutes
+
 interface MatchedProduct {
   ebaySku: string
   ebayPrice: number
@@ -24,8 +27,44 @@ interface MatchedProduct {
   shopifyProduct: ShopifyProduct
 }
 
+interface CachedData {
+  matches: MatchedProduct[]
+  lastUpdated: string
+  version: number
+}
+
 interface SkuMatchesProps {
   onMatchCountChange?: (count: number) => void
+}
+
+// Helper to safely access localStorage
+function getFromStorage(): CachedData | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const data = localStorage.getItem(STORAGE_KEY)
+    if (!data) return null
+    const parsed = JSON.parse(data) as CachedData
+    // Check if cache is still valid
+    const cacheAge = Date.now() - new Date(parsed.lastUpdated).getTime()
+    if (cacheAge > CACHE_DURATION) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function saveToStorage(matches: MatchedProduct[], lastUpdated: Date) {
+  if (typeof window === 'undefined') return
+  try {
+    const data: CachedData = {
+      matches,
+      lastUpdated: lastUpdated.toISOString(),
+      version: 1,
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
@@ -34,6 +73,20 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [progress, setProgress] = useState<string>('')
+  const [pollingForActive, setPollingForActive] = useState(false)
+  const [newActiveMatch, setNewActiveMatch] = useState<MatchedProduct | null>(null)
+  const shopifySkuMapRef = useRef<Map<string, ShopifyProduct>>(new Map())
+  
+  // Load from cache on mount
+  useEffect(() => {
+    const cached = getFromStorage()
+    if (cached && cached.matches.length > 0) {
+      setMatchedProducts(cached.matches)
+      setLastUpdated(new Date(cached.lastUpdated))
+      setLoading(false)
+      onMatchCountChange?.(cached.matches.length)
+    }
+  }, [onMatchCountChange])
 
   const fetchMatches = useCallback(async () => {
     setLoading(true)
@@ -140,6 +193,12 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       
       setLastUpdated(new Date())
       setProgress('')
+      
+      // Save to localStorage
+      const finalMatches = [...matchesFound].sort((a, b) => 
+        new Date(b.shopifyProduct.createdAt).getTime() - new Date(a.shopifyProduct.createdAt).getTime()
+      )
+      saveToStorage(finalMatches, new Date())
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
       setProgress('')
@@ -149,12 +208,79 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   }, [onMatchCountChange])
 
   useEffect(() => {
-    fetchMatches()
+    // Only fetch if no cache or cache is stale
+    const cached = getFromStorage()
+    if (!cached) {
+      fetchMatches()
+    }
     
     // Refresh every 10 minutes
     const interval = setInterval(fetchMatches, 10 * 60 * 1000)
     return () => clearInterval(interval)
   }, [fetchMatches])
+  
+  // Poll for new ACTIVE matches every 30 seconds
+  useEffect(() => {
+    if (matchedProducts.length === 0) return
+    
+    const checkForActiveMatches = async () => {
+      setPollingForActive(true)
+      try {
+        // Get first page of eBay to check for new active Shopify products
+        const ebayResult = await getEbayInventory(1, 50)
+        if (!ebayResult.success || !ebayResult.items) return
+        
+        // Check each eBay SKU for an ACTIVE Shopify product
+        for (const item of ebayResult.items) {
+          if (!item.sku) continue
+          
+          // Check if we already have this as an active match
+          const existingMatch = matchedProducts.find(m => m.ebaySku === item.sku && m.shopifyProduct.status === 'ACTIVE')
+          if (existingMatch) continue
+          
+          // Search Shopify for this specific SKU
+          const result = await findShopifyProductBySku(item.sku)
+          if (result.success && result.product && result.product.status === 'ACTIVE') {
+            const newMatch: MatchedProduct = {
+              ebaySku: item.sku,
+              ebayPrice: item.currentPrice,
+              ebayTitle: item.title,
+              shopifyProduct: result.product,
+            }
+            
+            // Found a new active match!
+            setNewActiveMatch(newMatch)
+            
+            // Add to matches list at the top
+            setMatchedProducts(prev => {
+              const updated = [newMatch, ...prev.filter(m => m.ebaySku !== item.sku)]
+              saveToStorage(updated, new Date())
+              onMatchCountChange?.(updated.length)
+              return updated
+            })
+            
+            // Only show one new active match at a time
+            break
+          }
+        }
+      } catch (err) {
+        // Silently fail polling
+      } finally {
+        setPollingForActive(false)
+      }
+    }
+    
+    // Initial check after 5 seconds
+    const initialTimeout = setTimeout(checkForActiveMatches, 5000)
+    
+    // Then poll every 30 seconds
+    const pollInterval = setInterval(checkForActiveMatches, 30 * 1000)
+    
+    return () => {
+      clearTimeout(initialTimeout)
+      clearInterval(pollInterval)
+    }
+  }, [matchedProducts, onMatchCountChange])
 
   if (loading && matchedProducts.length === 0) {
     return (
@@ -196,6 +322,46 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
 
   return (
     <div>
+      {/* New Active Match Alert */}
+      {newActiveMatch && (
+        <Card className="mb-6 border-green-300 bg-green-50/50 dark:border-green-800 dark:bg-green-950/20 animate-pulse">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Zap className="h-5 w-5 text-green-600" />
+                <span className="text-sm font-semibold text-green-700 dark:text-green-400">New Active Match Found!</span>
+                <Badge className="bg-green-500 text-white text-xs">ACTIVE</Badge>
+              </div>
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => setNewActiveMatch(null)}
+                className="text-green-700 hover:text-green-900"
+              >
+                Dismiss
+              </Button>
+            </div>
+            <div className="mt-2 flex gap-3 items-center">
+              {newActiveMatch.shopifyProduct.imageUrl ? (
+                <img
+                  src={newActiveMatch.shopifyProduct.imageUrl}
+                  alt={newActiveMatch.shopifyProduct.title}
+                  className="w-12 h-12 object-cover rounded border"
+                />
+              ) : (
+                <div className="w-12 h-12 bg-muted rounded flex items-center justify-center border">
+                  <Package className="h-5 w-5 text-muted-foreground" />
+                </div>
+              )}
+              <div className="flex-1 min-w-0">
+                <p className="font-medium truncate">{newActiveMatch.shopifyProduct.title}</p>
+                <p className="text-sm text-muted-foreground">SKU: {newActiveMatch.ebaySku}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+      
       {/* Most Recent Match Highlight */}
       <Card className="mb-6 border-blue-200 bg-blue-50/50 dark:border-blue-900 dark:bg-blue-950/20">
         <CardContent className="p-4">
@@ -268,6 +434,12 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             )
           )}
           <Badge variant="secondary">{matchedProducts.length} matches{loading ? '...' : ''}</Badge>
+          {pollingForActive && (
+            <span className="text-xs flex items-center gap-1">
+              <span className="h-2 w-2 bg-green-500 rounded-full animate-pulse" />
+              Watching for active
+            </span>
+          )}
         </div>
         <Button variant="outline" size="sm" onClick={fetchMatches} disabled={loading}>
           <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
