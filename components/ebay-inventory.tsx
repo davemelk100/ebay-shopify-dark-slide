@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
-import { ExternalLink, Eye, Package, AlertCircle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, X, Clock, CheckCircle2, LayoutGrid, Table2, Loader2 } from 'lucide-react'
+import { ExternalLink, Eye, Package, AlertCircle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, X, Clock, CheckCircle2, LayoutGrid, Table2 } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { getEbayInventory, type EbayListing } from '@/app/actions/ebay'
@@ -14,9 +14,10 @@ import { formatDistanceToNow } from 'date-fns'
 
 interface EbayInventoryProps {
   className?: string
+  onCountChange?: (count: number) => void
 }
 
-export function EbayInventory({ className }: EbayInventoryProps) {
+export function EbayInventory({ className, onCountChange }: EbayInventoryProps) {
   const [items, setItems] = useState<EbayListing[]>([])
   const [totalCount, setTotalCount] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -55,6 +56,11 @@ export function EbayInventory({ className }: EbayInventoryProps) {
   useEffect(() => {
     fetchInventory(page)
   }, [page, entriesPerPage])
+
+  // Report count to parent
+  useEffect(() => {
+    onCountChange?.(totalCount)
+  }, [totalCount, onCountChange])
 
   // Filter items based on search and filters
   const filteredItems = useMemo(() => {
@@ -130,14 +136,6 @@ export function EbayInventory({ className }: EbayInventoryProps) {
 
   return (
     <div className={className}>
-      <div className="flex items-center gap-2 mb-4">
-        <span className="text-sm text-muted-foreground">
-          {totalCount} active listings
-        </span>
-        {loading && (
-          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-        )}
-      </div>
       
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3 mb-4 pb-4 border-b">

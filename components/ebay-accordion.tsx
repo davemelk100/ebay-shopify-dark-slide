@@ -10,6 +10,7 @@ import { EbayInventory } from '@/components/ebay-inventory'
 
 export function EbayAccordion() {
   const [salesStats, setSalesStats] = useState<{ count: number; total: number } | null>(null)
+  const [inventoryCount, setInventoryCount] = useState<number | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
@@ -23,6 +24,10 @@ export function EbayAccordion() {
       if (prev?.count === count && prev?.total === total) return prev
       return { count, total }
     })
+  }, [])
+
+  const handleInventoryCountChange = useCallback((count: number) => {
+    setInventoryCount(prev => prev === count ? prev : count)
   }, [])
 
   if (isLoading) {
@@ -58,9 +63,18 @@ export function EbayAccordion() {
         </AccordionContent>
       </AccordionItem>
       <AccordionItem value="inventory" className="border rounded-lg px-4">
-        <AccordionTrigger className="text-base font-semibold">Inventory</AccordionTrigger>
+        <AccordionTrigger className="text-base font-semibold">
+          <div className="flex items-center gap-2">
+            Inventory
+            {inventoryCount !== null && inventoryCount > 0 && (
+              <span className="text-sm font-normal text-muted-foreground">
+                {inventoryCount.toLocaleString()} active listings
+              </span>
+            )}
+          </div>
+        </AccordionTrigger>
         <AccordionContent>
-          <EbayInventory />
+          <EbayInventory onCountChange={handleInventoryCountChange} />
         </AccordionContent>
       </AccordionItem>
     </Accordion>
