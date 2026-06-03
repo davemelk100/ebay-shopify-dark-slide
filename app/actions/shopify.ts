@@ -589,7 +589,13 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
     // Import eBay function
     const { getEbayInventory } = await import('./ebay')
     
-    // Fetch all Shopify products (paginate through all)
+    // Start eBay fetch immediately in parallel
+    const ebayPromise = Promise.all([
+      getEbayInventory(1, 100),
+      getEbayInventory(2, 100)
+    ])
+    
+    // Fetch Shopify products (limit to 300 for performance)
     const allShopifyProducts: Array<{
       id: string
       title: string
@@ -687,8 +693,8 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
       hasNextPage = products.pageInfo.hasNextPage
       cursor = products.pageInfo.endCursor
       
-      // Safety limit
-      if (allShopifyProducts.length > 5000) break
+      // Limit to 300 products (3 pages) for performance
+      if (allShopifyProducts.length >= 300) break
     }
     
     // Build a map of Shopify SKUs to products (most recent first)
@@ -727,7 +733,7 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
       }
     }
     
-    // Fetch eBay inventory - only first 200 items (2 pages) for performance
+    // Await the eBay fetch that started in parallel
     const allEbayItems: Array<{
       sku: string
       title: string
@@ -736,11 +742,7 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
       quantity: number
     }> = []
     
-    // Fetch 2 pages in parallel for speed
-    const [ebayPage1, ebayPage2] = await Promise.all([
-      getEbayInventory(1, 100),
-      getEbayInventory(2, 100)
-    ])
+    const [ebayPage1, ebayPage2] = await ebayPromise
     
     for (const ebayResult of [ebayPage1, ebayPage2]) {
       if (ebayResult.success && ebayResult.items) {
