@@ -341,7 +341,6 @@ export async function findShopifyProductBySku(sku: string): Promise<{ success: b
     const data = await response.json()
     
     if (data.errors) {
-      console.log('[v0] Shopify GraphQL errors:', data.errors)
       return { success: false, error: data.errors[0]?.message || 'GraphQL error' }
     }
     
