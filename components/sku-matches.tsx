@@ -58,7 +58,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         }
       }
       
-      const skus = [...skuMap.keys()].slice(0, 30) // Limit to 30 SKUs for faster response
+      const skus = [...skuMap.keys()] // Process all unique SKUs
       
       if (skus.length === 0) {
         setError('No SKUs found in eBay listings')
