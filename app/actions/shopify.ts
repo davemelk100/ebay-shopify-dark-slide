@@ -163,7 +163,92 @@ export async function getShopifyProducts(first: number = 25, after?: string): Pr
                   inventoryQuantity
                   inventoryPolicy
                 }
+              }
+            }
+          }
+        }
+      }
     }
+  `
+
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), 30000)
+
+  try {
+    const response = await fetch(`https://${shopDomain}/admin/api/2024-01/graphql.json`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Shopify-Access-Token': accessToken,
+      },
+      body: JSON.stringify({
+        query,
+        variables: { first, after },
+      }),
+      signal: controller.signal,
+    })
+
+    clearTimeout(timeoutId)
+
+    if (!response.ok) {
+      const errorText = await response.text()
+      console.log('[v0] Shopify API error:', response.status, errorText)
+      return { success: false, products: [], error: `Shopify API error: ${response.status}` }
+    }
+
+    const data = await response.json()
+
+    if (data.errors) {
+      console.log('[v0] Shopify GraphQL errors:', data.errors)
+      return { success: false, products: [], error: data.errors[0]?.message || 'GraphQL error' }
+    }
+
+    const products: ShopifyProduct[] = data.data?.products?.edges?.map((edge: { node: { id: string; title: string; handle: string; status: string; vendor: string; productType: string; createdAt: string; updatedAt: string; publishedAt: string; totalInventory: number; images: { edges: Array<{ node: { src: string; altText: string | null } }> }; variants: { edges: Array<{ node: { id: string; title: string; price: string; compareAtPrice: string | null; sku: string | null; inventoryQuantity: number; inventoryPolicy: string } }> } } }) => {
+      const node = edge.node
+      return {
+        id: node.id,
+        title: node.title,
+        handle: node.handle,
+        status: node.status,
+        vendor: node.vendor,
+        productType: node.productType,
+        createdAt: node.createdAt,
+        updatedAt: node.updatedAt,
+        publishedAt: node.publishedAt,
+        totalInventory: node.totalInventory,
+        imageUrl: node.images.edges[0]?.node.src || null,
+        imageAlt: node.images.edges[0]?.node.altText || null,
+        variants: node.variants.edges.map((varEdge: { node: { id: string; title: string; price: string; compareAtPrice: string | null; sku: string | null; inventoryQuantity: number; inventoryPolicy: string } }) => ({
+          id: varEdge.node.id,
+          title: varEdge.node.title,
+          price: parseFloat(varEdge.node.price),
+          compareAtPrice: varEdge.node.compareAtPrice ? parseFloat(varEdge.node.compareAtPrice) : null,
+          sku: varEdge.node.sku,
+          inventoryQuantity: varEdge.node.inventoryQuantity,
+          inventoryPolicy: varEdge.node.inventoryPolicy,
+        })),
+      }
+    }) || []
+
+    const pageInfo = data.data?.products?.pageInfo
+
+    return {
+      success: true,
+      products,
+      pageInfo: pageInfo ? {
+        hasNextPage: pageInfo.hasNextPage,
+        hasPreviousPage: pageInfo.hasPreviousPage,
+        startCursor: pageInfo.startCursor,
+        endCursor: pageInfo.endCursor,
+      } : undefined,
+    }
+  } catch (error) {
+    clearTimeout(timeoutId)
+    if (error instanceof Error && error.name === 'AbortError') {
+      return { success: false, products: [], error: 'Request timed out' }
+    }
+    console.log('[v0] Shopify fetch error:', error)
+    return { success: false, products: [], error: error instanceof Error ? error.message : 'Unknown error' }
   }
 }
 
