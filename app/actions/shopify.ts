@@ -46,13 +46,62 @@ async function getUserId() {
 
 function getShopifyCredentials() {
   const shopDomain = process.env.SHOPIFY_SHOP_DOMAIN
-  const accessToken = process.env.SHOPIFY_ACCESS_TOKEN
+  const clientId = process.env.SHOPIFY_API_KEY
+  const clientSecret = process.env.SHOPIFY_API_SECRET_KEY
   
-  if (!shopDomain || !accessToken) {
+  if (!shopDomain || !clientId || !clientSecret) {
     return null
   }
   
-  return { shopDomain, accessToken }
+  return { shopDomain, clientId, clientSecret }
+}
+
+// Cache for the access token
+let cachedToken: { token: string; expiresAt: number } | null = null
+
+async function getShopifyAccessToken(shopDomain: string, clientId: string, clientSecret: string): Promise<string | null> {
+  // Check if we have a valid cached token (with 5 min buffer)
+  if (cachedToken && cachedToken.expiresAt > Date.now() + 5 * 60 * 1000) {
+    return cachedToken.token
+  }
+  
+  try {
+    const response = await fetch(`https://${shopDomain}/admin/oauth/access_token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({
+        grant_type: 'client_credentials',
+        client_id: clientId,
+        client_secret: clientSecret,
+      }),
+    })
+    
+    if (!response.ok) {
+      const errorText = await response.text()
+      console.log('[v0] Shopify OAuth error:', response.status, errorText)
+      return null
+    }
+    
+    const data = await response.json()
+    
+    if (data.access_token) {
+      // Cache the token (expires_in is in seconds)
+      const expiresIn = data.expires_in || 86399 // Default to ~24 hours
+      cachedToken = {
+        token: data.access_token,
+        expiresAt: Date.now() + expiresIn * 1000,
+      }
+      console.log('[v0] Shopify access token obtained, expires in', expiresIn, 'seconds')
+      return data.access_token
+    }
+    
+    return null
+  } catch (error) {
+    console.log('[v0] Shopify OAuth request failed:', error)
+    return null
+  }
 }
 
 export async function getShopifyProducts(first: number = 25, after?: string): Promise<ShopifyInventoryResponse> {
@@ -64,7 +113,14 @@ export async function getShopifyProducts(first: number = 25, after?: string): Pr
     return { success: false, products: [], error: 'Shopify credentials not configured' }
   }
   
-  const { shopDomain, accessToken } = credentials
+  const { shopDomain, clientId, clientSecret } = credentials
+  
+  // Get access token via OAuth
+  const accessToken = await getShopifyAccessToken(shopDomain, clientId, clientSecret)
+  
+  if (!accessToken) {
+    return { success: false, products: [], error: 'Failed to obtain Shopify access token' }
+  }
   
   // Use Shopify Admin API with GraphQL
   const query = `
@@ -224,7 +280,14 @@ export async function getShopifyProduct(productId: string): Promise<{ success: b
     return { success: false, error: 'Shopify credentials not configured' }
   }
   
-  const { shopDomain, accessToken } = credentials
+  const { shopDomain, clientId, clientSecret } = credentials
+  
+  // Get access token via OAuth
+  const accessToken = await getShopifyAccessToken(shopDomain, clientId, clientSecret)
+  
+  if (!accessToken) {
+    return { success: false, error: 'Failed to obtain Shopify access token' }
+  }
   
   const query = `
     query getProduct($id: ID!) {
