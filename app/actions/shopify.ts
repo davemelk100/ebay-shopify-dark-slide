@@ -586,6 +586,9 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
   }
   
   try {
+    // Import eBay function
+    const { getEbayInventory } = await import('./ebay')
+    
     // Fetch all Shopify products (paginate through all)
     const allShopifyProducts: Array<{
       id: string
@@ -724,9 +727,7 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
       }
     }
     
-    // Now fetch eBay inventory
-    const { getEbayInventory } = await import('./ebay')
-    
+    // Fetch eBay inventory - only first 200 items (2 pages) for performance
     const allEbayItems: Array<{
       sku: string
       title: string
@@ -735,30 +736,26 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
       quantity: number
     }> = []
     
-    let page = 1
-    let hasMorePages = true
+    // Fetch 2 pages in parallel for speed
+    const [ebayPage1, ebayPage2] = await Promise.all([
+      getEbayInventory(1, 100),
+      getEbayInventory(2, 100)
+    ])
     
-    while (hasMorePages) {
-      const ebayResult = await getEbayInventory(page, 100)
-      
-      if (!ebayResult.success || !ebayResult.items || ebayResult.items.length === 0) {
-        break
-      }
-      
-      for (const item of ebayResult.items) {
-        if (item.sku) {
-          allEbayItems.push({
-            sku: item.sku,
-            title: item.title,
-            itemId: item.itemId,
-            price: item.currentPrice,
-            quantity: item.quantity,
-          })
+    for (const ebayResult of [ebayPage1, ebayPage2]) {
+      if (ebayResult.success && ebayResult.items) {
+        for (const item of ebayResult.items) {
+          if (item.sku) {
+            allEbayItems.push({
+              sku: item.sku,
+              title: item.title,
+              itemId: item.itemId,
+              price: item.currentPrice,
+              quantity: item.quantity,
+            })
+          }
         }
       }
-      
-      hasMorePages = ebayResult.items.length === 100 && page < 50 // Safety limit
-      page++
     }
     
     // Build results - match eBay SKUs to Shopify
