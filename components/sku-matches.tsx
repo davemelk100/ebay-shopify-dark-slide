@@ -41,22 +41,32 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     setProgress('Fetching eBay inventory...')
     
     try {
-      // Fetch first 2 pages of eBay inventory in parallel
-      const [ebayPage1, ebayPage2] = await Promise.all([
-        getEbayInventory(1, 100),
-        getEbayInventory(2, 100)
-      ])
-      
-      // Collect all items with SKUs
+      // Fetch ALL eBay inventory pages
       const skuMap = new Map<string, { price: number; title: string }>()
-      for (const result of [ebayPage1, ebayPage2]) {
-        if (result.success && result.items) {
-          for (const item of result.items) {
-            if (item.sku && !skuMap.has(item.sku)) {
-              skuMap.set(item.sku, { price: item.currentPrice, title: item.title })
-            }
+      let page = 1
+      let hasMore = true
+      
+      while (hasMore) {
+        setProgress(`Fetching eBay inventory page ${page}...`)
+        const result = await getEbayInventory(page, 100)
+        
+        if (!result.success || !result.items || result.items.length === 0) {
+          hasMore = false
+          break
+        }
+        
+        for (const item of result.items) {
+          if (item.sku && !skuMap.has(item.sku)) {
+            skuMap.set(item.sku, { price: item.currentPrice, title: item.title })
           }
         }
+        
+        // If we got fewer than 100 items, we've reached the end
+        hasMore = result.items.length === 100
+        page++
+        
+        // Safety limit to prevent infinite loops
+        if (page > 100) break
       }
       
       const skus = [...skuMap.keys()] // Process all unique SKUs
@@ -67,15 +77,15 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         return
       }
       
-      setProgress(`Searching Shopify for ${skus.length} SKUs...`)
+      setProgress(`Found ${skus.length} unique SKUs. Searching Shopify...`)
       
       // Search Shopify for each SKU in parallel batches
       const matches: MatchedProduct[] = []
-      const batchSize = 10
+      const batchSize = 15 // Increased batch size for faster processing
       
       for (let i = 0; i < skus.length; i += batchSize) {
         const batch = skus.slice(i, i + batchSize)
-        setProgress(`Searching SKUs ${i + 1}-${Math.min(i + batchSize, skus.length)} of ${skus.length}...`)
+        setProgress(`Searching Shopify: ${i + batch.length} of ${skus.length} SKUs (${matches.length} matches found)...`)
         
         const results = await Promise.all(
           batch.map(sku => findShopifyProductBySku(sku))
