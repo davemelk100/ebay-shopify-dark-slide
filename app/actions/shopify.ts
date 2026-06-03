@@ -506,3 +506,284 @@ export async function getShopifyProduct(productId: string): Promise<{ success: b
     }
   }
 }
+
+// Full SKU scan - fetches all products from both eBay and Shopify and finds matches
+export interface SkuScanResult {
+  ebaySku: string
+  ebayTitle: string
+  ebayItemId: string
+  ebayPrice: number
+  ebayQuantity: number
+  shopifyProduct?: {
+    id: string
+    title: string
+    handle: string
+    status: string
+    sku: string
+    price: number
+    inventoryQuantity: number
+    createdAt: string
+    imageUrl: string | null
+  }
+}
+
+export interface SkuScanResponse {
+  success: boolean
+  matches: SkuScanResult[]
+  ebayOnlyCount: number
+  matchedCount: number
+  totalEbaySkus: number
+  totalShopifySkus: number
+  error?: string
+}
+
+export async function scanAllSkus(): Promise<SkuScanResponse> {
+  await getUserId()
+  
+  const credentials = getShopifyCredentials()
+  
+  if (!credentials) {
+    return { 
+      success: false, 
+      matches: [], 
+      ebayOnlyCount: 0, 
+      matchedCount: 0, 
+      totalEbaySkus: 0, 
+      totalShopifySkus: 0,
+      error: 'Shopify credentials not configured' 
+    }
+  }
+  
+  const { shopDomain, clientId, clientSecret } = credentials
+  
+  // Get access token via OAuth
+  const accessToken = await getShopifyAccessToken(shopDomain, clientId, clientSecret)
+  
+  if (!accessToken) {
+    return { 
+      success: false, 
+      matches: [], 
+      ebayOnlyCount: 0, 
+      matchedCount: 0, 
+      totalEbaySkus: 0, 
+      totalShopifySkus: 0,
+      error: 'Failed to obtain Shopify access token' 
+    }
+  }
+  
+  try {
+    // Fetch all Shopify products (paginate through all)
+    const allShopifyProducts: Array<{
+      id: string
+      title: string
+      handle: string
+      status: string
+      createdAt: string
+      imageUrl: string | null
+      variants: Array<{ sku: string | null; price: string; inventoryQuantity: number }>
+    }> = []
+    
+    let hasNextPage = true
+    let cursor: string | undefined
+    
+    while (hasNextPage) {
+      const query = `
+        query getProducts($first: Int!, $after: String) {
+          products(first: 100, after: $after, query: "status:active") {
+            pageInfo {
+              hasNextPage
+              endCursor
+            }
+            edges {
+              node {
+                id
+                title
+                handle
+                status
+                createdAt
+                images(first: 1) {
+                  edges {
+                    node {
+                      src
+                    }
+                  }
+                }
+                variants(first: 100) {
+                  edges {
+                    node {
+                      sku
+                      price
+                      inventoryQuantity
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      `
+      
+      const response = await fetch(`https://${shopDomain}/admin/api/2024-01/graphql.json`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Shopify-Access-Token': accessToken,
+        },
+        body: JSON.stringify({
+          query,
+          variables: { first: 100, after: cursor },
+        }),
+      })
+      
+      if (!response.ok) {
+        break
+      }
+      
+      const data = await response.json()
+      const products = data.data?.products
+      
+      if (!products) break
+      
+      for (const edge of products.edges) {
+        const node = edge.node
+        allShopifyProducts.push({
+          id: node.id,
+          title: node.title,
+          handle: node.handle,
+          status: node.status,
+          createdAt: node.createdAt,
+          imageUrl: node.images.edges[0]?.node.src || null,
+          variants: node.variants.edges.map((v: any) => ({
+            sku: v.node.sku,
+            price: v.node.price,
+            inventoryQuantity: v.node.inventoryQuantity,
+          })),
+        })
+      }
+      
+      hasNextPage = products.pageInfo.hasNextPage
+      cursor = products.pageInfo.endCursor
+      
+      // Safety limit
+      if (allShopifyProducts.length > 5000) break
+    }
+    
+    // Build a map of Shopify SKUs to products (most recent first)
+    const shopifySkuMap = new Map<string, {
+      id: string
+      title: string
+      handle: string
+      status: string
+      sku: string
+      price: number
+      inventoryQuantity: number
+      createdAt: string
+      imageUrl: string | null
+    }>()
+    
+    // Sort by createdAt descending so most recent wins
+    allShopifyProducts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    
+    for (const product of allShopifyProducts) {
+      for (const variant of product.variants) {
+        if (variant.sku && !shopifySkuMap.has(variant.sku)) {
+          shopifySkuMap.set(variant.sku, {
+            id: product.id,
+            title: product.title,
+            handle: product.handle,
+            status: product.status,
+            sku: variant.sku,
+            price: parseFloat(variant.price),
+            inventoryQuantity: variant.inventoryQuantity,
+            createdAt: product.createdAt,
+            imageUrl: product.imageUrl,
+          })
+        }
+      }
+    }
+    
+    // Now fetch eBay inventory
+    const { getEbayInventory } = await import('./ebay')
+    
+    const allEbayItems: Array<{
+      sku: string
+      title: string
+      itemId: string
+      price: number
+      quantity: number
+    }> = []
+    
+    let page = 1
+    let hasMorePages = true
+    
+    while (hasMorePages) {
+      const ebayResult = await getEbayInventory(page, 100)
+      
+      if (!ebayResult.success || !ebayResult.items || ebayResult.items.length === 0) {
+        break
+      }
+      
+      for (const item of ebayResult.items) {
+        if (item.sku) {
+          allEbayItems.push({
+            sku: item.sku,
+            title: item.title,
+            itemId: item.itemId,
+            price: item.currentPrice,
+            quantity: item.quantity,
+          })
+        }
+      }
+      
+      hasMorePages = ebayResult.items.length === 100 && page < 50 // Safety limit
+      page++
+    }
+    
+    // Build results - match eBay SKUs to Shopify
+    const matches: SkuScanResult[] = []
+    let matchedCount = 0
+    
+    for (const ebayItem of allEbayItems) {
+      const shopifyMatch = shopifySkuMap.get(ebayItem.sku)
+      
+      matches.push({
+        ebaySku: ebayItem.sku,
+        ebayTitle: ebayItem.title,
+        ebayItemId: ebayItem.itemId,
+        ebayPrice: ebayItem.price,
+        ebayQuantity: ebayItem.quantity,
+        shopifyProduct: shopifyMatch,
+      })
+      
+      if (shopifyMatch) {
+        matchedCount++
+      }
+    }
+    
+    // Sort: matched first, then by SKU
+    matches.sort((a, b) => {
+      if (a.shopifyProduct && !b.shopifyProduct) return -1
+      if (!a.shopifyProduct && b.shopifyProduct) return 1
+      return a.ebaySku.localeCompare(b.ebaySku)
+    })
+    
+    return {
+      success: true,
+      matches,
+      ebayOnlyCount: matches.length - matchedCount,
+      matchedCount,
+      totalEbaySkus: allEbayItems.length,
+      totalShopifySkus: shopifySkuMap.size,
+    }
+  } catch (error) {
+    return {
+      success: false,
+      matches: [],
+      ebayOnlyCount: 0,
+      matchedCount: 0,
+      totalEbaySkus: 0,
+      totalShopifySkus: 0,
+      error: error instanceof Error ? error.message : 'Failed to scan SKUs',
+    }
+  }
+}
