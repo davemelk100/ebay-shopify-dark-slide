@@ -189,7 +189,7 @@ export async function findShopifyProductBySku(sku: string): Promise<{ success: b
   }
   
   // Query for active products with matching SKU, sorted by created date descending
-  const graphqlQuery = `
+  const graphqlQuery = String.raw`
     query findProductBySku($searchQuery: String!) {
       products(first: 10, query: $searchQuery, sortKey: CREATED_AT, reverse: true) {
         edges {
