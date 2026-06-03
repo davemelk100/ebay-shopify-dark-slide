@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { findShopifyProductBySku, type ShopifyProduct } from '@/app/actions/shopify'
+import { getShopifyProducts, type ShopifyProduct } from '@/app/actions/shopify'
 import { getEbayInventory } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
@@ -38,71 +38,99 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const fetchMatches = useCallback(async () => {
     setLoading(true)
     setError(null)
-    setProgress('Fetching eBay inventory...')
+    setProgress('Fetching Shopify products...')
     
     try {
-      // Fetch ALL eBay inventory pages
-      const skuMap = new Map<string, { price: number; title: string }>()
-      let page = 1
-      let hasMore = true
+      // Step 1: Fetch ALL Shopify products and build SKU map (cursor-based pagination)
+      const shopifySkuMap = new Map<string, ShopifyProduct>()
+      let cursor: string | undefined
+      let hasMoreShopify = true
+      let shopifyPageCount = 0
       
-      while (hasMore) {
-        setProgress(`Fetching eBay inventory page ${page}...`)
-        const result = await getEbayInventory(page, 100)
+      while (hasMoreShopify) {
+        shopifyPageCount++
+        setProgress(`Fetching Shopify products (page ${shopifyPageCount})...`)
+        const result = await getShopifyProducts(100, cursor)
         
-        if (!result.success || !result.items || result.items.length === 0) {
-          hasMore = false
+        if (!result.success || !result.products || result.products.length === 0) {
+          hasMoreShopify = false
           break
         }
         
-        for (const item of result.items) {
-          if (item.sku && !skuMap.has(item.sku)) {
-            skuMap.set(item.sku, { price: item.currentPrice, title: item.title })
+        for (const product of result.products) {
+          for (const variant of product.variants) {
+            if (variant.sku && !shopifySkuMap.has(variant.sku)) {
+              shopifySkuMap.set(variant.sku, product)
+            }
           }
         }
         
-        // If we got fewer than 100 items, we've reached the end
-        hasMore = result.items.length === 100
-        page++
-        
-        // Safety limit to prevent infinite loops
-        if (page > 100) break
+        hasMoreShopify = result.pageInfo?.hasNextPage ?? false
+        cursor = result.pageInfo?.endCursor
+        if (shopifyPageCount > 200) break // Safety limit
       }
       
-      const skus = [...skuMap.keys()] // Process all unique SKUs
+      setProgress(`Found ${shopifySkuMap.size} Shopify SKUs. Fetching eBay inventory...`)
       
-      if (skus.length === 0) {
-        setError('No SKUs found in eBay listings')
-        setLoading(false)
-        return
+      // Step 2: Fetch ALL eBay inventory in parallel batches
+      const ebaySkuMap = new Map<string, { price: number; title: string }>()
+      
+      // First, get page 1 to determine total pages needed
+      const firstPage = await getEbayInventory(1, 100)
+      if (!firstPage.success) {
+        throw new Error(firstPage.error || 'Failed to fetch eBay inventory')
       }
       
-      setProgress(`Found ${skus.length} unique SKUs. Searching Shopify...`)
+      // Process first page
+      for (const item of firstPage.items || []) {
+        if (item.sku && !ebaySkuMap.has(item.sku)) {
+          ebaySkuMap.set(item.sku, { price: item.currentPrice, title: item.title })
+        }
+      }
       
-      // Search Shopify for each SKU in parallel batches
-      const matches: MatchedProduct[] = []
-      const batchSize = 15 // Increased batch size for faster processing
+      // Calculate total pages and fetch remaining in parallel batches
+      const totalItems = firstPage.totalItems || firstPage.items?.length || 0
+      const totalPages = Math.ceil(totalItems / 100)
       
-      for (let i = 0; i < skus.length; i += batchSize) {
-        const batch = skus.slice(i, i + batchSize)
-        setProgress(`Searching Shopify: ${i + batch.length} of ${skus.length} SKUs (${matches.length} matches found)...`)
-        
-        const results = await Promise.all(
-          batch.map(sku => findShopifyProductBySku(sku))
-        )
-        
-        results.forEach((result, index) => {
-          if (result.success && result.product) {
-            const sku = batch[index]
-            const ebayData = skuMap.get(sku)!
-            matches.push({
-              ebaySku: sku,
-              ebayPrice: ebayData.price,
-              ebayTitle: ebayData.title,
-              shopifyProduct: result.product,
-            })
+      if (totalPages > 1) {
+        const batchSize = 10 // Fetch 10 pages at a time
+        for (let startPage = 2; startPage <= totalPages; startPage += batchSize) {
+          const endPage = Math.min(startPage + batchSize - 1, totalPages)
+          setProgress(`Fetching eBay inventory (pages ${startPage}-${endPage} of ${totalPages})...`)
+          
+          const pagePromises = []
+          for (let p = startPage; p <= endPage; p++) {
+            pagePromises.push(getEbayInventory(p, 100))
           }
-        })
+          
+          const results = await Promise.all(pagePromises)
+          for (const result of results) {
+            if (result.success && result.items) {
+              for (const item of result.items) {
+                if (item.sku && !ebaySkuMap.has(item.sku)) {
+                  ebaySkuMap.set(item.sku, { price: item.currentPrice, title: item.title })
+                }
+              }
+            }
+          }
+        }
+      }
+      
+      setProgress(`Matching ${ebaySkuMap.size} eBay SKUs against ${shopifySkuMap.size} Shopify SKUs...`)
+      
+      // Step 3: Match eBay SKUs to Shopify products (instant - client-side)
+      const matches: MatchedProduct[] = []
+      
+      for (const [sku, ebayData] of ebaySkuMap) {
+        const shopifyProduct = shopifySkuMap.get(sku)
+        if (shopifyProduct) {
+          matches.push({
+            ebaySku: sku,
+            ebayPrice: ebayData.price,
+            ebayTitle: ebayData.title,
+            shopifyProduct,
+          })
+        }
       }
       
       // Sort by Shopify product creation date (most recent first)
