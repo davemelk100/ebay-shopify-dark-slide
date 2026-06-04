@@ -3,22 +3,12 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { findShopifyProductBySku } from '@/app/actions/shopify'
 import { getEbayInventory, getItemsWithActiveOffers, getEbayOffers, respondToOffer, type EbayOffer } from '@/app/actions/ebay'
-import { getAuditLogsForItems, type AuditLog } from '@/app/actions/rules'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Loader2, Package, Clock, RefreshCw, Star, Zap, PlayCircle, Bell, Check, X, ArrowRight, DollarSign } from 'lucide-react'
+import { Loader2, Package, Clock, RefreshCw, Bell, Check, X, ArrowRight, DollarSign } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { format } from 'date-fns'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { TestOfferDialog } from './test-offer-dialog'
 
 const STORAGE_KEY = 'sku-matches-cache-v5'
 const CACHE_DURATION = 30 * 60 * 1000 // 30 minutes
@@ -97,27 +87,19 @@ function saveToStorage(matches: MatchedProduct[], lastUpdated: Date) {
 export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [loading, setLoading] = useState(true)
   const [matchedProducts, setMatchedProducts] = useState<MatchedProduct[]>([])
-  const [displayedCount, setDisplayedCount] = useState(10)
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [pollingForActive, setPollingForActive] = useState(false)
   const [newActiveMatch, setNewActiveMatch] = useState<MatchedProduct | null>(null)
-  const [testDialogOpen, setTestDialogOpen] = useState(false)
-  const [testingItem, setTestingItem] = useState<MatchedProduct | null>(null)
   const [isPolling, setIsPolling] = useState(true)
   const [newMatchesFound, setNewMatchesFound] = useState<MatchedProduct[]>([])
   const [recentMatchesLimit, setRecentMatchesLimit] = useState(10)
   const [itemIdsWithOffers, setItemIdsWithOffers] = useState<Set<string>>(new Set())
   const [allOffers, setAllOffers] = useState<EbayOffer[]>([])
-  const [auditLogs, setAuditLogs] = useState<Map<string, AuditLog>>(new Map())
   const [actionInProgress, setActionInProgress] = useState<string | null>(null)
   const [counterPrices, setCounterPrices] = useState<Map<string, string>>(new Map())
   const previousSkusRef = useRef<Set<string>>(new Set())
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null)
-  
-  // Displayed items (paginated)
-  const displayedProducts = matchedProducts.slice(0, displayedCount)
-  const hasMore = displayedCount < matchedProducts.length
 
   const fetchMatches = useCallback(async () => {
     setLoading(true)
@@ -720,144 +702,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             )}
           </CardContent>
         </Card>
-      )}
-
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          {loading ? (
-            <>
-              <Loader2 className="h-3 w-3 animate-spin" />
-              <span className="text-xs">Loading...</span>
-            </>
-          ) : (
-            lastUpdated && (
-              <span>Updated {format(lastUpdated, 'MMM d, yyyy h:mm a')}</span>
-            )
-          )}
-          <Badge variant="secondary">{matchedProducts.length} matches{loading ? '...' : ''}</Badge>
-          {pollingForActive && (
-            <span className="text-xs flex items-center gap-1">
-              <span className="h-2 w-2 bg-green-500 rounded-full animate-pulse" />
-              Watching for active
-            </span>
-          )}
-        </div>
-        <Button variant="outline" size="sm" onClick={fetchMatches} disabled={loading}>
-          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
-      </div>
-      
-      <div className="border rounded-lg overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-[60px]">Image</TableHead>
-              <TableHead>Title</TableHead>
-              <TableHead>SKU</TableHead>
-              <TableHead>Created</TableHead>
-              <TableHead className="text-right">eBay Price</TableHead>
-              <TableHead className="text-right">Shopify Price</TableHead>
-              <TableHead className="text-right">Cost</TableHead>
-              <TableHead className="w-[80px]">Test</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {displayedProducts.map((match) => (
-              <TableRow key={match.ebaySku}>
-                <TableCell>
-                  {match.shopifyProduct.imageUrl ? (
-                    <img
-                      src={match.shopifyProduct.imageUrl}
-                      alt={match.shopifyProduct.title}
-                      loading="lazy"
-                      className="w-10 h-10 object-cover rounded"
-                    />
-                  ) : (
-                    <div className="w-10 h-10 bg-muted rounded flex items-center justify-center">
-                      <Package className="h-4 w-4 text-muted-foreground" />
-                    </div>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <div className="max-w-[300px]">
-                    <p className="text-sm font-medium truncate" title={match.shopifyProduct.title}>
-                      {match.shopifyProduct.title}
-                    </p>
-                    <p className="text-xs text-muted-foreground truncate" title={match.ebayTitle}>
-                      eBay: {match.ebayTitle}
-                    </p>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <code className="text-xs bg-muted px-1.5 py-0.5 rounded">
-                    {match.ebaySku}
-                  </code>
-                </TableCell>
-                <TableCell>
-                  <span className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    {format(new Date(match.shopifyProduct.createdAt), 'MMM d, yyyy')}
-                  </span>
-                </TableCell>
-                <TableCell className="text-right font-medium">
-                  ${match.ebayPrice.toFixed(2)}
-                </TableCell>
-                <TableCell className="text-right font-medium">
-                  ${match.shopifyProduct.price.toFixed(2)}
-                </TableCell>
-                <TableCell className="text-right">
-                  {match.shopifyProduct.cost !== null ? (
-                    <span className="font-medium">${match.shopifyProduct.cost.toFixed(2)}</span>
-                  ) : (
-                    <span className="text-muted-foreground">-</span>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 text-xs"
-                    onClick={() => {
-                      setTestingItem(match)
-                      setTestDialogOpen(true)
-                    }}
-                  >
-                    <PlayCircle className="h-3 w-3 mr-1" />
-                    Test
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-      
-      {/* Load More */}
-      {hasMore && (
-        <div className="flex justify-center mt-4">
-          <Button
-            variant="outline"
-            onClick={() => setDisplayedCount(prev => prev + 10)}
-          >
-            Load More ({matchedProducts.length - displayedCount} remaining)
-          </Button>
-        </div>
-      )}
-
-      {/* Test Offer Dialog */}
-      {testingItem && (
-        <TestOfferDialog
-          open={testDialogOpen}
-          onOpenChange={setTestDialogOpen}
-          item={{
-            sku: testingItem.ebaySku,
-            title: testingItem.shopifyProduct.title,
-            ebayPrice: testingItem.ebayPrice,
-            shopifyPrice: testingItem.shopifyProduct.price,
-            shopifyCost: testingItem.shopifyProduct.cost,
-          }}
-        />
       )}
     </div>
   )
