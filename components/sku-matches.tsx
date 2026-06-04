@@ -21,7 +21,7 @@ import { TestOfferDialog } from './test-offer-dialog'
 
 const STORAGE_KEY = 'sku-matches-cache-v5'
 const CACHE_DURATION = 30 * 60 * 1000 // 30 minutes
-const POLL_INTERVAL = 60 * 1000 // Poll every 60 seconds
+const POLL_INTERVAL = 15 * 1000 // Poll every 15 seconds for faster offer detection
 
 interface MatchedProduct {
   ebaySku: string
@@ -297,7 +297,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       }
     }
     
-    const initialTimeout = setTimeout(checkForActiveMatches, 10000)
+    const initialTimeout = setTimeout(checkForActiveMatches, 3000) // Start checking after 3 seconds
     pollIntervalRef.current = setInterval(checkForActiveMatches, POLL_INTERVAL)
     
     return () => {
