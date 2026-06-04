@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { scanAllSkus, findShopifyProductBySku, type ShopifyProduct, type SkuScanResult } from '@/app/actions/shopify'
+import { findShopifyProductBySku, type ShopifyProduct } from '@/app/actions/shopify'
 import { getEbayInventory } from '@/app/actions/ebay'
+import { loadShopifyInventory, loadEbayInventory, getLoadingStatus } from '@/lib/inventory-store'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader2, Package, Clock, RefreshCw, Star, Zap } from 'lucide-react'
@@ -17,7 +18,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 
-const STORAGE_KEY = 'sku-matches-cache-v2'
+const STORAGE_KEY = 'sku-matches-cache-v3'
 const CACHE_DURATION = 30 * 60 * 1000 // 30 minutes
 
 interface MatchedProduct {
@@ -101,25 +102,43 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     setError(null)
     
     try {
-      // Use server-side scanAllSkus - does all fetching and matching server-side
-      const result = await scanAllSkus()
+      // Use preloaded inventory from the store - much faster!
+      const [shopifyMap, ebayData] = await Promise.all([
+        loadShopifyInventory(),
+        loadEbayInventory(),
+      ])
       
-      if (!result.success) {
-        throw new Error(result.error || 'Failed to scan SKUs')
+      // Match eBay SKUs to Shopify products
+      const matches: MatchedProduct[] = []
+      
+      for (const [sku, ebayItem] of ebayData.skuMap) {
+        const shopifyProduct = shopifyMap.get(sku)
+        if (shopifyProduct) {
+          const variant = shopifyProduct.variants.find(v => v.sku === sku)
+          matches.push({
+            ebaySku: sku,
+            ebayPrice: ebayItem.price,
+            ebayTitle: ebayItem.title,
+            shopifyProduct: {
+              id: shopifyProduct.id,
+              title: shopifyProduct.title,
+              handle: shopifyProduct.handle,
+              status: shopifyProduct.status,
+              sku: sku,
+              price: variant?.price ?? 0,
+              cost: variant?.cost ?? null,
+              inventoryQuantity: variant?.inventoryQuantity ?? 0,
+              createdAt: shopifyProduct.createdAt,
+              imageUrl: shopifyProduct.imageUrl,
+            },
+          })
+        }
       }
       
-      // Convert to MatchedProduct format and filter to only matches
-      const matches: MatchedProduct[] = result.matches
-        .filter(m => m.shopifyProduct)
-        .map(m => ({
-          ebaySku: m.ebaySku,
-          ebayPrice: m.ebayPrice,
-          ebayTitle: m.ebayTitle,
-          shopifyProduct: m.shopifyProduct!,
-        }))
-        .sort((a, b) => 
-          new Date(b.shopifyProduct.createdAt).getTime() - new Date(a.shopifyProduct.createdAt).getTime()
-        )
+      // Sort by Shopify product creation date (most recent first)
+      matches.sort((a, b) => 
+        new Date(b.shopifyProduct.createdAt).getTime() - new Date(a.shopifyProduct.createdAt).getTime()
+      )
       
       setMatchedProducts(matches)
       setLastUpdated(new Date())
