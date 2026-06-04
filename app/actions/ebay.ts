@@ -350,6 +350,7 @@ function extractBidsFromInventory(xml: string): EbayOffer[] {
     if ((listingType === 'Chinese' || listingType === 'Auction') && bidCount > 0) {
       const itemId = getVal('ItemID')
       const title = getVal('Title')
+      const endTime = getNestedVal('ListingDetails', 'EndTime') || getVal('EndTime')
       const sku = getVal('SKU') || null
       const pictureMatch = itemXml.match(/<GalleryURL>([^<]+)<\/GalleryURL>/i) ||
                           itemXml.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
@@ -360,7 +361,6 @@ function extractBidsFromInventory(xml: string): EbayOffer[] {
         const userMatch = highBidder.match(/<UserID>([^<]+)<\/UserID>/i)
         return userMatch ? userMatch[1] : ''
       })() : ''
-      const endTime = getNestedVal('ListingDetails', 'EndTime') || getVal('EndTime')
       
       // Skip expired auctions
       if (endTime) {
