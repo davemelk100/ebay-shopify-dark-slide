@@ -60,7 +60,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     }
   }, [])
 
-  const requestNotificationPermission = async () => {
+  const toggleNotifications = () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
       alert('Browser notifications are not supported')
       return
@@ -83,15 +83,15 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     }
     
     // Request permission
-    const permission = await Notification.requestPermission()
-    setNotificationsEnabled(permission === 'granted')
-    
-    if (permission === 'granted') {
-      new Notification('Notifications Enabled', {
-        body: 'You will be notified when new bids arrive',
-        icon: '/favicon.ico',
-      })
-    }
+    Notification.requestPermission().then(permission => {
+      if (permission === 'granted') {
+        setNotificationsEnabled(true)
+        new Notification('Notifications Enabled', {
+          body: 'You will be notified when new bids arrive',
+          icon: '/favicon.ico',
+        })
+      }
+    })
   }
 
   const fetchMatches = useCallback(async () => {
@@ -247,9 +247,9 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           <Button
             variant={notificationsEnabled ? "default" : "outline"}
             size="sm"
-            onClick={requestNotificationPermission}
+            onClick={toggleNotifications}
             className="text-xs"
-            title={notificationsEnabled ? 'Notifications enabled' : 'Enable notifications'}
+            title={notificationsEnabled ? 'Click to disable notifications' : 'Click to enable notifications'}
           >
             {notificationsEnabled ? (
               <Bell className="h-3 w-3" />
