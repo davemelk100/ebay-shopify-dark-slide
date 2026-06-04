@@ -51,47 +51,16 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const previousOfferIdsRef = useRef<Set<string>>(new Set())
 
-  // Request notification permission on mount
-  useEffect(() => {
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      if (Notification.permission === 'granted') {
-        setNotificationsEnabled(true)
-      }
-    }
-  }, [])
-
   const toggleNotifications = () => {
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      alert('Browser notifications are not supported')
-      return
-    }
+    // Simple toggle - just flip the state
+    setNotificationsEnabled(prev => !prev)
     
-    // If already enabled, toggle off
-    if (notificationsEnabled) {
-      setNotificationsEnabled(false)
-      return
-    }
-    
-    // If permission already granted, just enable
-    if (Notification.permission === 'granted') {
-      setNotificationsEnabled(true)
-      new Notification('Notifications Enabled', {
-        body: 'You will be notified when new bids arrive',
-        icon: '/favicon.ico',
-      })
-      return
-    }
-    
-    // Request permission
-    Notification.requestPermission().then(permission => {
-      if (permission === 'granted') {
-        setNotificationsEnabled(true)
-        new Notification('Notifications Enabled', {
-          body: 'You will be notified when new bids arrive',
-          icon: '/favicon.ico',
-        })
+    // If enabling, try to get browser permission (but don't block on it)
+    if (!notificationsEnabled && typeof window !== 'undefined' && 'Notification' in window) {
+      if (Notification.permission === 'default') {
+        Notification.requestPermission()
       }
-    })
+    }
   }
 
   const fetchMatches = useCallback(async () => {
