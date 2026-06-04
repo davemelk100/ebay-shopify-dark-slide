@@ -4,12 +4,34 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, getEbaySales, respondToOffer, type EbayOffer, type EbaySale } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Loader2, RefreshCw, Check, X, ArrowRight, DollarSign, ShoppingCart } from 'lucide-react'
+import { Loader2, RefreshCw, Check, X, ArrowRight, DollarSign, ShoppingCart, Bell, BellOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { format } from 'date-fns'
 
 const POLL_INTERVAL = 15 * 1000 // Poll every 15 seconds
+
+// Show browser notification for new bids
+function showBidNotification(offer: EbayOffer) {
+  if (typeof window === 'undefined' || !('Notification' in window)) return
+  if (Notification.permission !== 'granted') return
+  
+  const title = 'New eBay Bid!'
+  const body = `$${offer.offerPrice.toFixed(2)} on ${offer.itemTitle || 'an item'}`
+  
+  const notification = new Notification(title, {
+    body,
+    icon: '/favicon.ico',
+    tag: offer.offerId, // Prevent duplicate notifications
+    requireInteraction: true,
+  })
+  
+  // Focus window when notification is clicked
+  notification.onclick = () => {
+    window.focus()
+    notification.close()
+  }
+}
 
 interface SkuMatchesProps {
   onMatchCountChange?: (count: number) => void
@@ -25,7 +47,36 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [recentSales, setRecentSales] = useState<EbaySale[]>([])
   const [actionInProgress, setActionInProgress] = useState<string | null>(null)
   const [counterPrices, setCounterPrices] = useState<Map<string, string>>(new Map())
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false)
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null)
+  const previousOfferIdsRef = useRef<Set<string>>(new Set())
+
+  // Request notification permission on mount
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      if (Notification.permission === 'granted') {
+        setNotificationsEnabled(true)
+      }
+    }
+  }, [])
+
+  const requestNotificationPermission = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      alert('Browser notifications are not supported')
+      return
+    }
+    
+    const permission = await Notification.requestPermission()
+    setNotificationsEnabled(permission === 'granted')
+    
+    if (permission === 'granted') {
+      // Show a test notification
+      new Notification('Notifications Enabled', {
+        body: 'You will be notified when new bids arrive',
+        icon: '/favicon.ico',
+      })
+    }
+  }
 
   const fetchMatches = useCallback(async () => {
     setLoading(true)
@@ -43,6 +94,9 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       }
       
       setAllOffers(allOffersResult.offers)
+      
+      // Initialize previous offer IDs on first load
+      previousOfferIdsRef.current = new Set(allOffersResult.offers.map(o => o.offerId))
       
       if (salesResult.success) {
         setRecentSales(salesResult.sales)
@@ -73,6 +127,19 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       try {
         const allOffersResult = await getEbayOffers()
         if (allOffersResult.success) {
+          // Check for new offers that weren't in the previous set
+          const newOffers = allOffersResult.offers.filter(
+            offer => !previousOfferIdsRef.current.has(offer.offerId)
+          )
+          
+          // Show notifications for new offers
+          if (notificationsEnabled && newOffers.length > 0) {
+            newOffers.forEach(offer => showBidNotification(offer))
+          }
+          
+          // Update the previous offer IDs
+          previousOfferIdsRef.current = new Set(allOffersResult.offers.map(o => o.offerId))
+          
           setAllOffers(allOffersResult.offers)
         }
       } catch {
@@ -161,6 +228,19 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           )}
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            variant={notificationsEnabled ? "default" : "outline"}
+            size="sm"
+            onClick={requestNotificationPermission}
+            className="text-xs"
+            title={notificationsEnabled ? 'Notifications enabled' : 'Enable notifications'}
+          >
+            {notificationsEnabled ? (
+              <Bell className="h-3 w-3" />
+            ) : (
+              <BellOff className="h-3 w-3" />
+            )}
+          </Button>
           <Button
             variant={isPolling ? "default" : "outline"}
             size="sm"
