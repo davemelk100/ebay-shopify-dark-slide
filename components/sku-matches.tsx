@@ -1,11 +1,11 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { findShopifyProductBySku } from '@/app/actions/shopify'
 import { getEbayInventory } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Loader2, Package, Clock, RefreshCw, Star, Zap, PlayCircle } from 'lucide-react'
+import { Loader2, Package, Clock, RefreshCw, Star, Zap, PlayCircle, Bell } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { format } from 'date-fns'
 import {
@@ -20,6 +20,7 @@ import { TestOfferDialog } from './test-offer-dialog'
 
 const STORAGE_KEY = 'sku-matches-cache-v5'
 const CACHE_DURATION = 30 * 60 * 1000 // 30 minutes
+const POLL_INTERVAL = 60 * 1000 // Poll every 60 seconds
 
 interface MatchedProduct {
   ebaySku: string
@@ -87,6 +88,10 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [newActiveMatch, setNewActiveMatch] = useState<MatchedProduct | null>(null)
   const [testDialogOpen, setTestDialogOpen] = useState(false)
   const [testingItem, setTestingItem] = useState<MatchedProduct | null>(null)
+  const [isPolling, setIsPolling] = useState(true)
+  const [newMatchesFound, setNewMatchesFound] = useState<MatchedProduct[]>([])
+  const previousSkusRef = useRef<Set<string>>(new Set())
+  const pollIntervalRef = useRef<NodeJS.Timeout | null>(null)
   
   // Displayed items (paginated)
   const displayedProducts = matchedProducts.slice(0, displayedCount)
@@ -198,6 +203,8 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       setLastUpdated(new Date(cached.lastUpdated))
       setLoading(false)
       onMatchCountChange?.(cached.matches.length)
+      // Initialize previous SKUs from cache
+      cached.matches.forEach(m => previousSkusRef.current.add(m.ebaySku))
       return
     }
     
@@ -207,22 +214,30 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
 
   // Poll for new ACTIVE matches every 60 seconds
   useEffect(() => {
-    if (matchedProducts.length === 0) return
+    if (!isPolling || matchedProducts.length === 0) return
+    
+    // Initialize previous SKUs set on first run
+    if (previousSkusRef.current.size === 0) {
+      matchedProducts.forEach(m => previousSkusRef.current.add(m.ebaySku))
+    }
     
     const checkForActiveMatches = async () => {
       setPollingForActive(true)
+      const newMatches: MatchedProduct[] = []
+      
       try {
-        const ebayResult = await getEbayInventory(1, 20)
+        const ebayResult = await getEbayInventory(1, 100)
         if (!ebayResult.success || !ebayResult.items) return
         
+        // Check all eBay items for new matches
         for (const item of ebayResult.items) {
           if (!item.sku) continue
           
-          const existingMatch = matchedProducts.find(m => m.ebaySku === item.sku && m.shopifyProduct.status === 'ACTIVE')
-          if (existingMatch) continue
+          // Skip if we already have this SKU
+          if (previousSkusRef.current.has(item.sku)) continue
           
           const result = await findShopifyProductBySku(item.sku)
-          if (result.success && result.product && result.product.status === 'ACTIVE') {
+          if (result.success && result.product) {
             const variant = result.product.variants.find(v => v.sku === item.sku)
             const newMatch: MatchedProduct = {
               ebaySku: item.sku,
@@ -242,15 +257,23 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
               },
             }
             
-            setNewActiveMatch(newMatch)
-            setMatchedProducts(prev => {
-              const updated = [newMatch, ...prev.filter(m => m.ebaySku !== item.sku)]
-              saveToStorage(updated, new Date())
-              onMatchCountChange?.(updated.length)
-              return updated
-            })
-            break
+            newMatches.push(newMatch)
+            previousSkusRef.current.add(item.sku)
           }
+        }
+        
+        if (newMatches.length > 0) {
+          console.log('[v0] Polling found', newMatches.length, 'new matches')
+          setNewMatchesFound(prev => [...newMatches, ...prev])
+          setMatchedProducts(prev => {
+            const updated = [...newMatches, ...prev].sort((a, b) => 
+              new Date(b.shopifyProduct.createdAt).getTime() - new Date(a.shopifyProduct.createdAt).getTime()
+            )
+            saveToStorage(updated, new Date())
+            onMatchCountChange?.(updated.length)
+            return updated
+          })
+          setLastUpdated(new Date())
         }
       } catch {
         // Silently fail polling
@@ -260,13 +283,13 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     }
     
     const initialTimeout = setTimeout(checkForActiveMatches, 10000)
-    const pollInterval = setInterval(checkForActiveMatches, 60 * 1000)
+    pollIntervalRef.current = setInterval(checkForActiveMatches, POLL_INTERVAL)
     
     return () => {
       clearTimeout(initialTimeout)
-      clearInterval(pollInterval)
+      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current)
     }
-  }, [matchedProducts, onMatchCountChange])
+  }, [isPolling, matchedProducts.length, onMatchCountChange])
 
   if (loading && matchedProducts.length === 0) {
     return (
@@ -304,6 +327,73 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
 
   return (
     <div>
+      {/* Polling Status Bar */}
+      <div className="flex items-center justify-between mb-4 p-3 bg-muted/50 rounded-lg">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            {pollingForActive ? (
+              <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
+            ) : isPolling ? (
+              <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
+            ) : (
+              <div className="h-2 w-2 rounded-full bg-gray-400" />
+            )}
+            <span className="text-sm text-muted-foreground">
+              {pollingForActive ? 'Checking for new matches...' : isPolling ? 'Auto-polling active' : 'Polling paused'}
+            </span>
+          </div>
+          {lastUpdated && (
+            <span className="text-xs text-muted-foreground">
+              Last updated: {format(lastUpdated, 'h:mm:ss a')}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant={isPolling ? "default" : "outline"}
+            size="sm"
+            onClick={() => setIsPolling(!isPolling)}
+            className="text-xs"
+          >
+            {isPolling ? 'Pause' : 'Resume'} Polling
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={fetchMatches}
+            disabled={loading}
+            className="text-xs"
+          >
+            <RefreshCw className={`h-3 w-3 mr-1 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+        </div>
+      </div>
+      
+      {/* New Matches Found Alert */}
+      {newMatchesFound.length > 0 && (
+        <Card className="mb-4 border-blue-300 bg-blue-50/50 dark:border-blue-800 dark:bg-blue-950/20">
+          <CardContent className="p-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Bell className="h-4 w-4 text-blue-600" />
+                <span className="text-sm font-medium text-blue-700 dark:text-blue-400">
+                  {newMatchesFound.length} new match{newMatchesFound.length > 1 ? 'es' : ''} found during polling
+                </span>
+              </div>
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => setNewMatchesFound([])}
+                className="text-xs text-blue-700 hover:text-blue-900"
+              >
+                Dismiss
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* New Active Match Alert */}
       {newActiveMatch && (
         <Card className="mb-6 border-green-300 bg-green-50/50 dark:border-green-800 dark:bg-green-950/20 animate-pulse">
