@@ -5,7 +5,7 @@ import { findShopifyProductBySku } from '@/app/actions/shopify'
 import { getEbayInventory } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Loader2, Package, Clock, RefreshCw, Star, Zap } from 'lucide-react'
+import { Loader2, Package, Clock, RefreshCw, Star, Zap, PlayCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { format } from 'date-fns'
 import {
@@ -16,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { TestOfferDialog } from './test-offer-dialog'
 
 const STORAGE_KEY = 'sku-matches-cache-v5'
 const CACHE_DURATION = 30 * 60 * 1000 // 30 minutes
@@ -83,6 +84,8 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [pollingForActive, setPollingForActive] = useState(false)
   const [newActiveMatch, setNewActiveMatch] = useState<MatchedProduct | null>(null)
+  const [testDialogOpen, setTestDialogOpen] = useState(false)
+  const [testingItem, setTestingItem] = useState<MatchedProduct | null>(null)
 
   const fetchMatches = useCallback(async () => {
     setLoading(true)
@@ -102,8 +105,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           ebaySkuMap.set(item.sku, { price: item.currentPrice, title: item.title })
         }
       }
-      
-      console.log('[v0] eBay SKUs from page 1:', ebaySkuMap.size)
       
       // Query Shopify for each eBay SKU directly (in parallel batches)
       const skus = [...ebaySkuMap.keys()]
@@ -152,8 +153,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           }
         })
       }
-      
-      console.log('[v0] Matches found:', matches.length)
       
       // Final sort
       matches.sort((a, b) => 
@@ -421,6 +420,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
               <TableHead className="text-right">eBay Price</TableHead>
               <TableHead className="text-right">Shopify Price</TableHead>
               <TableHead className="text-right">Cost</TableHead>
+              <TableHead className="w-[80px]">Test</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -473,11 +473,40 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                     <span className="text-muted-foreground">-</span>
                   )}
                 </TableCell>
+                <TableCell>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs"
+                    onClick={() => {
+                      setTestingItem(match)
+                      setTestDialogOpen(true)
+                    }}
+                  >
+                    <PlayCircle className="h-3 w-3 mr-1" />
+                    Test
+                  </Button>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </div>
+
+      {/* Test Offer Dialog */}
+      {testingItem && (
+        <TestOfferDialog
+          open={testDialogOpen}
+          onOpenChange={setTestDialogOpen}
+          item={{
+            sku: testingItem.ebaySku,
+            title: testingItem.shopifyProduct.title,
+            ebayPrice: testingItem.ebayPrice,
+            shopifyPrice: testingItem.shopifyProduct.price,
+            shopifyCost: testingItem.shopifyProduct.cost,
+          }}
+        />
+      )}
     </div>
   )
 }

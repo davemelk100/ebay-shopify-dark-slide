@@ -8,6 +8,7 @@ import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import type { Rule, FeeProfile, AuditLogEntry } from '@/lib/db/schema'
 import type { AuditFilters } from '@/components/audit-history'
+import { evaluateOffer, type EvaluationResult } from '@/lib/fee-calculator'
 
 async function getUserId() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -331,6 +332,80 @@ export async function toggleDryRun(enable: boolean): Promise<{ success: boolean;
   // In a real app, this would be stored in a user settings table
   // For now, we'll just return success
   return { success: true }
+}
+
+// Simulate an offer to see which rule would apply
+export async function simulateOffer(
+  offerPrice: number,
+  binPrice: number,
+  shopifyCost: number | null
+): Promise<{
+  success: boolean
+  result?: {
+    decision: string
+    ruleName: string | null
+    counterPrice?: number
+    feeBreakdown: {
+      grossPrice: number
+      fixedFee: number
+      tier1Fvf: number
+      tier2Fvf: number
+      totalFvf: number
+      trsFvfDiscount: number
+      promotedListingFee: number
+      estimatedNet: number
+    }
+    marginInfo?: {
+      cost: number
+      profit: number
+      marginPercent: number
+    }
+  }
+  error?: string
+}> {
+  try {
+    const userId = await getUserId()
+    
+    // Get active rules
+    const activeRules = await db
+      .select()
+      .from(rules)
+      .where(and(eq(rules.userId, userId), eq(rules.isActive, true)))
+      .orderBy(rules.priority)
+    
+    // Get active fee profile
+    const [activeFeeProfile] = await db
+      .select()
+      .from(feeProfiles)
+      .where(and(eq(feeProfiles.userId, userId), eq(feeProfiles.isActive, true)))
+      .limit(1)
+    
+    if (!activeFeeProfile) {
+      return { success: false, error: 'No active fee profile. Please set one up first.' }
+    }
+    
+    // Evaluate the offer
+    const evaluation = evaluateOffer(
+      offerPrice,
+      binPrice,
+      activeRules,
+      activeFeeProfile,
+      shopifyCost
+    )
+    
+    return {
+      success: true,
+      result: {
+        decision: evaluation.decision,
+        ruleName: evaluation.matchedRule?.name || null,
+        counterPrice: evaluation.counterPrice,
+        feeBreakdown: evaluation.feeBreakdown,
+        marginInfo: evaluation.marginInfo,
+      },
+    }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+  }
 }
 
 // Type re-export for components
