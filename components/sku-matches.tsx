@@ -66,11 +66,27 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       return
     }
     
+    // If already enabled, toggle off
+    if (notificationsEnabled) {
+      setNotificationsEnabled(false)
+      return
+    }
+    
+    // If permission already granted, just enable
+    if (Notification.permission === 'granted') {
+      setNotificationsEnabled(true)
+      new Notification('Notifications Enabled', {
+        body: 'You will be notified when new bids arrive',
+        icon: '/favicon.ico',
+      })
+      return
+    }
+    
+    // Request permission
     const permission = await Notification.requestPermission()
     setNotificationsEnabled(permission === 'granted')
     
     if (permission === 'granted') {
-      // Show a test notification
       new Notification('Notifications Enabled', {
         body: 'You will be notified when new bids arrive',
         icon: '/favicon.ico',
