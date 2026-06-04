@@ -164,6 +164,20 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         new Date(b.shopifyProduct.createdAt).getTime() - new Date(a.shopifyProduct.createdAt).getTime()
       )
       
+      // Debug: Log matches and their dates
+      console.log('[v0] Total matches found:', matches.length)
+      if (matches.length > 0) {
+        const juneMatches = matches.filter(m => {
+          const date = new Date(m.shopifyProduct.createdAt)
+          return date.getMonth() === 5 && date.getFullYear() === 2026 // June = month 5
+        })
+        console.log('[v0] June 2026 matches:', juneMatches.length)
+        console.log('[v0] Most recent 5 matches:')
+        matches.slice(0, 5).forEach((m, i) => {
+          console.log(`[v0]   ${i + 1}. SKU: ${m.ebaySku}, Created: ${m.shopifyProduct.createdAt}, Title: ${m.shopifyProduct.title.slice(0, 50)}...`)
+        })
+      }
+      
       setMatchedProducts(matches)
       setLastUpdated(new Date())
       saveToStorage(matches, new Date())
