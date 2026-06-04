@@ -698,6 +698,9 @@ export async function getEbaySales(): Promise<EbaySalesResponse> {
   const requestBody = useOAuth
     ? `<?xml version="1.0" encoding="utf-8"?>
 <GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <ActiveList>
+    <Include>false</Include>
+  </ActiveList>
   <SoldList>
     <Include>true</Include>
     <DurationInDays>30</DurationInDays>
@@ -707,13 +710,22 @@ export async function getEbaySales(): Promise<EbaySalesResponse> {
     </Pagination>
     <Sort>EndTimeDescending</Sort>
   </SoldList>
-  <DetailLevel>ReturnAll</DetailLevel>
+  <OutputSelector>SoldList.ItemArray.Item.ItemID</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.Title</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.SKU</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.SellingStatus</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.QuantitySold</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.PictureDetails</OutputSelector>
+  <OutputSelector>SoldList.OrderTransactionArray</OutputSelector>
 </GetMyeBaySellingRequest>`
     : `<?xml version="1.0" encoding="utf-8"?>
 <GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
   <RequesterCredentials>
     <eBayAuthToken>${ebayToken}</eBayAuthToken>
   </RequesterCredentials>
+  <ActiveList>
+    <Include>false</Include>
+  </ActiveList>
   <SoldList>
     <Include>true</Include>
     <DurationInDays>30</DurationInDays>
@@ -723,7 +735,13 @@ export async function getEbaySales(): Promise<EbaySalesResponse> {
     </Pagination>
     <Sort>EndTimeDescending</Sort>
   </SoldList>
-  <DetailLevel>ReturnAll</DetailLevel>
+  <OutputSelector>SoldList.ItemArray.Item.ItemID</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.Title</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.SKU</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.SellingStatus</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.QuantitySold</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.PictureDetails</OutputSelector>
+  <OutputSelector>SoldList.OrderTransactionArray</OutputSelector>
 </GetMyeBaySellingRequest>`
 
   try {

@@ -73,7 +73,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       try {
         const allOffersResult = await getEbayOffers()
         if (allOffersResult.success) {
-          console.log('[v0] Polling: found', allOffersResult.offers.length, 'offers')
           setAllOffers(allOffersResult.offers)
         }
       } catch {
