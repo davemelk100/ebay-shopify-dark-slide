@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { findShopifyProductBySku } from '@/app/actions/shopify'
-import { getEbayInventory, getItemsWithActiveOffers, getEbayOffers, respondToOffer, type EbayOffer } from '@/app/actions/ebay'
+import { getEbayInventory, getEbayOffers, respondToOffer, type EbayOffer } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader2, Package, Clock, RefreshCw, Bell, Check, X, ArrowRight, DollarSign } from 'lucide-react'
@@ -106,39 +106,54 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     setError(null)
     
     try {
-      // Fetch item IDs with active offers, all offers, and eBay inventory in parallel
-      const [ebayResult, offersResult, allOffersResult] = await Promise.all([
-        getEbayInventory(1, 100),
-        getItemsWithActiveOffers(),
-        getEbayOffers()
-      ])
+      // First, just fetch offers - this is the critical data for this page
+      // getItemsWithActiveOffers already calls getEbayOffers internally, so use that result
+      const allOffersResult = await getEbayOffers()
+      
+      if (!allOffersResult.success) {
+        throw new Error(allOffersResult.error || 'Failed to fetch offers')
+      }
+      
+      // Store all offers for display
+      setAllOffers(allOffersResult.offers)
+      
+      // Get unique item IDs with active offers
+      const activeStatuses = ['Pending', 'Active', 'pending', 'active', '']
+      const activeOfferItemIds = new Set(
+        allOffersResult.offers
+          .filter(o => activeStatuses.includes(o.offerStatus || ''))
+          .map(o => o.itemId)
+      )
+      setItemIdsWithOffers(activeOfferItemIds)
+      
+      // If no active offers, we're done - no need to fetch inventory
+      if (activeOfferItemIds.size === 0) {
+        setMatchedProducts([])
+        setLoading(false)
+        setLastUpdated(new Date())
+        onMatchCountChange?.(0)
+        return
+      }
+      
+      // Now fetch eBay inventory to get SKUs for items with offers
+      const ebayResult = await getEbayInventory(1, 100)
       
       if (!ebayResult.success || !ebayResult.items) {
         throw new Error(ebayResult.error || 'Failed to fetch eBay inventory')
       }
       
-      // Store all offers for display
-      if (allOffersResult.success) {
-        setAllOffers(allOffersResult.offers)
-      }
-      
-      // Update item IDs with active offers
-      if (offersResult.success && offersResult.itemIds) {
-        setItemIdsWithOffers(new Set(offersResult.itemIds))
-      }
-      
-      // Build eBay SKU map
+      // Build eBay SKU map - only for items with active offers
       const ebaySkuMap = new Map<string, { price: number; title: string; itemId: string }>()
       for (const item of ebayResult.items) {
-        if (item.sku && !ebaySkuMap.has(item.sku)) {
+        if (item.sku && activeOfferItemIds.has(item.itemId)) {
           ebaySkuMap.set(item.sku, { price: item.currentPrice, title: item.title, itemId: item.itemId })
         }
       }
       
-      // Query Shopify for each eBay SKU directly (in parallel batches)
+      // Query Shopify for each eBay SKU with active offers (in parallel batches)
       const skus = [...ebaySkuMap.keys()]
       const matches: MatchedProduct[] = []
-      const batchSize = 10
+      const batchSize = 20 // Increased batch size for faster loading
       
       for (let i = 0; i < skus.length; i += batchSize) {
         const batch = skus.slice(i, i + batchSize)
@@ -233,57 +248,60 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       const newMatches: MatchedProduct[] = []
       
       try {
-        // Fetch both inventory and active offers
-        const [ebayResult, offersResult, allOffersResult] = await Promise.all([
-          getEbayInventory(1, 100),
-          getItemsWithActiveOffers(),
-          getEbayOffers()
-        ])
+        // Just fetch offers - this is the critical data
+        const allOffersResult = await getEbayOffers()
         
-        if (!ebayResult.success || !ebayResult.items) return
+        if (!allOffersResult.success) return
         
         // Update all offers for display
-        if (allOffersResult.success) {
-          setAllOffers(allOffersResult.offers)
-        }
+        setAllOffers(allOffersResult.offers)
         
-        // Update active offers set
-        if (offersResult.success && offersResult.itemIds) {
-          setItemIdsWithOffers(new Set(offersResult.itemIds))
-        }
+        // Get unique item IDs with active offers
+        const activeStatuses = ['Pending', 'Active', 'pending', 'active', '']
+        const activeOfferItemIds = new Set(
+          allOffersResult.offers
+            .filter(o => activeStatuses.includes(o.offerStatus || ''))
+            .map(o => o.itemId)
+        )
+        setItemIdsWithOffers(activeOfferItemIds)
         
-        // Check all eBay items for new matches
-        for (const item of ebayResult.items) {
-          if (!item.sku) continue
+        // If there are new active offers, fetch inventory to get details
+        if (activeOfferItemIds.size > 0) {
+          const ebayResult = await getEbayInventory(1, 100)
+          if (!ebayResult.success || !ebayResult.items) return
           
-          // Skip if we already have this SKU
-          if (previousSkusRef.current.has(item.sku)) continue
-          
-          const result = await findShopifyProductBySku(item.sku)
-          if (result.success && result.product) {
-            const variant = result.product.variants.find(v => v.sku === item.sku)
-            const newMatch: MatchedProduct = {
-              ebaySku: item.sku,
-              ebayItemId: item.itemId,
-              ebayPrice: item.currentPrice,
-              ebayTitle: item.title,
-              matchedAt: new Date().toISOString(),
-              shopifyProduct: {
-                id: result.product.id,
-                title: result.product.title,
-                handle: result.product.handle,
-                status: result.product.status,
-                sku: item.sku,
-                price: variant?.price ?? 0,
-                cost: variant?.cost ?? null,
-                inventoryQuantity: variant?.inventoryQuantity ?? 0,
-                createdAt: result.product.createdAt,
-                imageUrl: result.product.imageUrl,
-              },
-            }
+          // Check for new matches with active offers
+          for (const item of ebayResult.items) {
+            if (!item.sku) continue
+            if (!activeOfferItemIds.has(item.itemId)) continue
+            if (previousSkusRef.current.has(item.sku)) continue
             
-            newMatches.push(newMatch)
-            previousSkusRef.current.add(item.sku)
+            const result = await findShopifyProductBySku(item.sku)
+            if (result.success && result.product) {
+              const variant = result.product.variants.find(v => v.sku === item.sku)
+              const newMatch: MatchedProduct = {
+                ebaySku: item.sku,
+                ebayItemId: item.itemId,
+                ebayPrice: item.currentPrice,
+                ebayTitle: item.title,
+                matchedAt: new Date().toISOString(),
+                shopifyProduct: {
+                  id: result.product.id,
+                  title: result.product.title,
+                  handle: result.product.handle,
+                  status: result.product.status,
+                  sku: item.sku,
+                  price: variant?.price ?? 0,
+                  cost: variant?.cost ?? null,
+                  inventoryQuantity: variant?.inventoryQuantity ?? 0,
+                  createdAt: result.product.createdAt,
+                  imageUrl: result.product.imageUrl,
+                },
+              }
+              
+              newMatches.push(newMatch)
+              previousSkusRef.current.add(item.sku)
+            }
           }
         }
         

@@ -57,8 +57,6 @@ async function refreshAccessToken(): Promise<string | null> {
   const credentials = Buffer.from(`${appId}:${certId}`).toString('base64')
   
   try {
-    console.log('[v0] Refreshing eBay access token...')
-    
     const response = await fetch(tokenUrl, {
       method: 'POST',
       headers: {
@@ -74,13 +72,10 @@ async function refreshAccessToken(): Promise<string | null> {
     
     const data = await response.json()
     
-    console.log('[v0] Token refresh response status:', response.status)
-    
     if (data.access_token) {
       cachedAccessToken = data.access_token
       // Token typically expires in 2 hours, cache for 1.5 hours
       tokenExpiresAt = Date.now() + (data.expires_in ? (data.expires_in - 300) * 1000 : 5400000)
-      console.log('[v0] Successfully refreshed access token')
       return data.access_token
     } else {
       console.log('[v0] Token refresh failed:', JSON.stringify(data))
@@ -257,9 +252,6 @@ export async function getEbayInventory(pageNumber: number = 1, entriesPerPage: n
 </GetMyeBaySellingRequest>`
 
   try {
-    console.log('[v0] Fetching eBay inventory from:', getEbayEndpoint())
-    console.log('[v0] Using OAuth token:', useOAuth)
-    
     const response = await fetch(getEbayEndpoint(), {
       method: 'POST',
       headers: buildEbayHeaders('GetMyeBaySelling', accessToken),
@@ -268,15 +260,11 @@ export async function getEbayInventory(pageNumber: number = 1, entriesPerPage: n
     
     const responseText = await response.text()
     
-    console.log('[v0] eBay API Response status:', response.status)
-    console.log('[v0] eBay API Response (first 500 chars):', responseText.substring(0, 500))
-    
     // Check for errors
     if (responseText.includes('<Ack>Failure</Ack>')) {
       const errorMatch = responseText.match(/<ShortMessage>([^<]+)<\/ShortMessage>/)
       const longErrorMatch = responseText.match(/<LongMessage>([^<]+)<\/LongMessage>/)
       const error = longErrorMatch?.[1] || errorMatch?.[1] || 'Unknown eBay API error'
-      console.log('[v0] eBay API Error:', error)
       return { success: false, items: [], totalCount: 0, error }
     }
     
@@ -291,12 +279,9 @@ export async function getEbayInventory(pageNumber: number = 1, entriesPerPage: n
     // The API handles server-side pagination, but we ensure we only return entriesPerPage items
     const items = allItems.slice(0, entriesPerPage)
     
-    console.log('[v0] Parsed', allItems.length, 'items from response, returning', items.length, ', total:', totalCount)
-    
     return { success: true, items, totalCount }
     
   } catch (error) {
-    console.log('[v0] eBay fetch error:', error)
     return { 
       success: false, 
       items: [], 
@@ -446,8 +431,6 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
   <BestOfferStatus>All</BestOfferStatus>
 </GetBestOffersRequest>`
 
-    console.log('[v0] Fetching Best Offers...')
-    
     const bestOffersResponse = await fetch(getEbayEndpoint(), {
       method: 'POST',
       headers: buildEbayHeaders('GetBestOffers', accessToken),
@@ -455,7 +438,6 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     })
     
     const bestOffersText = await bestOffersResponse.text()
-    console.log('[v0] Best Offers response (first 500 chars):', bestOffersText.substring(0, 500))
     
     const allOffers: EbayOffer[] = []
     
@@ -518,8 +500,6 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
       }
     }
     
-    console.log('[v0] Found', allOffers.length, 'Best Offers')
-    
     // Also get auction bids from inventory
     const inventoryRequestBody = useOAuth 
       ? `<?xml version="1.0" encoding="utf-8"?>
@@ -558,16 +538,12 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     
     if (!inventoryText.includes('<Ack>Failure</Ack>')) {
       const auctionBids = extractBidsFromInventory(inventoryText)
-      console.log('[v0] Found', auctionBids.length, 'auction bids')
       allOffers.push(...auctionBids)
     }
-    
-    console.log('[v0] Total offers (best offers + bids):', allOffers.length)
     
     return { success: true, offers: allOffers, totalCount: allOffers.length }
     
   } catch (error) {
-    console.log('[v0] GetEbayOffers error:', error)
     return {
       success: false,
       offers: [],

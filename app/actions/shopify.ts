@@ -96,7 +96,6 @@ async function getShopifyAccessToken(shopDomain: string, clientId: string, clien
         token: data.access_token,
         expiresAt: Date.now() + expiresIn * 1000,
       }
-      console.log('[v0] Shopify access token obtained, expires in', expiresIn, 'seconds')
       return data.access_token
     }
     
