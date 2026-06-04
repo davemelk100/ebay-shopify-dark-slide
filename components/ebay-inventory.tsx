@@ -21,9 +21,10 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
   const [items, setItems] = useState<EbayListing[]>([])
   const [totalCount, setTotalCount] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
-  const [entriesPerPage, setEntriesPerPage] = useState(25)
+  const [entriesPerPage, setEntriesPerPage] = useState(20)
   
   // Filter states
   const [searchQuery, setSearchQuery] = useState('')
@@ -31,25 +32,34 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
   const [bestOfferFilter, setBestOfferFilter] = useState<string>('all')
   const [viewMode, setViewMode] = useState<'card' | 'table'>('card')
 
-  const fetchInventory = async (pageNum: number) => {
-    setLoading(true)
+  const fetchInventory = async (pageNum: number, append = false) => {
+    if (append) {
+      setLoadingMore(true)
+    } else {
+      setLoading(true)
+    }
     setError(null)
     
     try {
       const result = await getEbayInventory(pageNum, entriesPerPage)
       
       if (result.success) {
-        setItems(result.items)
+        if (append) {
+          setItems(prev => [...prev, ...result.items])
+        } else {
+          setItems(result.items)
+        }
         setTotalCount(result.totalCount)
       } else {
         setError(result.error || 'Failed to fetch inventory')
-        setItems([])
+        if (!append) setItems([])
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error')
-      setItems([])
+      if (!append) setItems([])
     } finally {
       setLoading(false)
+      setLoadingMore(false)
     }
   }
 
@@ -330,6 +340,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                         <img
                           src={item.pictureUrl}
                           alt={item.title}
+                          loading="lazy"
                           className="w-16 lg:w-24 h-auto object-contain rounded shrink-0"
                           onError={(e) => {
                             e.currentTarget.src = ''
@@ -431,6 +442,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                             <img
                               src={item.pictureUrl}
                               alt={item.title}
+                              loading="lazy"
                               className="w-10 h-10 object-contain rounded"
                               onError={(e) => {
                                 e.currentTarget.src = ''

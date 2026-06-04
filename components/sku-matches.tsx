@@ -80,12 +80,17 @@ function saveToStorage(matches: MatchedProduct[], lastUpdated: Date) {
 export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [loading, setLoading] = useState(true)
   const [matchedProducts, setMatchedProducts] = useState<MatchedProduct[]>([])
+  const [displayedCount, setDisplayedCount] = useState(20)
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [pollingForActive, setPollingForActive] = useState(false)
   const [newActiveMatch, setNewActiveMatch] = useState<MatchedProduct | null>(null)
   const [testDialogOpen, setTestDialogOpen] = useState(false)
   const [testingItem, setTestingItem] = useState<MatchedProduct | null>(null)
+  
+  // Displayed items (paginated)
+  const displayedProducts = matchedProducts.slice(0, displayedCount)
+  const hasMore = displayedCount < matchedProducts.length
 
   const fetchMatches = useCallback(async () => {
     setLoading(true)
@@ -308,6 +313,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                 <img
                   src={newActiveMatch.shopifyProduct.imageUrl}
                   alt={newActiveMatch.shopifyProduct.title}
+                  loading="lazy"
                   className="w-12 h-12 object-cover rounded border"
                 />
               ) : (
@@ -341,6 +347,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
               <img
                 src={mostRecentMatch.shopifyProduct.imageUrl}
                 alt={mostRecentMatch.shopifyProduct.title}
+                loading="lazy"
                 className="w-20 h-20 object-cover rounded-lg border"
               />
             ) : (
@@ -424,13 +431,14 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {matchedProducts.map((match) => (
+            {displayedProducts.map((match) => (
               <TableRow key={match.ebaySku}>
                 <TableCell>
                   {match.shopifyProduct.imageUrl ? (
                     <img
                       src={match.shopifyProduct.imageUrl}
                       alt={match.shopifyProduct.title}
+                      loading="lazy"
                       className="w-10 h-10 object-cover rounded"
                     />
                   ) : (
@@ -492,6 +500,18 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           </TableBody>
         </Table>
       </div>
+      
+      {/* Load More */}
+      {hasMore && (
+        <div className="flex justify-center mt-4">
+          <Button
+            variant="outline"
+            onClick={() => setDisplayedCount(prev => prev + 20)}
+          >
+            Load More ({matchedProducts.length - displayedCount} remaining)
+          </Button>
+        </div>
+      )}
 
       {/* Test Offer Dialog */}
       {testingItem && (
