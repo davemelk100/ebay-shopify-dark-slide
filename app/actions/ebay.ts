@@ -971,3 +971,99 @@ export async function getEbayItemDetails(itemId: string): Promise<{
     }
   }
 }
+
+// Get offers for a specific item
+export async function getOffersForItem(itemId: string): Promise<{
+  success: boolean
+  offers: EbayOffer[]
+  error?: string
+}> {
+  try {
+    const result = await getEbayOffers()
+    if (!result.success) {
+      return { success: false, offers: [], error: result.error }
+    }
+    
+    const itemOffers = result.offers.filter(o => o.itemId === itemId)
+    return { success: true, offers: itemOffers }
+  } catch (error) {
+    return {
+      success: false,
+      offers: [],
+      error: error instanceof Error ? error.message : 'Unknown error'
+    }
+  }
+}
+
+// Respond to a Best Offer
+export async function respondToOffer(
+  bestOfferId: string,
+  itemId: string,
+  action: 'Accept' | 'Decline' | 'Counter',
+  counterPrice?: number
+): Promise<{ success: boolean; error?: string }> {
+  await getUserId()
+  
+  const ebayToken = process.env.EBAY_AUTH_TOKEN
+  
+  if (!ebayToken) {
+    return { success: false, error: 'EBAY_AUTH_TOKEN not configured' }
+  }
+
+  const useOAuth = isOAuthToken(ebayToken)
+  
+  let accessToken: string | undefined
+  if (useOAuth) {
+    const freshToken = await getValidAccessToken()
+    if (!freshToken) {
+      return { success: false, error: 'Failed to refresh eBay access token' }
+    }
+    accessToken = freshToken
+  }
+
+  const actionValue = action === 'Accept' ? 'Accept' : action === 'Decline' ? 'Decline' : 'Counter'
+
+  const requestBody = useOAuth
+    ? `<?xml version="1.0" encoding="utf-8"?>
+<RespondToBestOfferRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <ItemID>${itemId}</ItemID>
+  <BestOfferID>${bestOfferId}</BestOfferID>
+  <Action>${actionValue}</Action>
+  ${counterPrice ? `<CounterOfferPrice currencyID="USD">${counterPrice.toFixed(2)}</CounterOfferPrice>` : ''}
+</RespondToBestOfferRequest>`
+    : `<?xml version="1.0" encoding="utf-8"?>
+<RespondToBestOfferRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <RequesterCredentials>
+    <eBayAuthToken>${ebayToken}</eBayAuthToken>
+  </RequesterCredentials>
+  <ItemID>${itemId}</ItemID>
+  <BestOfferID>${bestOfferId}</BestOfferID>
+  <Action>${actionValue}</Action>
+  ${counterPrice ? `<CounterOfferPrice currencyID="USD">${counterPrice.toFixed(2)}</CounterOfferPrice>` : ''}
+</RespondToBestOfferRequest>`
+
+  try {
+    const response = await fetch(getEbayEndpoint(), {
+      method: 'POST',
+      headers: buildEbayHeaders('RespondToBestOffer', accessToken),
+      body: requestBody,
+    })
+
+    const responseText = await response.text()
+    
+    if (responseText.includes('<Ack>Success</Ack>') || responseText.includes('<Ack>Warning</Ack>')) {
+      return { success: true }
+    } else {
+      const errorMatch = responseText.match(/<ShortMessage>([^<]+)<\/ShortMessage>/)
+      return { 
+        success: false, 
+        error: errorMatch ? errorMatch[1] : 'Unknown eBay API error'
+      }
+    }
+  } catch (error) {
+    return { 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Network error' 
+    }
+  }
+}

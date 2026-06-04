@@ -2,11 +2,13 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { findShopifyProductBySku } from '@/app/actions/shopify'
-import { getEbayInventory, getItemsWithActiveOffers } from '@/app/actions/ebay'
+import { getEbayInventory, getItemsWithActiveOffers, getEbayOffers, respondToOffer, type EbayOffer } from '@/app/actions/ebay'
+import { getAuditLogsForItems, type AuditLog } from '@/app/actions/rules'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Loader2, Package, Clock, RefreshCw, Star, Zap, PlayCircle, Bell } from 'lucide-react'
+import { Loader2, Package, Clock, RefreshCw, Star, Zap, PlayCircle, Bell, Check, X, ArrowRight, DollarSign } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { format } from 'date-fns'
 import {
   Table,
@@ -28,6 +30,18 @@ interface MatchedProduct {
   ebayPrice: number
   ebayTitle: string
   matchedAt: string // When the match was discovered
+  activeOffer?: {
+    offerId: string
+    offerPrice: number
+    buyerUserId: string
+    status: string
+    expirationTime: string
+  }
+  lastAction?: {
+    decision: string
+    counterPrice?: number
+    createdAt: string
+  }
   shopifyProduct: {
     id: string
     title: string
@@ -94,6 +108,10 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [newMatchesFound, setNewMatchesFound] = useState<MatchedProduct[]>([])
   const [recentMatchesLimit, setRecentMatchesLimit] = useState(10)
   const [itemIdsWithOffers, setItemIdsWithOffers] = useState<Set<string>>(new Set())
+  const [allOffers, setAllOffers] = useState<EbayOffer[]>([])
+  const [auditLogs, setAuditLogs] = useState<Map<string, AuditLog>>(new Map())
+  const [actionInProgress, setActionInProgress] = useState<string | null>(null)
+  const [counterPrices, setCounterPrices] = useState<Map<string, string>>(new Map())
   const previousSkusRef = useRef<Set<string>>(new Set())
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null)
   
@@ -106,14 +124,20 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     setError(null)
     
     try {
-      // Fetch item IDs with active offers in parallel with eBay inventory
-      const [ebayResult, offersResult] = await Promise.all([
+      // Fetch item IDs with active offers, all offers, and eBay inventory in parallel
+      const [ebayResult, offersResult, allOffersResult] = await Promise.all([
         getEbayInventory(1, 100),
-        getItemsWithActiveOffers()
+        getItemsWithActiveOffers(),
+        getEbayOffers()
       ])
       
       if (!ebayResult.success || !ebayResult.items) {
         throw new Error(ebayResult.error || 'Failed to fetch eBay inventory')
+      }
+      
+      // Store all offers for display
+      if (allOffersResult.success) {
+        setAllOffers(allOffersResult.offers)
       }
       
       // Update item IDs with active offers
@@ -228,12 +252,18 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       
       try {
         // Fetch both inventory and active offers
-        const [ebayResult, offersResult] = await Promise.all([
+        const [ebayResult, offersResult, allOffersResult] = await Promise.all([
           getEbayInventory(1, 100),
-          getItemsWithActiveOffers()
+          getItemsWithActiveOffers(),
+          getEbayOffers()
         ])
         
         if (!ebayResult.success || !ebayResult.items) return
+        
+        // Update all offers for display
+        if (allOffersResult.success) {
+          setAllOffers(allOffersResult.offers)
+        }
         
         // Update active offers set
         if (offersResult.success && offersResult.itemIds) {
@@ -336,7 +366,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
 
   const mostRecentMatch = matchedProducts[0]
   
-  // Filter to only show today's matches
+  // Filter to only show today's matches with active bids
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const todaysMatches = matchedProducts.filter(m => {
@@ -345,9 +375,45 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     return matchDate.getTime() >= today.getTime()
   })
   
-  // Show today's matches (all of them, not filtered by offers)
-  const recentMatches = todaysMatches.slice(0, recentMatchesLimit)
-  const hasMoreRecentMatches = recentMatchesLimit < todaysMatches.length
+  // Get active offers (pending status)
+  const activeOffersByItem = new Map<string, EbayOffer>()
+  allOffers.forEach(offer => {
+    if (offer.offerStatus === 'Pending' || offer.offerStatus === 'Active' || offer.offerStatus === '' || !offer.offerStatus) {
+      if (!activeOffersByItem.has(offer.itemId)) {
+        activeOffersByItem.set(offer.itemId, offer)
+      }
+    }
+  })
+  
+  // Filter to only matches with active bids that need action
+  const matchesWithActiveBids = todaysMatches.filter(m => activeOffersByItem.has(m.ebayItemId))
+  const recentMatches = matchesWithActiveBids.slice(0, recentMatchesLimit)
+  const hasMoreRecentMatches = recentMatchesLimit < matchesWithActiveBids.length
+  
+  // Handler for responding to offers
+  const handleOfferAction = async (
+    itemId: string, 
+    offerId: string, 
+    action: 'Accept' | 'Decline' | 'Counter',
+    counterPrice?: number
+  ) => {
+    setActionInProgress(offerId)
+    try {
+      const result = await respondToOffer(offerId, itemId, action, counterPrice)
+      if (result.success) {
+        // Remove the offer from active offers
+        setAllOffers(prev => prev.filter(o => o.offerId !== offerId))
+        // Refresh data
+        fetchMatches()
+      } else {
+        setError(result.error || 'Failed to respond to offer')
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to respond to offer')
+    } finally {
+      setActionInProgress(null)
+    }
+  }
 
   return (
     <div>
@@ -459,93 +525,177 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         </Card>
       )}
       
-      {/* Today's Matches - Real-time */}
-      {todaysMatches.length > 0 ? (
-        <Card className="mb-6 border-green-200 bg-green-50/50 dark:border-green-900 dark:bg-green-950/20">
+      {/* Today's Matches with Active Bids - Real-time */}
+      {matchesWithActiveBids.length > 0 ? (
+        <Card className="mb-6 border-orange-200 bg-orange-50/50 dark:border-orange-900 dark:bg-orange-950/20">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-3">
-              <Zap className="h-4 w-4 text-green-600" />
-              <span className="text-sm font-semibold text-green-700 dark:text-green-400">Today&apos;s Matches</span>
-              <Badge variant="secondary" className="text-xs">{recentMatches.length} of {todaysMatches.length} today</Badge>
+              <DollarSign className="h-4 w-4 text-orange-600" />
+              <span className="text-sm font-semibold text-orange-700 dark:text-orange-400">Active Bids Requiring Action</span>
+              <Badge variant="secondary" className="text-xs">{matchesWithActiveBids.length} pending</Badge>
             </div>
-            <div className="space-y-3">
-              {recentMatches.map((match, index) => (
+            <div className="space-y-4">
+              {recentMatches.map((match, index) => {
+                const offer = activeOffersByItem.get(match.ebayItemId)
+                const currentCounterPrice = counterPrices.get(offer?.offerId || '') || ''
+                
+                return (
                 <div 
                   key={match.ebaySku} 
-                  className={`flex gap-3 items-center ${index > 0 ? 'pt-3 border-t border-green-200/50 dark:border-green-800/50' : ''}`}
-              >
-                {match.shopifyProduct.imageUrl ? (
-                  <img
-                    src={match.shopifyProduct.imageUrl}
-                    alt={match.shopifyProduct.title}
-                    loading="lazy"
-                    className="w-14 h-14 object-cover rounded-lg border shrink-0"
-                  />
-                ) : (
-                  <div className="w-14 h-14 bg-muted rounded-lg flex items-center justify-center border shrink-0">
-                    <Package className="h-6 w-6 text-muted-foreground" />
-                  </div>
-                )}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-medium text-sm truncate" title={match.shopifyProduct.title}>
-                      {match.shopifyProduct.title}
-                    </h3>
-                    {match.shopifyProduct.status === 'ACTIVE' ? (
-                      <Badge className="bg-green-500 text-white text-[10px] px-1.5 py-0">Active</Badge>
+                  className={`p-3 rounded-lg bg-white/50 dark:bg-black/20 ${index > 0 ? 'mt-3' : ''}`}
+                >
+                  <div className="flex gap-3">
+                    {match.shopifyProduct.imageUrl ? (
+                      <img
+                        src={match.shopifyProduct.imageUrl}
+                        alt={match.shopifyProduct.title}
+                        loading="lazy"
+                        className="w-16 h-16 object-cover rounded-lg border shrink-0"
+                      />
                     ) : (
-                      <Badge variant="secondary" className="text-[10px] px-1.5 py-0">{match.shopifyProduct.status}</Badge>
+                      <div className="w-16 h-16 bg-muted rounded-lg flex items-center justify-center border shrink-0">
+                        <Package className="h-6 w-6 text-muted-foreground" />
+                      </div>
                     )}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-medium text-sm truncate" title={match.shopifyProduct.title}>
+                          {match.shopifyProduct.title}
+                        </h3>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 mt-1">
+                        <code className="text-[10px] bg-muted px-1.5 py-0.5 rounded font-mono">
+                          {match.ebaySku}
+                        </code>
+                        <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                          <Clock className="h-2.5 w-2.5" />
+                          {format(new Date(match.matchedAt), 'h:mm a')}
+                        </span>
+                      </div>
+                      
+                      {/* Pricing Info */}
+                      <div className="flex flex-wrap gap-3 mt-2 text-xs">
+                        <span>
+                          <span className="text-muted-foreground">List:</span>{' '}
+                          <span className="font-semibold">${match.ebayPrice.toFixed(2)}</span>
+                        </span>
+                        <span>
+                          <span className="text-muted-foreground">Cost:</span>{' '}
+                          <span className="font-semibold">{match.shopifyProduct.cost !== null ? `$${match.shopifyProduct.cost.toFixed(2)}` : '-'}</span>
+                        </span>
+                        {offer && (
+                          <span className="text-orange-700 dark:text-orange-400 font-semibold">
+                            Bid: ${offer.offerPrice.toFixed(2)}
+                            {match.shopifyProduct.cost !== null && (
+                              <span className="ml-1 text-[10px]">
+                                ({((offer.offerPrice - match.shopifyProduct.cost) / offer.offerPrice * 100).toFixed(0)}% margin)
+                              </span>
+                            )}
+                          </span>
+                        )}
+                      </div>
+                      
+                      {/* Buyer Info */}
+                      {offer && (
+                        <div className="text-[10px] text-muted-foreground mt-1">
+                          From: {offer.buyerUserId || 'Unknown buyer'}
+                          {offer.expirationTime && (
+                            <span className="ml-2">
+                              Expires: {format(new Date(offer.expirationTime), 'MMM d, h:mm a')}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 mt-1">
-                    <code className="text-[10px] bg-muted px-1.5 py-0.5 rounded font-mono">
-                      {match.ebaySku}
-                    </code>
-                    <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                      <Clock className="h-2.5 w-2.5" />
-                      Matched {format(new Date(match.matchedAt), 'h:mm a')}
-                    </span>
-                  </div>
-                  <div className="flex gap-3 mt-1 text-xs">
-                    <span>
-                      <span className="text-muted-foreground">eBay:</span>{' '}
-                      <span className="font-semibold">${match.ebayPrice.toFixed(2)}</span>
-                    </span>
-                    <span>
-                      <span className="text-muted-foreground">Shopify:</span>{' '}
-                      <span className="font-semibold">${match.shopifyProduct.price.toFixed(2)}</span>
-                    </span>
-                    <span>
-                      <span className="text-muted-foreground">Cost:</span>{' '}
-                      <span className="font-semibold">{match.shopifyProduct.cost !== null ? `$${match.shopifyProduct.cost.toFixed(2)}` : '-'}</span>
-                    </span>
-                  </div>
+                  
+                  {/* Action Buttons */}
+                  {offer && (
+                    <div className="flex items-center gap-2 mt-3 pt-3 border-t border-orange-200/50 dark:border-orange-800/50">
+                      <Button
+                        size="sm"
+                        variant="default"
+                        className="bg-green-600 hover:bg-green-700 text-white text-xs"
+                        onClick={() => handleOfferAction(match.ebayItemId, offer.offerId, 'Accept')}
+                        disabled={actionInProgress === offer.offerId}
+                      >
+                        {actionInProgress === offer.offerId ? (
+                          <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                        ) : (
+                          <Check className="h-3 w-3 mr-1" />
+                        )}
+                        Accept
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="text-xs"
+                        onClick={() => handleOfferAction(match.ebayItemId, offer.offerId, 'Decline')}
+                        disabled={actionInProgress === offer.offerId}
+                      >
+                        {actionInProgress === offer.offerId ? (
+                          <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                        ) : (
+                          <X className="h-3 w-3 mr-1" />
+                        )}
+                        Decline
+                      </Button>
+                      <div className="flex items-center gap-1 ml-2">
+                        <Input
+                          type="number"
+                          step="0.01"
+                          placeholder="Counter $"
+                          value={currentCounterPrice}
+                          onChange={(e) => setCounterPrices(prev => new Map(prev).set(offer.offerId, e.target.value))}
+                          className="w-24 h-8 text-xs"
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-xs"
+                          onClick={() => {
+                            const price = parseFloat(currentCounterPrice)
+                            if (!isNaN(price) && price > 0) {
+                              handleOfferAction(match.ebayItemId, offer.offerId, 'Counter', price)
+                            }
+                          }}
+                          disabled={actionInProgress === offer.offerId || !currentCounterPrice}
+                        >
+                          {actionInProgress === offer.offerId ? (
+                            <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                          ) : (
+                            <ArrowRight className="h-3 w-3 mr-1" />
+                          )}
+                          Counter
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
-          </div>
-          {/* Load More / Show All */}
-          {hasMoreRecentMatches && (
-            <div className="flex justify-center gap-2 mt-4 pt-3 border-t border-green-200/50 dark:border-green-800/50">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setRecentMatchesLimit(prev => prev + 10)}
-                className="text-xs text-green-700 hover:text-green-900 dark:text-green-400"
-              >
-                Load More ({Math.min(10, todaysMatches.length - recentMatchesLimit)} more)
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setRecentMatchesLimit(todaysMatches.length)}
-                className="text-xs text-green-700 hover:text-green-900 dark:text-green-400"
-              >
-                Show All ({todaysMatches.length - recentMatchesLimit} remaining)
-              </Button>
+              )})}
             </div>
-          )}
-          {recentMatchesLimit > 10 && (
+            {/* Load More / Show All */}
+            {hasMoreRecentMatches && (
+              <div className="flex justify-center gap-2 mt-4 pt-3 border-t border-orange-200/50 dark:border-orange-800/50">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setRecentMatchesLimit(prev => prev + 10)}
+                  className="text-xs text-orange-700 hover:text-orange-900 dark:text-orange-400"
+                >
+                  Load More ({Math.min(10, matchesWithActiveBids.length - recentMatchesLimit)} more)
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setRecentMatchesLimit(matchesWithActiveBids.length)}
+                  className="text-xs text-orange-700 hover:text-orange-900 dark:text-orange-400"
+                >
+                  Show All ({matchesWithActiveBids.length - recentMatchesLimit} remaining)
+                </Button>
+              </div>
+            )}
+            {recentMatchesLimit > 10 && (
             <div className="flex justify-center mt-2">
               <Button
                 variant="ghost"
@@ -562,9 +712,12 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       ) : (
         <Card className="mb-6 border-muted">
           <CardContent className="p-4 text-center text-muted-foreground">
-            <Zap className="h-6 w-6 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">No matches found today yet</p>
-            <p className="text-xs mt-1">Items will appear here in real-time as SKU matches are discovered</p>
+            <DollarSign className="h-6 w-6 mx-auto mb-2 opacity-50" />
+            <p className="text-sm">No active bids requiring action</p>
+            <p className="text-xs mt-1">When buyers submit Best Offers on your matched items, they will appear here for quick action</p>
+            {todaysMatches.length > 0 && (
+              <p className="text-xs mt-2 text-green-600">{todaysMatches.length} matched items today (no pending offers)</p>
+            )}
           </CardContent>
         </Card>
       )}
