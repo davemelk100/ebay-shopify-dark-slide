@@ -248,13 +248,19 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             variant={notificationsEnabled ? "default" : "outline"}
             size="sm"
             onClick={toggleNotifications}
-            className="text-xs"
+            className={`text-xs ${notificationsEnabled ? 'bg-green-600 hover:bg-green-700' : ''}`}
             title={notificationsEnabled ? 'Click to disable notifications' : 'Click to enable notifications'}
           >
             {notificationsEnabled ? (
-              <Bell className="h-3 w-3" />
+              <>
+                <Bell className="h-3 w-3 mr-1" />
+                <span>On</span>
+              </>
             ) : (
-              <BellOff className="h-3 w-3" />
+              <>
+                <BellOff className="h-3 w-3 mr-1" />
+                <span>Off</span>
+              </>
             )}
           </Button>
           <Button
