@@ -28,6 +28,7 @@ interface MatchedProduct {
   ebayItemId: string
   ebayPrice: number
   ebayTitle: string
+  matchedAt: string // When the match was discovered
   shopifyProduct: {
     id: string
     title: string
@@ -152,6 +153,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
               ebayItemId: ebayData.itemId,
               ebayPrice: ebayData.price,
               ebayTitle: ebayData.title,
+              matchedAt: new Date().toISOString(),
               shopifyProduct: {
                 id: result.product.id,
                 title: result.product.title,
@@ -169,7 +171,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             // Update UI incrementally as matches are found
             if (matches.length === 1 || matches.length % 5 === 0) {
               const sorted = [...matches].sort((a, b) => 
-                new Date(b.shopifyProduct.createdAt).getTime() - new Date(a.shopifyProduct.createdAt).getTime()
+                new Date(b.matchedAt).getTime() - new Date(a.matchedAt).getTime()
               )
               setMatchedProducts(sorted)
               onMatchCountChange?.(sorted.length)
@@ -178,24 +180,10 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         })
       }
       
-      // Final sort
+      // Final sort by matchedAt (most recent first)
       matches.sort((a, b) => 
-        new Date(b.shopifyProduct.createdAt).getTime() - new Date(a.shopifyProduct.createdAt).getTime()
+        new Date(b.matchedAt).getTime() - new Date(a.matchedAt).getTime()
       )
-      
-      // Debug: Log matches and their dates
-      console.log('[v0] Total matches found:', matches.length)
-      if (matches.length > 0) {
-        const juneMatches = matches.filter(m => {
-          const date = new Date(m.shopifyProduct.createdAt)
-          return date.getMonth() === 5 && date.getFullYear() === 2026 // June = month 5
-        })
-        console.log('[v0] June 2026 matches:', juneMatches.length)
-        console.log('[v0] Most recent 5 matches:')
-        matches.slice(0, 5).forEach((m, i) => {
-          console.log(`[v0]   ${i + 1}. SKU: ${m.ebaySku}, Created: ${m.shopifyProduct.createdAt}, Title: ${m.shopifyProduct.title.slice(0, 50)}...`)
-        })
-      }
       
       setMatchedProducts(matches)
       setLastUpdated(new Date())
@@ -258,6 +246,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
               ebayItemId: item.itemId,
               ebayPrice: item.currentPrice,
               ebayTitle: item.title,
+              matchedAt: new Date().toISOString(),
               shopifyProduct: {
                 id: result.product.id,
                 title: result.product.title,
@@ -278,11 +267,10 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         }
         
         if (newMatches.length > 0) {
-          console.log('[v0] Polling found', newMatches.length, 'new matches')
           setNewMatchesFound(prev => [...newMatches, ...prev])
           setMatchedProducts(prev => {
             const updated = [...newMatches, ...prev].sort((a, b) => 
-              new Date(b.shopifyProduct.createdAt).getTime() - new Date(a.shopifyProduct.createdAt).getTime()
+              new Date(b.matchedAt).getTime() - new Date(a.matchedAt).getTime()
             )
             saveToStorage(updated, new Date())
             onMatchCountChange?.(updated.length)
@@ -339,8 +327,17 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
 
   const mostRecentMatch = matchedProducts[0]
   
-  // Filter to only items that have received offers
-  const matchesWithOffers = matchedProducts.filter(m => itemIdsWithOffers.has(m.ebayItemId))
+  // Filter to only show today's matches
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const todaysMatches = matchedProducts.filter(m => {
+    const matchDate = new Date(m.matchedAt)
+    matchDate.setHours(0, 0, 0, 0)
+    return matchDate.getTime() >= today.getTime()
+  })
+  
+  // Filter today's matches to only items that have received offers
+  const matchesWithOffers = todaysMatches.filter(m => itemIdsWithOffers.has(m.ebayItemId))
   const recentMatches = matchesWithOffers.slice(0, recentMatchesLimit)
   const hasMoreRecentMatches = recentMatchesLimit < matchesWithOffers.length
 
@@ -454,20 +451,20 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         </Card>
       )}
       
-      {/* Recent Matches with Offers */}
+      {/* Today's Matches with Offers - Real-time */}
       {matchesWithOffers.length > 0 ? (
-        <Card className="mb-6 border-blue-200 bg-blue-50/50 dark:border-blue-900 dark:bg-blue-950/20">
+        <Card className="mb-6 border-green-200 bg-green-50/50 dark:border-green-900 dark:bg-green-950/20">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-3">
-              <Star className="h-4 w-4 text-blue-600" />
-              <span className="text-sm font-semibold text-blue-700 dark:text-blue-400">Matches with Offers</span>
-              <Badge variant="secondary" className="text-xs">{recentMatches.length} of {matchesWithOffers.length}</Badge>
+              <Zap className="h-4 w-4 text-green-600" />
+              <span className="text-sm font-semibold text-green-700 dark:text-green-400">Today&apos;s Matches with Offers</span>
+              <Badge variant="secondary" className="text-xs">{recentMatches.length} of {matchesWithOffers.length} today</Badge>
             </div>
             <div className="space-y-3">
               {recentMatches.map((match, index) => (
                 <div 
                   key={match.ebaySku} 
-                  className={`flex gap-3 items-center ${index > 0 ? 'pt-3 border-t border-blue-200/50 dark:border-blue-800/50' : ''}`}
+                  className={`flex gap-3 items-center ${index > 0 ? 'pt-3 border-t border-green-200/50 dark:border-green-800/50' : ''}`}
               >
                 {match.shopifyProduct.imageUrl ? (
                   <img
@@ -498,7 +495,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                     </code>
                     <span className="text-[10px] text-muted-foreground flex items-center gap-1">
                       <Clock className="h-2.5 w-2.5" />
-                      {format(new Date(match.shopifyProduct.createdAt), 'MMM d, yyyy')}
+                      Matched {format(new Date(match.matchedAt), 'h:mm a')}
                     </span>
                   </div>
                   <div className="flex gap-3 mt-1 text-xs">
@@ -521,12 +518,12 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           </div>
           {/* Load More / Show All */}
           {hasMoreRecentMatches && (
-            <div className="flex justify-center gap-2 mt-4 pt-3 border-t border-blue-200/50 dark:border-blue-800/50">
+            <div className="flex justify-center gap-2 mt-4 pt-3 border-t border-green-200/50 dark:border-green-800/50">
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => setRecentMatchesLimit(prev => prev + 10)}
-                className="text-xs text-blue-700 hover:text-blue-900 dark:text-blue-400"
+                className="text-xs text-green-700 hover:text-green-900 dark:text-green-400"
               >
                 Load More ({Math.min(10, matchesWithOffers.length - recentMatchesLimit)} more)
               </Button>
@@ -534,7 +531,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                 variant="ghost"
                 size="sm"
                 onClick={() => setRecentMatchesLimit(matchesWithOffers.length)}
-                className="text-xs text-blue-700 hover:text-blue-900 dark:text-blue-400"
+                className="text-xs text-green-700 hover:text-green-900 dark:text-green-400"
               >
                 Show All ({matchesWithOffers.length - recentMatchesLimit} remaining)
               </Button>
@@ -557,9 +554,9 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       ) : (
         <Card className="mb-6 border-muted">
           <CardContent className="p-4 text-center text-muted-foreground">
-            <Star className="h-6 w-6 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">No matches with offers yet</p>
-            <p className="text-xs mt-1">Items will appear here when they receive Best Offers on eBay</p>
+            <Zap className="h-6 w-6 mx-auto mb-2 opacity-50" />
+            <p className="text-sm">No matches with offers today yet</p>
+            <p className="text-xs mt-1">Items will appear here in real-time when they receive Best Offers on eBay today</p>
           </CardContent>
         </Card>
       )}
