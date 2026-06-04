@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, getEbaySales, respondToOffer, type EbayOffer, type EbaySale } from '@/app/actions/ebay'
+import { sendBidNotificationEmail } from '@/app/actions/email'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader2, RefreshCw, Check, X, ArrowRight, DollarSign, ShoppingCart, Bell, BellOff } from 'lucide-react'
@@ -117,9 +118,25 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             offer => !previousOfferIdsRef.current.has(offer.offerId)
           )
           
-          // Show notifications for new offers
-          if (notificationsEnabled && newOffers.length > 0) {
-            newOffers.forEach(offer => showBidNotification(offer))
+          // Show notifications and send emails for new offers
+          if (newOffers.length > 0) {
+            for (const offer of newOffers) {
+              // Browser notification (if enabled)
+              if (notificationsEnabled) {
+                showBidNotification(offer)
+              }
+              
+              // Email notification (always send)
+              sendBidNotificationEmail({
+                itemTitle: offer.itemTitle || 'Unknown Item',
+                itemId: offer.itemId,
+                bidPrice: offer.offerPrice,
+                bidderUserId: offer.buyerUserId,
+                bidCount: offer.bidCount,
+                offerType: offer.offerType,
+                expirationTime: offer.expirationTime,
+              })
+            }
           }
           
           // Update the previous offer IDs
