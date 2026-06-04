@@ -840,3 +840,102 @@ export async function getEbaySales(): Promise<EbaySalesResponse> {
     }
   }
 }
+
+// Get details for a specific eBay item by ID
+export async function getEbayItemDetails(itemId: string): Promise<{
+  success: boolean
+  item?: EbayListing
+  error?: string
+}> {
+  try {
+    const accessToken = await getValidAccessToken()
+    const authToken = process.env.EBAY_AUTH_TOKEN
+    
+    if (!accessToken && !authToken) {
+      return { success: false, error: 'No eBay credentials configured' }
+    }
+    
+    const useOAuth = accessToken && (!authToken || isOAuthToken(authToken))
+    const tokenToUse = useOAuth ? accessToken : authToken
+    
+    const requestBody = `<?xml version="1.0" encoding="utf-8"?>
+<GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  ${useOAuth ? '' : `<RequesterCredentials><eBayAuthToken>${tokenToUse}</eBayAuthToken></RequesterCredentials>`}
+  <ItemID>${itemId}</ItemID>
+  <DetailLevel>ReturnAll</DetailLevel>
+  <IncludeItemSpecifics>true</IncludeItemSpecifics>
+</GetItemRequest>`
+    
+    const response = await fetch(getEbayEndpoint(), {
+      method: 'POST',
+      headers: buildEbayHeaders('GetItem', useOAuth ? accessToken! : undefined),
+      body: requestBody,
+    })
+    
+    const text = await response.text()
+    
+    const ack = extractTagValue(text, 'Ack')
+    if (ack !== 'Success' && ack !== 'Warning') {
+      const errorMsg = extractTagValue(text, 'ShortMessage') || 'Unknown error'
+      return { success: false, error: errorMsg }
+    }
+    
+    // Parse the item from response
+    const itemMatch = text.match(/<Item>([\s\S]*?)<\/Item>/i)
+    if (!itemMatch) {
+      return { success: false, error: 'Item not found in response' }
+    }
+    
+    const itemXml = itemMatch[1]
+    
+    const getVal = (tag: string) => {
+      const r = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i')
+      const m = itemXml.match(r)
+      return m ? m[1].trim() : ''
+    }
+    
+    const getNestedVal = (parent: string, child: string) => {
+      const parentRegex = new RegExp(`<${parent}[^>]*>([\\s\\S]*?)</${parent}>`, 'i')
+      const parentMatch = itemXml.match(parentRegex)
+      if (!parentMatch) return ''
+      const childRegex = new RegExp(`<${child}[^>]*>([^<]*)</${child}>`, 'i')
+      const childMatch = parentMatch[1].match(childRegex)
+      return childMatch ? childMatch[1].trim() : ''
+    }
+    
+    let pictureUrl: string | null = null
+    const picMatch = itemXml.match(/<PictureDetails>[\s\S]*?<GalleryURL>([^<]+)<\/GalleryURL>/i)
+    if (picMatch) {
+      pictureUrl = picMatch[1]
+    } else {
+      const picMatch2 = itemXml.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
+      if (picMatch2) pictureUrl = picMatch2[1]
+    }
+    
+    const item: EbayListing = {
+      itemId: getVal('ItemID'),
+      title: getVal('Title'),
+      sku: getVal('SKU') || null,
+      currentPrice: parseFloat(getNestedVal('SellingStatus', 'CurrentPrice') || getNestedVal('BuyItNowPrice', '') || '0'),
+      currency: 'USD',
+      quantity: parseInt(getVal('Quantity') || '1', 10),
+      quantitySold: parseInt(getVal('QuantitySold') || '0', 10),
+      listingType: getVal('ListingType'),
+      bestOfferEnabled: getVal('BestOfferEnabled')?.toLowerCase() === 'true',
+      pictureUrl,
+      viewItemUrl: `https://www.ebay.com/itm/${getVal('ItemID')}`,
+      watchCount: parseInt(getVal('WatchCount') || '0', 10),
+      startTime: getNestedVal('ListingDetails', 'StartTime') || getVal('StartTime'),
+      endTime: getNestedVal('ListingDetails', 'EndTime') || getVal('EndTime'),
+      listingStatus: getNestedVal('SellingStatus', 'ListingStatus') || 'Active',
+    }
+    
+    return { success: true, item }
+    
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Network error fetching item'
+    }
+  }
+}

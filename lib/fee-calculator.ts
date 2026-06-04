@@ -80,16 +80,34 @@ export interface EvaluationResult {
   decision: 'accept' | 'decline' | 'counter' | 'no_match'
   counterPrice?: number
   feeBreakdown: FeeBreakdown
+  marginInfo?: {
+    cost: number
+    profit: number
+    marginPercent: number
+  }
 }
 
 export function evaluateOffer(
   offerGross: number,
   binGross: number,
   rules: Rule[],
-  feeProfile: FeeProfile
+  feeProfile: FeeProfile,
+  shopifyCost?: number | null
 ): EvaluationResult {
   const feeBreakdown = calculateFees(offerGross, feeProfile)
   const binFeeBreakdown = calculateFees(binGross, feeProfile)
+
+  // Calculate margin info if cost is available
+  let marginInfo: EvaluationResult['marginInfo'] | undefined
+  if (shopifyCost && shopifyCost > 0) {
+    const profit = feeBreakdown.estimatedNet - shopifyCost
+    const marginPercent = (profit / shopifyCost) * 100
+    marginInfo = {
+      cost: shopifyCost,
+      profit: Math.round(profit * 100) / 100,
+      marginPercent: Math.round(marginPercent * 100) / 100,
+    }
+  }
 
   // Sort rules by priority (lower number = higher priority)
   const sortedRules = [...rules]
@@ -116,6 +134,16 @@ export function evaluateOffer(
         break
       case 'net_floor':
         testValue = feeBreakdown.estimatedNet
+        break
+      case 'margin_percent':
+        // Skip this rule if no cost data available
+        if (!marginInfo) continue
+        testValue = marginInfo.marginPercent
+        break
+      case 'min_profit':
+        // Skip this rule if no cost data available
+        if (!marginInfo) continue
+        testValue = marginInfo.profit
         break
       default:
         continue
@@ -146,6 +174,7 @@ export function evaluateOffer(
         matchedRule: rule,
         decision: rule.actionType as 'accept' | 'decline' | 'counter',
         feeBreakdown,
+        marginInfo,
       }
 
       // Calculate counter price if action is counter
@@ -177,5 +206,6 @@ export function evaluateOffer(
     matchedRule: null,
     decision: 'no_match',
     feeBreakdown,
+    marginInfo,
   }
 }

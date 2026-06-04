@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { rules, feeProfiles, auditLog, rulesetVersions } from '@/lib/db/schema'
 import { eq, desc, and } from 'drizzle-orm'
 import { evaluateOffer } from '@/lib/fee-calculator'
+import { findShopifyProductBySku } from '@/app/actions/shopify'
+import { getEbayItemDetails } from '@/app/actions/ebay'
 
 // eBay Platform Notifications endpoint
 // This handles incoming SOAP/XML notifications for Best Offers
@@ -209,12 +211,30 @@ export async function POST(request: NextRequest) {
       trsFvfDiscount: string
     }
 
-    // Evaluate the offer against rules
+    // Try to get Shopify cost for this item's SKU
+    let shopifyCost: number | null = null
+    try {
+      // First get the eBay item details to find the SKU
+      const ebayItem = await getEbayItemDetails(notification.itemId)
+      if (ebayItem.success && ebayItem.item?.sku) {
+        // Look up the Shopify product by SKU
+        const shopifyResult = await findShopifyProductBySku(ebayItem.item.sku)
+        if (shopifyResult.success && shopifyResult.product) {
+          const variant = shopifyResult.product.variants.find(v => v.sku === ebayItem.item?.sku)
+          shopifyCost = variant?.cost ?? null
+        }
+      }
+    } catch {
+      // Silently continue without cost data if lookup fails
+    }
+
+    // Evaluate the offer against rules (now with optional Shopify cost)
     const result = evaluateOffer(
       notification.offerPrice,
       notification.binPrice,
       storedRules,
-      storedFeeProfile
+      storedFeeProfile,
+      shopifyCost
     )
 
     // Check if we're in dry run mode

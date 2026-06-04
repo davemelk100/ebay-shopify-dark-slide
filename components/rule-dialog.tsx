@@ -131,6 +131,8 @@ export function RuleDialog({
                   <SelectItem value="net_percent">Net % of BIN</SelectItem>
                   <SelectItem value="gross_floor">Gross Amount</SelectItem>
                   <SelectItem value="net_floor">Net Amount</SelectItem>
+                  <SelectItem value="margin_percent">Margin % (requires Shopify cost)</SelectItem>
+                  <SelectItem value="min_profit">Min Profit $ (requires Shopify cost)</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -157,7 +159,11 @@ export function RuleDialog({
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              {conditionType.includes('percent')
+              {conditionType === 'margin_percent'
+                ? 'Enter margin % (e.g., 20 means offer must yield 20% profit over cost)'
+                : conditionType === 'min_profit'
+                ? 'Enter minimum profit in dollars after cost and fees'
+                : conditionType.includes('percent')
                 ? 'Enter percentage (e.g., 95 for 95%)'
                 : 'Enter dollar amount'}
             </p>

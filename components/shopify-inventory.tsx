@@ -19,6 +19,7 @@ import { format } from 'date-fns'
 export function ShopifyInventory() {
   const [products, setProducts] = useState<ShopifyProduct[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pageInfo, setPageInfo] = useState<{
     hasNextPage: boolean
@@ -26,15 +27,23 @@ export function ShopifyInventory() {
     endCursor?: string
   } | null>(null)
 
-  async function fetchProducts(after?: string) {
-    setLoading(true)
+  async function fetchProducts(after?: string, append = false) {
+    if (append) {
+      setLoadingMore(true)
+    } else {
+      setLoading(true)
+    }
     setError(null)
     
     try {
-      const result = await getShopifyProducts(25, after)
+      const result = await getShopifyProducts(20, after)
       
       if (result.success) {
-        setProducts(result.products)
+        if (append) {
+          setProducts(prev => [...prev, ...result.products])
+        } else {
+          setProducts(result.products)
+        }
         setPageInfo(result.pageInfo || null)
       } else {
         setError(result.error || 'Failed to fetch products')
@@ -43,6 +52,7 @@ export function ShopifyInventory() {
       setError(err instanceof Error ? err.message : 'An error occurred')
     } finally {
       setLoading(false)
+      setLoadingMore(false)
     }
   }
 
@@ -194,6 +204,7 @@ export function ShopifyInventory() {
                           <img
                             src={product.imageUrl}
                             alt={product.imageAlt || product.title}
+                            loading="lazy"
                             className="w-12 h-12 object-cover rounded-md"
                           />
                         ) : (
@@ -267,19 +278,21 @@ export function ShopifyInventory() {
                 Showing {products.length} products
               </p>
               <div className="flex gap-2">
-                {pageInfo?.hasPreviousPage && (
-                  <Button variant="outline" size="sm" disabled={loading}>
-                    Previous
-                  </Button>
-                )}
                 {pageInfo?.hasNextPage && (
                   <Button 
                     variant="outline" 
                     size="sm" 
-                    disabled={loading}
-                    onClick={() => fetchProducts(pageInfo.endCursor)}
+                    disabled={loading || loadingMore}
+                    onClick={() => fetchProducts(pageInfo.endCursor, true)}
                   >
-                    Next
+                    {loadingMore ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Loading...
+                      </>
+                    ) : (
+                      'Load More'
+                    )}
                   </Button>
                 )}
               </div>
