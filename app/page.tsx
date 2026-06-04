@@ -11,6 +11,7 @@ import { AuditHistory } from '@/components/audit-history'
 import { PublishControl } from '@/components/publish-control'
 import { DashboardHeader } from '@/components/dashboard-header'
 import { EbayAccordion } from '@/components/ebay-accordion'
+import { ShopifyInventory } from '@/components/shopify-inventory'
 import { SkuMatches } from '@/components/sku-matches'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getAuditLogs, exportAuditLogs } from '@/app/actions/rules'
@@ -53,8 +54,9 @@ export default async function DashboardPage() {
             </div>
             <div className="flex flex-col gap-1">
               <span className="text-xs text-muted-foreground">Inventory</span>
-              <TabsList className="grid grid-cols-2">
+              <TabsList className="grid grid-cols-3">
                 <TabsTrigger value="ebay">eBay</TabsTrigger>
+                <TabsTrigger value="shopify">Shopify</TabsTrigger>
                 <TabsTrigger value="matches">Matches</TabsTrigger>
               </TabsList>
             </div>
@@ -89,6 +91,10 @@ export default async function DashboardPage() {
 
           <TabsContent value="ebay">
             <EbayAccordion />
+          </TabsContent>
+
+          <TabsContent value="shopify">
+            <ShopifyInventory />
           </TabsContent>
 
           <TabsContent value="matches">
