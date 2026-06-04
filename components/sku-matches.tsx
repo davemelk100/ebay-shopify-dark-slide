@@ -1,36 +1,15 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { getEbayInventory, getEbayOffers, respondToOffer, type EbayOffer } from '@/app/actions/ebay'
-import { findShopifyProductBySku } from '@/app/actions/shopify'
+import { getEbayOffers, respondToOffer, type EbayOffer } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Loader2, Package, RefreshCw, Check, X, ArrowRight, DollarSign } from 'lucide-react'
+import { Loader2, RefreshCw, Check, X, ArrowRight, DollarSign } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { format } from 'date-fns'
 
 const POLL_INTERVAL = 15 * 1000 // Poll every 15 seconds
-
-interface MatchedProduct {
-  ebaySku: string
-  ebayItemId: string
-  ebayPrice: number
-  ebayTitle: string
-  matchedAt: string
-  shopifyProduct: {
-    id: string
-    title: string
-    handle: string
-    status: string
-    sku: string
-    price: number
-    cost: number | null
-    inventoryQuantity: number
-    createdAt: string
-    imageUrl: string | null
-  }
-}
 
 interface SkuMatchesProps {
   onMatchCountChange?: (count: number) => void
@@ -38,7 +17,6 @@ interface SkuMatchesProps {
 
 export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [loading, setLoading] = useState(true)
-  const [matchedProducts, setMatchedProducts] = useState<MatchedProduct[]>([])
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [pollingForActive, setPollingForActive] = useState(false)
@@ -53,96 +31,19 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     setError(null)
     
     try {
-      // Fetch ALL offers from eBay (no filtering)
+      // Fetch ALL offers from eBay
       const allOffersResult = await getEbayOffers()
       
       if (!allOffersResult.success) {
         throw new Error(allOffersResult.error || 'Failed to fetch offers')
       }
       
-      // Store all offers for display - this is the test data
-      console.log('[v0] All eBay offers fetched:', allOffersResult.offers.length)
-      console.log('[v0] Offers data:', JSON.stringify(allOffersResult.offers.slice(0, 5), null, 2))
       setAllOffers(allOffersResult.offers)
-      
-      // Also fetch eBay inventory to get item details
-      const ebayResult = await getEbayInventory(1, 100)
-      console.log('[v0] eBay inventory fetched:', ebayResult.items?.length || 0, 'items')
-      
-      if (ebayResult.success && ebayResult.items) {
-        // Check each eBay item's SKU against Shopify
-        const itemsToCheck = ebayResult.items.slice(0, 20)
-        const matches: MatchedProduct[] = []
-        
-        // Check Shopify for each SKU in parallel
-        const shopifyResults = await Promise.all(
-          itemsToCheck.map(item => 
-            item.sku ? findShopifyProductBySku(item.sku) : Promise.resolve({ success: false, product: null })
-          )
-        )
-        
-        for (let i = 0; i < itemsToCheck.length; i++) {
-          const item = itemsToCheck[i]
-          const shopifyResult = shopifyResults[i]
-          
-          const hasShopifyMatch = shopifyResult.success && shopifyResult.product
-          const variant = hasShopifyMatch 
-            ? shopifyResult.product!.variants.find(v => v.sku === item.sku) 
-            : null
-          
-          console.log(`[v0] SKU "${item.sku}": ${hasShopifyMatch ? 'MATCH FOUND - ' + shopifyResult.product!.title : 'No match'}`)
-          
-          matches.push({
-            ebaySku: item.sku || 'NO-SKU',
-            ebayItemId: item.itemId,
-            ebayPrice: item.currentPrice,
-            ebayTitle: item.title,
-            matchedAt: new Date().toISOString(),
-            shopifyProduct: hasShopifyMatch ? {
-              id: shopifyResult.product!.id,
-              title: shopifyResult.product!.title,
-              handle: shopifyResult.product!.handle,
-              status: shopifyResult.product!.status,
-              sku: item.sku || '',
-              price: variant?.price ?? 0,
-              cost: variant?.cost ?? null,
-              inventoryQuantity: variant?.inventoryQuantity ?? 0,
-              createdAt: shopifyResult.product!.createdAt,
-              imageUrl: shopifyResult.product!.imageUrl,
-            } : {
-              id: '',
-              title: '',
-              handle: '',
-              status: 'NOT_FOUND',
-              sku: item.sku || '',
-              price: 0,
-              cost: null,
-              inventoryQuantity: item.quantity || 0,
-              createdAt: new Date().toISOString(),
-              imageUrl: item.imageUrl || null,
-            },
-          })
-        }
-        
-        // Sort to show matches first
-        matches.sort((a, b) => {
-          const aMatch = a.shopifyProduct.status !== 'NOT_FOUND' ? 1 : 0
-          const bMatch = b.shopifyProduct.status !== 'NOT_FOUND' ? 1 : 0
-          return bMatch - aMatch
-        })
-        
-        const matchCount = matches.filter(m => m.shopifyProduct.status !== 'NOT_FOUND').length
-        console.log(`[v0] Total matches: ${matchCount} out of ${matches.length} items`)
-        
-        setMatchedProducts(matches)
-        onMatchCountChange?.(matchCount)
-      }
-      
       setLastUpdated(new Date())
       setLoading(false)
+      onMatchCountChange?.(allOffersResult.offers.length)
       
     } catch (err) {
-      console.log('[v0] Fetch error:', err)
       setError(err instanceof Error ? err.message : 'Failed to fetch data')
       setLoading(false)
     }
@@ -374,82 +275,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                       <p className="text-xs text-muted-foreground mt-2">
                         Expires: {format(new Date(offer.expirationTime), 'MMM d, h:mm a')}
                       </p>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* TEST: eBay Inventory Items with Shopify Match Status */}
-      <Card className="mb-6 border-blue-200 bg-blue-50/50 dark:border-blue-900 dark:bg-blue-950/20">
-        <CardContent className="p-4">
-          <div className="flex items-center gap-2 mb-3">
-            <Package className="h-4 w-4 text-blue-600" />
-            <span className="text-sm font-semibold text-blue-700 dark:text-blue-400">eBay Inventory vs Shopify SKU Match</span>
-            <Badge variant="secondary" className="text-xs">{matchedProducts.length} items</Badge>
-            <Badge className="bg-green-500 text-white text-xs">
-              {matchedProducts.filter(m => m.shopifyProduct.status !== 'NOT_FOUND').length} matched
-            </Badge>
-          </div>
-          
-          {matchedProducts.length === 0 ? (
-            <div className="text-center py-4 text-muted-foreground">
-              <p className="text-sm">No inventory items loaded</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {matchedProducts.map((item, index) => {
-                const hasMatch = item.shopifyProduct.status !== 'NOT_FOUND'
-                return (
-                  <div 
-                    key={item.ebayItemId || index}
-                    className={`p-3 rounded border ${hasMatch ? 'bg-green-50 border-green-200 dark:bg-green-950/20 dark:border-green-800' : 'bg-white/50 dark:bg-black/20'}`}
-                  >
-                    <div className="flex justify-between items-start">
-                      <div className="flex items-center gap-3">
-                        {item.shopifyProduct.imageUrl ? (
-                          <img src={item.shopifyProduct.imageUrl} alt="" className="w-12 h-12 rounded object-cover" />
-                        ) : (
-                          <div className="w-12 h-12 bg-muted rounded flex items-center justify-center">
-                            <Package className="h-5 w-5 text-muted-foreground" />
-                          </div>
-                        )}
-                        <div>
-                          <p className="text-sm font-medium truncate max-w-[280px]">{item.ebayTitle}</p>
-                          <p className="text-xs text-muted-foreground">
-                            eBay ID: {item.ebayItemId}
-                          </p>
-                          <p className="text-xs font-mono bg-muted px-1 rounded inline-block mt-0.5">
-                            SKU: {item.ebaySku}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-semibold">${item.ebayPrice.toFixed(2)}</p>
-                        {hasMatch ? (
-                          <Badge className="bg-green-500 text-white text-xs mt-1">SHOPIFY MATCH</Badge>
-                        ) : (
-                          <Badge variant="outline" className="text-xs mt-1 text-muted-foreground">No Match</Badge>
-                        )}
-                      </div>
-                    </div>
-                    
-                    {/* Show Shopify product details if matched */}
-                    {hasMatch && (
-                      <div className="mt-2 pt-2 border-t border-green-200 dark:border-green-800">
-                        <p className="text-xs text-green-700 dark:text-green-400 font-medium">
-                          Shopify: {item.shopifyProduct.title}
-                        </p>
-                        <div className="flex gap-4 text-xs text-muted-foreground mt-1">
-                          <span>Price: ${item.shopifyProduct.price.toFixed(2)}</span>
-                          <span>Cost: {item.shopifyProduct.cost !== null ? `$${item.shopifyProduct.cost.toFixed(2)}` : 'N/A'}</span>
-                          <span>Qty: {item.shopifyProduct.inventoryQuantity}</span>
-                          <span>Status: {item.shopifyProduct.status}</span>
-                        </div>
-                      </div>
                     )}
                   </div>
                 )
