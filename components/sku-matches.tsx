@@ -90,6 +90,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [testingItem, setTestingItem] = useState<MatchedProduct | null>(null)
   const [isPolling, setIsPolling] = useState(true)
   const [newMatchesFound, setNewMatchesFound] = useState<MatchedProduct[]>([])
+  const [recentMatchesLimit, setRecentMatchesLimit] = useState(10)
   const previousSkusRef = useRef<Set<string>>(new Set())
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null)
   
@@ -323,7 +324,8 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   }
 
   const mostRecentMatch = matchedProducts[0]
-  const recentMatches = matchedProducts.slice(0, 10)
+  const recentMatches = matchedProducts.slice(0, recentMatchesLimit)
+  const hasMoreRecentMatches = recentMatchesLimit < matchedProducts.length
 
   return (
     <div>
@@ -499,6 +501,39 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
               </div>
             ))}
           </div>
+          {/* Load More / Show All */}
+          {hasMoreRecentMatches && (
+            <div className="flex justify-center gap-2 mt-4 pt-3 border-t border-blue-200/50 dark:border-blue-800/50">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setRecentMatchesLimit(prev => prev + 10)}
+                className="text-xs text-blue-700 hover:text-blue-900 dark:text-blue-400"
+              >
+                Load More ({Math.min(10, matchedProducts.length - recentMatchesLimit)} more)
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setRecentMatchesLimit(matchedProducts.length)}
+                className="text-xs text-blue-700 hover:text-blue-900 dark:text-blue-400"
+              >
+                Show All ({matchedProducts.length - recentMatchesLimit} remaining)
+              </Button>
+            </div>
+          )}
+          {recentMatchesLimit > 10 && (
+            <div className="flex justify-center mt-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setRecentMatchesLimit(10)}
+                className="text-xs text-muted-foreground"
+              >
+                Collapse to 10
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
