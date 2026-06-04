@@ -337,20 +337,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           </div>
         </CardContent>
       </Card>
-                </span>
-                <span>
-                  <span className="text-muted-foreground">Shopify:</span>{' '}
-                  <span className="font-semibold">${mostRecentMatch.shopifyProduct.price.toFixed(2)}</span>
-                </span>
-                <span>
-                  <span className="text-muted-foreground">Cost:</span>{' '}
-                  <span className="font-semibold">{mostRecentMatch.shopifyProduct.cost !== null ? `$${mostRecentMatch.shopifyProduct.cost.toFixed(2)}` : '-'}</span>
-                </span>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
 
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
