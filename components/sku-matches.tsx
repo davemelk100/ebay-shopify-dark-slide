@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { findShopifyProductBySku, type ShopifyProduct } from '@/app/actions/shopify'
 import { getEbayInventory } from '@/app/actions/ebay'
-import { loadShopifyInventory, loadEbayInventory, getLoadingStatus } from '@/lib/inventory-store'
+import { getMatches, loadShopifyInventory, loadEbayInventory } from '@/lib/inventory-store'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader2, Package, Clock, RefreshCw, Star, Zap } from 'lucide-react'
@@ -18,7 +18,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 
-const STORAGE_KEY = 'sku-matches-cache-v3'
+const STORAGE_KEY = 'sku-matches-cache-v4'
 const CACHE_DURATION = 30 * 60 * 1000 // 30 minutes
 
 interface MatchedProduct {
@@ -79,23 +79,71 @@ function saveToStorage(matches: MatchedProduct[], lastUpdated: Date) {
 }
 
 export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [matchedProducts, setMatchedProducts] = useState<MatchedProduct[]>([])
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [pollingForActive, setPollingForActive] = useState(false)
   const [newActiveMatch, setNewActiveMatch] = useState<MatchedProduct | null>(null)
+  const [initialized, setInitialized] = useState(false)
   
-  // Load from cache on mount
+  // Try to get instant matches from preloaded memory first
   useEffect(() => {
+    if (initialized) return
+    
+    // 1. First try instant matches from memory (preloaded by InventoryPreloader)
+    const instantMatches = getMatches()
+    if (instantMatches.length > 0) {
+      const converted = convertMatches(instantMatches)
+      setMatchedProducts(converted)
+      setLastUpdated(new Date())
+      onMatchCountChange?.(converted.length)
+      setInitialized(true)
+      return
+    }
+    
+    // 2. Then try localStorage cache
     const cached = getFromStorage()
     if (cached && cached.matches.length > 0) {
       setMatchedProducts(cached.matches)
       setLastUpdated(new Date(cached.lastUpdated))
-      setLoading(false)
       onMatchCountChange?.(cached.matches.length)
+      setInitialized(true)
+      return
     }
-  }, [onMatchCountChange])
+    
+    // 3. Only fetch if no cached data available
+    setInitialized(true)
+    fetchMatches()
+  }, [initialized, onMatchCountChange])
+  
+  // Helper to convert store matches to component format
+  function convertMatches(matches: ReturnType<typeof getMatches>): MatchedProduct[] {
+    return matches
+      .map(m => {
+        const variant = m.shopifyProduct.variants.find(v => v.sku === m.sku)
+        return {
+          ebaySku: m.sku,
+          ebayPrice: m.ebayItem.price,
+          ebayTitle: m.ebayItem.title,
+          shopifyProduct: {
+            id: m.shopifyProduct.id,
+            title: m.shopifyProduct.title,
+            handle: m.shopifyProduct.handle,
+            status: m.shopifyProduct.status,
+            sku: m.sku,
+            price: variant?.price ?? 0,
+            cost: variant?.cost ?? null,
+            inventoryQuantity: variant?.inventoryQuantity ?? 0,
+            createdAt: m.shopifyProduct.createdAt,
+            imageUrl: m.shopifyProduct.imageUrl,
+          },
+        }
+      })
+      .sort((a, b) => 
+        new Date(b.shopifyProduct.createdAt).getTime() - new Date(a.shopifyProduct.createdAt).getTime()
+      )
+  }
 
   const fetchMatches = useCallback(async () => {
     setLoading(true)
@@ -151,14 +199,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     }
   }, [onMatchCountChange])
 
-  useEffect(() => {
-    // Only fetch if no cache
-    const cached = getFromStorage()
-    if (!cached) {
-      fetchMatches()
-    }
-  }, [fetchMatches])
-  
   // Poll for new ACTIVE matches every 60 seconds
   useEffect(() => {
     if (matchedProducts.length === 0) return
@@ -222,7 +262,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     }
   }, [matchedProducts, onMatchCountChange])
 
-  if (loading && matchedProducts.length === 0) {
+  if (!initialized || (loading && matchedProducts.length === 0)) {
     return (
       <div className="flex flex-col items-center gap-2 text-sm text-muted-foreground py-8">
         <div className="flex items-center gap-2">

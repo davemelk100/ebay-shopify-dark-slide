@@ -118,8 +118,11 @@ export async function loadShopifyInventory(force = false): Promise<Map<string, S
       const map = new Map<string, ShopifyProduct>()
       let cursor: string | undefined
       let hasMore = true
+      let pageCount = 0
+      const maxPages = 5 // Limit to 500 products for fast initial load
       
-      while (hasMore) {
+      while (hasMore && pageCount < maxPages) {
+        pageCount++
         const result = await getShopifyProducts(100, cursor)
         if (!result.success || !result.products || result.products.length === 0) {
           hasMore = false
@@ -136,7 +139,6 @@ export async function loadShopifyInventory(force = false): Promise<Map<string, S
         
         hasMore = result.pageInfo?.hasNextPage ?? false
         cursor = result.pageInfo?.endCursor
-        if (map.size > 50000) break // Safety limit
       }
       
       shopifySkuMap = map
