@@ -80,7 +80,7 @@ function saveToStorage(matches: MatchedProduct[], lastUpdated: Date) {
 export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [loading, setLoading] = useState(true)
   const [matchedProducts, setMatchedProducts] = useState<MatchedProduct[]>([])
-  const [displayedCount, setDisplayedCount] = useState(20)
+  const [displayedCount, setDisplayedCount] = useState(10)
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [pollingForActive, setPollingForActive] = useState(false)
@@ -506,7 +506,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         <div className="flex justify-center mt-4">
           <Button
             variant="outline"
-            onClick={() => setDisplayedCount(prev => prev + 20)}
+            onClick={() => setDisplayedCount(prev => prev + 10)}
           >
             Load More ({matchedProducts.length - displayedCount} remaining)
           </Button>
