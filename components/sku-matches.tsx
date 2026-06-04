@@ -79,46 +79,15 @@ function saveToStorage(matches: MatchedProduct[], lastUpdated: Date) {
 }
 
 export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [matchedProducts, setMatchedProducts] = useState<MatchedProduct[]>([])
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [pollingForActive, setPollingForActive] = useState(false)
   const [newActiveMatch, setNewActiveMatch] = useState<MatchedProduct | null>(null)
-  const [initialized, setInitialized] = useState(false)
-  
-  // Try to get instant matches from preloaded memory first
-  useEffect(() => {
-    if (initialized) return
-    
-    // 1. First try instant matches from memory (preloaded by InventoryPreloader)
-    const instantMatches = getMatches()
-    if (instantMatches.length > 0) {
-      const converted = convertMatches(instantMatches)
-      setMatchedProducts(converted)
-      setLastUpdated(new Date())
-      onMatchCountChange?.(converted.length)
-      setInitialized(true)
-      return
-    }
-    
-    // 2. Then try localStorage cache
-    const cached = getFromStorage()
-    if (cached && cached.matches.length > 0) {
-      setMatchedProducts(cached.matches)
-      setLastUpdated(new Date(cached.lastUpdated))
-      onMatchCountChange?.(cached.matches.length)
-      setInitialized(true)
-      return
-    }
-    
-    // 3. Only fetch if no cached data available
-    setInitialized(true)
-    fetchMatches()
-  }, [initialized, onMatchCountChange])
   
   // Helper to convert store matches to component format
-  function convertMatches(matches: ReturnType<typeof getMatches>): MatchedProduct[] {
+  const convertMatches = useCallback((matches: ReturnType<typeof getMatches>): MatchedProduct[] => {
     return matches
       .map(m => {
         const variant = m.shopifyProduct.variants.find(v => v.sku === m.sku)
@@ -143,14 +112,14 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       .sort((a, b) => 
         new Date(b.shopifyProduct.createdAt).getTime() - new Date(a.shopifyProduct.createdAt).getTime()
       )
-  }
+  }, [])
 
   const fetchMatches = useCallback(async () => {
     setLoading(true)
     setError(null)
     
     try {
-      // Use preloaded inventory from the store - much faster!
+      // Use preloaded inventory from the store
       const [shopifyMap, ebayData] = await Promise.all([
         loadShopifyInventory(),
         loadEbayInventory(),
@@ -198,6 +167,34 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       setLoading(false)
     }
   }, [onMatchCountChange])
+
+  // Load matches on mount
+  useEffect(() => {
+    // 1. First try localStorage cache for instant display
+    const cached = getFromStorage()
+    if (cached && cached.matches.length > 0) {
+      setMatchedProducts(cached.matches)
+      setLastUpdated(new Date(cached.lastUpdated))
+      setLoading(false)
+      onMatchCountChange?.(cached.matches.length)
+      return
+    }
+    
+    // 2. Then try instant matches from memory (if preloaded)
+    const instantMatches = getMatches()
+    if (instantMatches.length > 0) {
+      const converted = convertMatches(instantMatches)
+      setMatchedProducts(converted)
+      setLastUpdated(new Date())
+      setLoading(false)
+      saveToStorage(converted, new Date())
+      onMatchCountChange?.(converted.length)
+      return
+    }
+    
+    // 3. Fetch from APIs
+    fetchMatches()
+  }, [fetchMatches, convertMatches, onMatchCountChange])
 
   // Poll for new ACTIVE matches every 60 seconds
   useEffect(() => {
@@ -262,7 +259,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     }
   }, [matchedProducts, onMatchCountChange])
 
-  if (!initialized || (loading && matchedProducts.length === 0)) {
+  if (loading && matchedProducts.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 text-sm text-muted-foreground py-8">
         <div className="flex items-center gap-2">
