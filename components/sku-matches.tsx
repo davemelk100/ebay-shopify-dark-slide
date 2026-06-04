@@ -260,11 +260,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             <DollarSign className="h-4 w-4 text-purple-600" />
             <span className="text-sm font-semibold text-purple-700 dark:text-purple-400">Active eBay Bids</span>
             <Badge variant="secondary" className="text-xs">{allOffers.length} bids</Badge>
-            {allOffers.filter(o => !o.isExpired).length > 0 && (
-              <Badge className="bg-green-500 text-white text-xs">
-                {allOffers.filter(o => !o.isExpired).length} active
-              </Badge>
-            )}
           </div>
           
           {allOffers.length === 0 ? (
@@ -274,36 +269,31 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             </div>
           ) : (
             <div className="space-y-3">
-              {/* Sort: active first, then expired */}
-              {[...allOffers].sort((a, b) => (a.isExpired ? 1 : 0) - (b.isExpired ? 1 : 0)).map((offer, index) => {
+              {allOffers.map((offer, index) => {
                 const currentCounterPrice = counterPrices.get(offer.offerId) || ''
-                const isExpired = offer.isExpired
                 return (
                   <div 
                     key={offer.offerId || index}
-                    className={`p-3 rounded-lg border ${isExpired ? 'bg-gray-100/50 dark:bg-gray-900/30 opacity-60' : 'bg-white/50 dark:bg-black/20'}`}
+                    className="p-3 rounded-lg bg-white/50 dark:bg-black/20 border"
                   >
                     <div className="flex justify-between items-start">
                       <div>
-                        <p className={`font-medium text-sm ${isExpired ? 'text-muted-foreground' : ''}`}>{offer.itemTitle || 'Unknown Item'}</p>
+                        <p className="font-medium text-sm">{offer.itemTitle || 'Unknown Item'}</p>
                         <p className="text-xs text-muted-foreground">Item ID: {offer.itemId}</p>
                         <p className="text-xs text-muted-foreground">Offer ID: {offer.offerId}</p>
                         <p className="text-xs text-muted-foreground">Buyer: {offer.buyerUserId || 'Unknown'}</p>
                       </div>
                       <div className="text-right">
-                        <p className={`text-lg font-bold ${isExpired ? 'text-gray-400' : 'text-green-600'}`}>${offer.offerPrice.toFixed(2)}</p>
-                        <Badge 
-                          variant={isExpired ? 'outline' : offer.offerStatus === 'Pending' ? 'default' : 'secondary'} 
-                          className={`text-xs ${isExpired ? 'text-gray-400 border-gray-300' : ''}`}
-                        >
+                        <p className="text-lg font-bold text-green-600">${offer.offerPrice.toFixed(2)}</p>
+                        <Badge variant={offer.offerStatus === 'Pending' ? 'default' : 'secondary'} className="text-xs">
                           {offer.offerStatus || 'Unknown Status'}
                         </Badge>
                         <p className="text-xs text-muted-foreground mt-1">{offer.offerType}</p>
                       </div>
                     </div>
                     
-                    {/* Action Buttons - only show for active (non-expired) offers */}
-                    {!isExpired && (offer.offerStatus === 'Pending' || offer.offerStatus === 'Active' || !offer.offerStatus) && (
+                    {/* Action Buttons */}
+                    {(offer.offerStatus === 'Pending' || offer.offerStatus === 'Active' || !offer.offerStatus) && (
                       <div className="flex items-center gap-2 mt-3 pt-3 border-t">
                         <Button
                           size="sm"
