@@ -599,8 +599,6 @@ export async function getItemsWithActiveOffers(): Promise<{
     // Get unique item IDs
     const itemIds = [...new Set(activeOffers.map(offer => offer.itemId))]
     
-    console.log('[v0] Items with active offers:', itemIds.length)
-    
     return { success: true, itemIds }
   } catch (error) {
     return { 

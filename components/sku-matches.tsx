@@ -345,10 +345,9 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     return matchDate.getTime() >= today.getTime()
   })
   
-  // Filter today's matches to only items that have received offers
-  const matchesWithOffers = todaysMatches.filter(m => itemIdsWithOffers.has(m.ebayItemId))
-  const recentMatches = matchesWithOffers.slice(0, recentMatchesLimit)
-  const hasMoreRecentMatches = recentMatchesLimit < matchesWithOffers.length
+  // Show today's matches (all of them, not filtered by offers)
+  const recentMatches = todaysMatches.slice(0, recentMatchesLimit)
+  const hasMoreRecentMatches = recentMatchesLimit < todaysMatches.length
 
   return (
     <div>
@@ -460,14 +459,14 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         </Card>
       )}
       
-      {/* Today's Matches with Active Bids - Real-time */}
-      {matchesWithOffers.length > 0 ? (
+      {/* Today's Matches - Real-time */}
+      {todaysMatches.length > 0 ? (
         <Card className="mb-6 border-green-200 bg-green-50/50 dark:border-green-900 dark:bg-green-950/20">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-3">
               <Zap className="h-4 w-4 text-green-600" />
-              <span className="text-sm font-semibold text-green-700 dark:text-green-400">Today&apos;s Matches with Active Bids</span>
-              <Badge variant="secondary" className="text-xs">{recentMatches.length} of {matchesWithOffers.length} today</Badge>
+              <span className="text-sm font-semibold text-green-700 dark:text-green-400">Today&apos;s Matches</span>
+              <Badge variant="secondary" className="text-xs">{recentMatches.length} of {todaysMatches.length} today</Badge>
             </div>
             <div className="space-y-3">
               {recentMatches.map((match, index) => (
@@ -534,15 +533,15 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                 onClick={() => setRecentMatchesLimit(prev => prev + 10)}
                 className="text-xs text-green-700 hover:text-green-900 dark:text-green-400"
               >
-                Load More ({Math.min(10, matchesWithOffers.length - recentMatchesLimit)} more)
+                Load More ({Math.min(10, todaysMatches.length - recentMatchesLimit)} more)
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setRecentMatchesLimit(matchesWithOffers.length)}
+                onClick={() => setRecentMatchesLimit(todaysMatches.length)}
                 className="text-xs text-green-700 hover:text-green-900 dark:text-green-400"
               >
-                Show All ({matchesWithOffers.length - recentMatchesLimit} remaining)
+                Show All ({todaysMatches.length - recentMatchesLimit} remaining)
               </Button>
             </div>
           )}
@@ -564,8 +563,8 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         <Card className="mb-6 border-muted">
           <CardContent className="p-4 text-center text-muted-foreground">
             <Zap className="h-6 w-6 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">No matches with active bids today yet</p>
-            <p className="text-xs mt-1">Items will appear here in real-time when they have active Best Offers or auction bids</p>
+            <p className="text-sm">No matches found today yet</p>
+            <p className="text-xs mt-1">Items will appear here in real-time as SKU matches are discovered</p>
           </CardContent>
         </Card>
       )}
