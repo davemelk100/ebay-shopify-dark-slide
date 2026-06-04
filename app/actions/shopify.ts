@@ -165,6 +165,11 @@ export async function getShopifyProducts(first: number = 25, after?: string): Pr
                   sku
                   inventoryQuantity
                   inventoryPolicy
+                  inventoryItem {
+                    unitCost {
+                      amount
+                    }
+                  }
                 }
               }
             }
@@ -221,7 +226,7 @@ export async function getShopifyProducts(first: number = 25, after?: string): Pr
         totalInventory: node.totalInventory,
         imageUrl: node.images.edges[0]?.node.src || null,
         imageAlt: node.images.edges[0]?.node.altText || null,
-        variants: node.variants.edges.map((varEdge: { node: { id: string; title: string; price: string; compareAtPrice: string | null; sku: string | null; inventoryQuantity: number; inventoryPolicy: string } }) => ({
+        variants: node.variants.edges.map((varEdge: { node: { id: string; title: string; price: string; compareAtPrice: string | null; sku: string | null; inventoryQuantity: number; inventoryPolicy: string; inventoryItem?: { unitCost?: { amount: string } } } }) => ({
           id: varEdge.node.id,
           title: varEdge.node.title,
           price: parseFloat(varEdge.node.price),
@@ -229,6 +234,7 @@ export async function getShopifyProducts(first: number = 25, after?: string): Pr
           sku: varEdge.node.sku,
           inventoryQuantity: varEdge.node.inventoryQuantity,
           inventoryPolicy: varEdge.node.inventoryPolicy,
+          cost: varEdge.node.inventoryItem?.unitCost?.amount ? parseFloat(varEdge.node.inventoryItem.unitCost.amount) : null,
         })),
       }
     }) || []
@@ -333,7 +339,7 @@ export async function findShopifyProductBySku(sku: string): Promise<{ success: b
       },
       body: JSON.stringify({
         query: graphqlQuery,
-        variables: { searchQuery: `sku:${sku} status:active` },
+        variables: { searchQuery: `sku:${sku}` },
       }),
     })
     
@@ -358,7 +364,7 @@ export async function findShopifyProductBySku(sku: string): Promise<{ success: b
         (v: { node: { sku: string | null } }) => v.node.sku === sku
       )
       
-      if (matchingVariant && node.status === 'ACTIVE') {
+      if (matchingVariant) {
         const product: ShopifyProduct = {
           id: node.id,
           title: node.title,
@@ -534,6 +540,7 @@ export interface SkuScanResult {
     status: string
     sku: string
     price: number
+    cost: number | null
     inventoryQuantity: number
     createdAt: string
     imageUrl: string | null
@@ -585,7 +592,19 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
   }
   
   try {
-    // Fetch all Shopify products (paginate through all)
+    // Import eBay function
+    const { getEbayInventory } = await import('./ebay')
+    
+    // Start eBay fetch immediately in parallel - fetch more pages to find matches
+    const ebayPromise = Promise.all([
+      getEbayInventory(1, 100),
+      getEbayInventory(2, 100),
+      getEbayInventory(3, 100),
+      getEbayInventory(4, 100),
+      getEbayInventory(5, 100),
+    ])
+    
+    // Fetch Shopify products (limit to 300 for performance)
     const allShopifyProducts: Array<{
       id: string
       title: string
@@ -593,7 +612,7 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
       status: string
       createdAt: string
       imageUrl: string | null
-      variants: Array<{ sku: string | null; price: string; inventoryQuantity: number }>
+      variants: Array<{ sku: string | null; price: string; inventoryQuantity: number; cost: number | null }>
     }> = []
     
     let hasNextPage = true
@@ -602,7 +621,7 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
     while (hasNextPage) {
       const query = `
         query getProducts($first: Int!, $after: String) {
-          products(first: 100, after: $after, query: "status:active") {
+          products(first: $first, after: $after) {
             pageInfo {
               hasNextPage
               endCursor
@@ -627,6 +646,11 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
                       sku
                       price
                       inventoryQuantity
+                      inventoryItem {
+                        unitCost {
+                          amount
+                        }
+                      }
                     }
                   }
                 }
@@ -670,6 +694,7 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
             sku: v.node.sku,
             price: v.node.price,
             inventoryQuantity: v.node.inventoryQuantity,
+            cost: v.node.inventoryItem?.unitCost?.amount ? parseFloat(v.node.inventoryItem.unitCost.amount) : null,
           })),
         })
       }
@@ -677,8 +702,8 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
       hasNextPage = products.pageInfo.hasNextPage
       cursor = products.pageInfo.endCursor
       
-      // Safety limit
-      if (allShopifyProducts.length > 5000) break
+      // Limit to 500 products (5 pages) for performance
+      if (allShopifyProducts.length >= 500) break
     }
     
     // Build a map of Shopify SKUs to products (most recent first)
@@ -689,6 +714,7 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
       status: string
       sku: string
       price: number
+      cost: number | null
       inventoryQuantity: number
       createdAt: string
       imageUrl: string | null
@@ -707,6 +733,7 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
             status: product.status,
             sku: variant.sku,
             price: parseFloat(variant.price),
+            cost: variant.cost,
             inventoryQuantity: variant.inventoryQuantity,
             createdAt: product.createdAt,
             imageUrl: product.imageUrl,
@@ -715,9 +742,7 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
       }
     }
     
-    // Now fetch eBay inventory
-    const { getEbayInventory } = await import('./ebay')
-    
+    // Await the eBay fetch that started in parallel
     const allEbayItems: Array<{
       sku: string
       title: string
@@ -726,30 +751,22 @@ export async function scanAllSkus(): Promise<SkuScanResponse> {
       quantity: number
     }> = []
     
-    let page = 1
-    let hasMorePages = true
+    const ebayPages = await ebayPromise
     
-    while (hasMorePages) {
-      const ebayResult = await getEbayInventory(page, 100)
-      
-      if (!ebayResult.success || !ebayResult.items || ebayResult.items.length === 0) {
-        break
-      }
-      
-      for (const item of ebayResult.items) {
-        if (item.sku) {
-          allEbayItems.push({
-            sku: item.sku,
-            title: item.title,
-            itemId: item.itemId,
-            price: item.currentPrice,
-            quantity: item.quantity,
-          })
+    for (const ebayResult of ebayPages) {
+      if (ebayResult.success && ebayResult.items) {
+        for (const item of ebayResult.items) {
+          if (item.sku) {
+            allEbayItems.push({
+              sku: item.sku,
+              title: item.title,
+              itemId: item.itemId,
+              price: item.currentPrice,
+              quantity: item.quantity,
+            })
+          }
         }
       }
-      
-      hasMorePages = ebayResult.items.length === 100 && page < 50 // Safety limit
-      page++
     }
     
     // Build results - match eBay SKUs to Shopify

@@ -5,7 +5,7 @@ import { getEbayOffers, type EbayOffer } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
 import { User, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { formatDistanceToNow } from 'date-fns'
+import { format } from 'date-fns'
 
 export function EbayOffers() {
   const [offers, setOffers] = useState<EbayOffer[]>([])
@@ -368,7 +368,7 @@ export function EbayOffers() {
                       {offer.createdTime && (
                         <span className="flex items-center gap-1">
                           <Clock className="h-3 w-3" />
-                          {offer.offerType === 'bid' ? 'Bid placed' : 'Offered'} {formatDistanceToNow(new Date(offer.createdTime), { addSuffix: true })}
+                          {offer.offerType === 'bid' ? 'Bid placed' : 'Offered'} {format(new Date(offer.createdTime), 'MMM d, yyyy h:mm a')}
                         </span>
                       )}
                     </div>

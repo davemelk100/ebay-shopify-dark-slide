@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { User, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock, LayoutGrid, Table2 } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatDistanceToNow } from 'date-fns'
+import { format } from 'date-fns'
 
 interface EbaySalesProps {
   onStatsChange?: (count: number, total: number) => void
@@ -384,7 +384,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                       {sale.saleTime && (
                         <span className="text-xs text-muted-foreground flex items-center gap-1">
                           <Clock className="h-3 w-3" />
-                          Sold {formatDistanceToNow(new Date(sale.saleTime), { addSuffix: true })}
+                          Sold {format(new Date(sale.saleTime), 'MMM d, yyyy')}
                         </span>
                       )}
                     </div>
@@ -443,7 +443,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                         <TableCell className="text-center">{sale.quantity}</TableCell>
                         <TableCell className="text-xs text-muted-foreground">{sale.buyerUserId || '-'}</TableCell>
                         <TableCell className="text-xs text-muted-foreground">
-                          {sale.saleTime ? formatDistanceToNow(new Date(sale.saleTime), { addSuffix: true }) : '-'}
+                          {sale.saleTime ? format(new Date(sale.saleTime), 'MMM d, yyyy') : '-'}
                         </TableCell>
                       </TableRow>
                     ))}

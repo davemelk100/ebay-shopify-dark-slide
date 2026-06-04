@@ -10,7 +10,7 @@ import { ExternalLink, Eye, Package, AlertCircle, ChevronLeft, ChevronRight, Che
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { getEbayInventory, type EbayListing } from '@/app/actions/ebay'
-import { formatDistanceToNow } from 'date-fns'
+import { format } from 'date-fns'
 
 interface EbayInventoryProps {
   className?: string
@@ -368,7 +368,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                           {item.startTime && (
                             <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                               <Clock className="h-3 w-3" />
-                              Listed {formatDistanceToNow(new Date(item.startTime), { addSuffix: true })}
+                              Listed {format(new Date(item.startTime), 'MMM d, yyyy')}
                             </span>
                           )}
                         </div>
@@ -467,7 +467,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                         </TableCell>
                         <TableCell className="text-xs">{item.listingType}</TableCell>
                         <TableCell className="text-xs text-muted-foreground">
-                          {item.startTime ? formatDistanceToNow(new Date(item.startTime), { addSuffix: true }) : '-'}
+                          {item.startTime ? format(new Date(item.startTime), 'MMM d, yyyy') : '-'}
                         </TableCell>
                         <TableCell>
                           <a
