@@ -2,8 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { findShopifyProductBySku } from '@/app/actions/shopify'
-import { getEbayInventory } from '@/app/actions/ebay'
-import { getItemIdsWithOffers } from '@/app/actions/rules'
+import { getEbayInventory, getItemsWithActiveOffers } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader2, Package, Clock, RefreshCw, Star, Zap, PlayCircle, Bell } from 'lucide-react'
@@ -107,17 +106,17 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     setError(null)
     
     try {
-      // Fetch item IDs with offers in parallel with eBay inventory
+      // Fetch item IDs with active offers in parallel with eBay inventory
       const [ebayResult, offersResult] = await Promise.all([
         getEbayInventory(1, 100),
-        getItemIdsWithOffers()
+        getItemsWithActiveOffers()
       ])
       
       if (!ebayResult.success || !ebayResult.items) {
         throw new Error(ebayResult.error || 'Failed to fetch eBay inventory')
       }
       
-      // Update item IDs with offers
+      // Update item IDs with active offers
       if (offersResult.success && offersResult.itemIds) {
         setItemIdsWithOffers(new Set(offersResult.itemIds))
       }
@@ -228,8 +227,18 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       const newMatches: MatchedProduct[] = []
       
       try {
-        const ebayResult = await getEbayInventory(1, 100)
+        // Fetch both inventory and active offers
+        const [ebayResult, offersResult] = await Promise.all([
+          getEbayInventory(1, 100),
+          getItemsWithActiveOffers()
+        ])
+        
         if (!ebayResult.success || !ebayResult.items) return
+        
+        // Update active offers set
+        if (offersResult.success && offersResult.itemIds) {
+          setItemIdsWithOffers(new Set(offersResult.itemIds))
+        }
         
         // Check all eBay items for new matches
         for (const item of ebayResult.items) {
@@ -451,13 +460,13 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         </Card>
       )}
       
-      {/* Today's Matches with Offers - Real-time */}
+      {/* Today's Matches with Active Bids - Real-time */}
       {matchesWithOffers.length > 0 ? (
         <Card className="mb-6 border-green-200 bg-green-50/50 dark:border-green-900 dark:bg-green-950/20">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-3">
               <Zap className="h-4 w-4 text-green-600" />
-              <span className="text-sm font-semibold text-green-700 dark:text-green-400">Today&apos;s Matches with Offers</span>
+              <span className="text-sm font-semibold text-green-700 dark:text-green-400">Today&apos;s Matches with Active Bids</span>
               <Badge variant="secondary" className="text-xs">{recentMatches.length} of {matchesWithOffers.length} today</Badge>
             </div>
             <div className="space-y-3">
@@ -555,8 +564,8 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         <Card className="mb-6 border-muted">
           <CardContent className="p-4 text-center text-muted-foreground">
             <Zap className="h-6 w-6 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">No matches with offers today yet</p>
-            <p className="text-xs mt-1">Items will appear here in real-time when they receive Best Offers on eBay today</p>
+            <p className="text-sm">No matches with active bids today yet</p>
+            <p className="text-xs mt-1">Items will appear here in real-time when they have active Best Offers or auction bids</p>
           </CardContent>
         </Card>
       )}

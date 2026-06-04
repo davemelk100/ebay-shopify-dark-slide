@@ -577,6 +577,40 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
   }
 }
 
+// Get item IDs that have active/pending Best Offers or auction bids
+export async function getItemsWithActiveOffers(): Promise<{ 
+  success: boolean
+  itemIds: string[]
+  error?: string 
+}> {
+  try {
+    const result = await getEbayOffers()
+    
+    if (!result.success) {
+      return { success: false, itemIds: [], error: result.error }
+    }
+    
+    // Filter for active/pending offers only
+    const activeStatuses = ['Active', 'Pending', 'active', 'pending', '']
+    const activeOffers = result.offers.filter(offer => 
+      activeStatuses.includes(offer.offerStatus) || offer.offerType === 'auction_bid'
+    )
+    
+    // Get unique item IDs
+    const itemIds = [...new Set(activeOffers.map(offer => offer.itemId))]
+    
+    console.log('[v0] Items with active offers:', itemIds.length)
+    
+    return { success: true, itemIds }
+  } catch (error) {
+    return { 
+      success: false, 
+      itemIds: [], 
+      error: error instanceof Error ? error.message : 'Unknown error' 
+    }
+  }
+}
+
 // Get a single item's details
 export async function getEbayItem(itemId: string): Promise<{ success: boolean; item?: EbayListing; error?: string }> {
   await getUserId()
