@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { findShopifyProductBySku } from '@/app/actions/shopify'
 import { getEbayInventory } from '@/app/actions/ebay'
+import { getItemIdsWithOffers } from '@/app/actions/rules'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader2, Package, Clock, RefreshCw, Star, Zap, PlayCircle, Bell } from 'lucide-react'
@@ -24,6 +25,7 @@ const POLL_INTERVAL = 60 * 1000 // Poll every 60 seconds
 
 interface MatchedProduct {
   ebaySku: string
+  ebayItemId: string
   ebayPrice: number
   ebayTitle: string
   shopifyProduct: {
@@ -91,6 +93,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [isPolling, setIsPolling] = useState(true)
   const [newMatchesFound, setNewMatchesFound] = useState<MatchedProduct[]>([])
   const [recentMatchesLimit, setRecentMatchesLimit] = useState(10)
+  const [itemIdsWithOffers, setItemIdsWithOffers] = useState<Set<string>>(new Set())
   const previousSkusRef = useRef<Set<string>>(new Set())
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null)
   
@@ -103,17 +106,26 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     setError(null)
     
     try {
-      // Get first page of eBay to collect SKUs
-      const ebayResult = await getEbayInventory(1, 100)
+      // Fetch item IDs with offers in parallel with eBay inventory
+      const [ebayResult, offersResult] = await Promise.all([
+        getEbayInventory(1, 100),
+        getItemIdsWithOffers()
+      ])
+      
       if (!ebayResult.success || !ebayResult.items) {
         throw new Error(ebayResult.error || 'Failed to fetch eBay inventory')
       }
       
+      // Update item IDs with offers
+      if (offersResult.success && offersResult.itemIds) {
+        setItemIdsWithOffers(new Set(offersResult.itemIds))
+      }
+      
       // Build eBay SKU map
-      const ebaySkuMap = new Map<string, { price: number; title: string }>()
+      const ebaySkuMap = new Map<string, { price: number; title: string; itemId: string }>()
       for (const item of ebayResult.items) {
         if (item.sku && !ebaySkuMap.has(item.sku)) {
-          ebaySkuMap.set(item.sku, { price: item.currentPrice, title: item.title })
+          ebaySkuMap.set(item.sku, { price: item.currentPrice, title: item.title, itemId: item.itemId })
         }
       }
       
@@ -137,6 +149,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             
             matches.push({
               ebaySku: sku,
+              ebayItemId: ebayData.itemId,
               ebayPrice: ebayData.price,
               ebayTitle: ebayData.title,
               shopifyProduct: {
@@ -242,6 +255,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             const variant = result.product.variants.find(v => v.sku === item.sku)
             const newMatch: MatchedProduct = {
               ebaySku: item.sku,
+              ebayItemId: item.itemId,
               ebayPrice: item.currentPrice,
               ebayTitle: item.title,
               shopifyProduct: {
@@ -324,8 +338,11 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   }
 
   const mostRecentMatch = matchedProducts[0]
-  const recentMatches = matchedProducts.slice(0, recentMatchesLimit)
-  const hasMoreRecentMatches = recentMatchesLimit < matchedProducts.length
+  
+  // Filter to only items that have received offers
+  const matchesWithOffers = matchedProducts.filter(m => itemIdsWithOffers.has(m.ebayItemId))
+  const recentMatches = matchesWithOffers.slice(0, recentMatchesLimit)
+  const hasMoreRecentMatches = recentMatchesLimit < matchesWithOffers.length
 
   return (
     <div>
@@ -437,19 +454,20 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         </Card>
       )}
       
-      {/* Recent Matches - Top 10 */}
-      <Card className="mb-6 border-blue-200 bg-blue-50/50 dark:border-blue-900 dark:bg-blue-950/20">
-        <CardContent className="p-4">
-          <div className="flex items-center gap-2 mb-3">
-            <Star className="h-4 w-4 text-blue-600" />
-            <span className="text-sm font-semibold text-blue-700 dark:text-blue-400">Recent Shopify Matches</span>
-            <Badge variant="secondary" className="text-xs">{recentMatches.length} of {matchedProducts.length}</Badge>
-          </div>
-          <div className="space-y-3">
-            {recentMatches.map((match, index) => (
-              <div 
-                key={match.ebaySku} 
-                className={`flex gap-3 items-center ${index > 0 ? 'pt-3 border-t border-blue-200/50 dark:border-blue-800/50' : ''}`}
+      {/* Recent Matches with Offers */}
+      {matchesWithOffers.length > 0 ? (
+        <Card className="mb-6 border-blue-200 bg-blue-50/50 dark:border-blue-900 dark:bg-blue-950/20">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <Star className="h-4 w-4 text-blue-600" />
+              <span className="text-sm font-semibold text-blue-700 dark:text-blue-400">Matches with Offers</span>
+              <Badge variant="secondary" className="text-xs">{recentMatches.length} of {matchesWithOffers.length}</Badge>
+            </div>
+            <div className="space-y-3">
+              {recentMatches.map((match, index) => (
+                <div 
+                  key={match.ebaySku} 
+                  className={`flex gap-3 items-center ${index > 0 ? 'pt-3 border-t border-blue-200/50 dark:border-blue-800/50' : ''}`}
               >
                 {match.shopifyProduct.imageUrl ? (
                   <img
@@ -510,15 +528,15 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                 onClick={() => setRecentMatchesLimit(prev => prev + 10)}
                 className="text-xs text-blue-700 hover:text-blue-900 dark:text-blue-400"
               >
-                Load More ({Math.min(10, matchedProducts.length - recentMatchesLimit)} more)
+                Load More ({Math.min(10, matchesWithOffers.length - recentMatchesLimit)} more)
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setRecentMatchesLimit(matchedProducts.length)}
+                onClick={() => setRecentMatchesLimit(matchesWithOffers.length)}
                 className="text-xs text-blue-700 hover:text-blue-900 dark:text-blue-400"
               >
-                Show All ({matchedProducts.length - recentMatchesLimit} remaining)
+                Show All ({matchesWithOffers.length - recentMatchesLimit} remaining)
               </Button>
             </div>
           )}
@@ -536,6 +554,15 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           )}
         </CardContent>
       </Card>
+      ) : (
+        <Card className="mb-6 border-muted">
+          <CardContent className="p-4 text-center text-muted-foreground">
+            <Star className="h-6 w-6 mx-auto mb-2 opacity-50" />
+            <p className="text-sm">No matches with offers yet</p>
+            <p className="text-xs mt-1">Items will appear here when they receive Best Offers on eBay</p>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">

@@ -408,5 +408,28 @@ export async function simulateOffer(
   }
 }
 
+// Get all item IDs that have received offers
+export async function getItemIdsWithOffers(): Promise<{
+  success: boolean
+  itemIds?: string[]
+  error?: string
+}> {
+  try {
+    const userId = await getUserId()
+    
+    const results = await db
+      .selectDistinct({ itemId: auditLog.itemId })
+      .from(auditLog)
+      .where(eq(auditLog.userId, userId))
+    
+    return {
+      success: true,
+      itemIds: results.map(r => r.itemId),
+    }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+  }
+}
+
 // Type re-export for components
 export type { AuditLogEntry as AuditLog } from '@/lib/db/schema'
