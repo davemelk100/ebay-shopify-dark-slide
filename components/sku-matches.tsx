@@ -286,6 +286,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   }
 
   const mostRecentMatch = matchedProducts[0]
+  const recentMatches = matchedProducts.slice(0, 10)
 
   return (
     <div>
@@ -330,62 +331,69 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         </Card>
       )}
       
-      {/* Most Recent Match Highlight */}
+      {/* Recent Matches - Top 10 */}
       <Card className="mb-6 border-blue-200 bg-blue-50/50 dark:border-blue-900 dark:bg-blue-950/20">
         <CardContent className="p-4">
           <div className="flex items-center gap-2 mb-3">
             <Star className="h-4 w-4 text-blue-600" />
-            <span className="text-sm font-semibold text-blue-700 dark:text-blue-400">Most Recent Shopify Match</span>
-            {mostRecentMatch.shopifyProduct.status === 'ACTIVE' ? (
-              <Badge className="bg-green-500 text-white text-xs">Active</Badge>
-            ) : (
-              <Badge variant="secondary" className="text-xs">{mostRecentMatch.shopifyProduct.status}</Badge>
-            )}
+            <span className="text-sm font-semibold text-blue-700 dark:text-blue-400">Recent Shopify Matches</span>
+            <Badge variant="secondary" className="text-xs">{recentMatches.length} of {matchedProducts.length}</Badge>
           </div>
-          <div className="flex gap-4">
-            {mostRecentMatch.shopifyProduct.imageUrl ? (
-              <img
-                src={mostRecentMatch.shopifyProduct.imageUrl}
-                alt={mostRecentMatch.shopifyProduct.title}
-                loading="lazy"
-                className="w-20 h-20 object-cover rounded-lg border"
-              />
-            ) : (
-              <div className="w-20 h-20 bg-muted rounded-lg flex items-center justify-center border">
-                <Package className="h-8 w-8 text-muted-foreground" />
+          <div className="space-y-3">
+            {recentMatches.map((match, index) => (
+              <div 
+                key={match.ebaySku} 
+                className={`flex gap-3 items-center ${index > 0 ? 'pt-3 border-t border-blue-200/50 dark:border-blue-800/50' : ''}`}
+              >
+                {match.shopifyProduct.imageUrl ? (
+                  <img
+                    src={match.shopifyProduct.imageUrl}
+                    alt={match.shopifyProduct.title}
+                    loading="lazy"
+                    className="w-14 h-14 object-cover rounded-lg border shrink-0"
+                  />
+                ) : (
+                  <div className="w-14 h-14 bg-muted rounded-lg flex items-center justify-center border shrink-0">
+                    <Package className="h-6 w-6 text-muted-foreground" />
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-medium text-sm truncate" title={match.shopifyProduct.title}>
+                      {match.shopifyProduct.title}
+                    </h3>
+                    {match.shopifyProduct.status === 'ACTIVE' ? (
+                      <Badge className="bg-green-500 text-white text-[10px] px-1.5 py-0">Active</Badge>
+                    ) : (
+                      <Badge variant="secondary" className="text-[10px] px-1.5 py-0">{match.shopifyProduct.status}</Badge>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 mt-1">
+                    <code className="text-[10px] bg-muted px-1.5 py-0.5 rounded font-mono">
+                      {match.ebaySku}
+                    </code>
+                    <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                      <Clock className="h-2.5 w-2.5" />
+                      {format(new Date(match.shopifyProduct.createdAt), 'MMM d, yyyy')}
+                    </span>
+                  </div>
+                  <div className="flex gap-3 mt-1 text-xs">
+                    <span>
+                      <span className="text-muted-foreground">eBay:</span>{' '}
+                      <span className="font-semibold">${match.ebayPrice.toFixed(2)}</span>
+                    </span>
+                    <span>
+                      <span className="text-muted-foreground">Shopify:</span>{' '}
+                      <span className="font-semibold">${match.shopifyProduct.price.toFixed(2)}</span>
+                    </span>
+                    <span>
+                      <span className="text-muted-foreground">Cost:</span>{' '}
+                      <span className="font-semibold">{match.shopifyProduct.cost !== null ? `$${match.shopifyProduct.cost.toFixed(2)}` : '-'}</span>
+                    </span>
+                  </div>
+                </div>
               </div>
-            )}
-            <div className="flex-1 min-w-0">
-              <h3 className="font-semibold text-base truncate" title={mostRecentMatch.shopifyProduct.title}>
-                {mostRecentMatch.shopifyProduct.title}
-              </h3>
-              <p className="text-sm text-muted-foreground truncate" title={mostRecentMatch.ebayTitle}>
-                eBay: {mostRecentMatch.ebayTitle}
-              </p>
-              <div className="flex flex-wrap items-center gap-3 mt-2">
-                <code className="text-xs bg-muted px-2 py-1 rounded font-mono">
-                  SKU: {mostRecentMatch.ebaySku}
-                </code>
-                <span className="text-xs text-muted-foreground flex items-center gap-1">
-                  <Clock className="h-3 w-3" />
-                  Created {format(new Date(mostRecentMatch.shopifyProduct.createdAt), 'MMM d, yyyy')}
-                </span>
-              </div>
-              <div className="flex gap-4 mt-2 text-sm">
-                <span>
-                  <span className="text-muted-foreground">eBay:</span>{' '}
-                  <span className="font-semibold">${mostRecentMatch.ebayPrice.toFixed(2)}</span>
-                </span>
-                <span>
-                  <span className="text-muted-foreground">Shopify:</span>{' '}
-                  <span className="font-semibold">${mostRecentMatch.shopifyProduct.price.toFixed(2)}</span>
-                </span>
-                <span>
-                  <span className="text-muted-foreground">Cost:</span>{' '}
-                  <span className="font-semibold">{mostRecentMatch.shopifyProduct.cost !== null ? `$${mostRecentMatch.shopifyProduct.cost.toFixed(2)}` : '-'}</span>
-                </span>
-              </div>
-            </div>
+            ))}
           </div>
         </CardContent>
       </Card>
