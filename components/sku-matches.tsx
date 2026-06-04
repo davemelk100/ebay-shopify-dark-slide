@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayInventory, getEbayOffers, respondToOffer, type EbayOffer } from '@/app/actions/ebay'
+import { findShopifyProductBySku } from '@/app/actions/shopify'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader2, Package, RefreshCw, Check, X, ArrowRight, DollarSign } from 'lucide-react'
@@ -69,29 +70,72 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       console.log('[v0] eBay inventory fetched:', ebayResult.items?.length || 0, 'items')
       
       if (ebayResult.success && ebayResult.items) {
-        // Create matches from eBay items (no Shopify lookup needed for test)
-        const matches: MatchedProduct[] = ebayResult.items.slice(0, 20).map(item => ({
-          ebaySku: item.sku || 'NO-SKU',
-          ebayItemId: item.itemId,
-          ebayPrice: item.currentPrice,
-          ebayTitle: item.title,
-          matchedAt: new Date().toISOString(),
-          shopifyProduct: {
-            id: '',
-            title: item.title,
-            handle: '',
-            status: 'N/A',
-            sku: item.sku || '',
-            price: 0,
-            cost: null,
-            inventoryQuantity: item.quantity || 0,
-            createdAt: new Date().toISOString(),
-            imageUrl: item.imageUrl || null,
-          },
-        }))
+        // Check each eBay item's SKU against Shopify
+        const itemsToCheck = ebayResult.items.slice(0, 20)
+        const matches: MatchedProduct[] = []
+        
+        // Check Shopify for each SKU in parallel
+        const shopifyResults = await Promise.all(
+          itemsToCheck.map(item => 
+            item.sku ? findShopifyProductBySku(item.sku) : Promise.resolve({ success: false, product: null })
+          )
+        )
+        
+        for (let i = 0; i < itemsToCheck.length; i++) {
+          const item = itemsToCheck[i]
+          const shopifyResult = shopifyResults[i]
+          
+          const hasShopifyMatch = shopifyResult.success && shopifyResult.product
+          const variant = hasShopifyMatch 
+            ? shopifyResult.product!.variants.find(v => v.sku === item.sku) 
+            : null
+          
+          console.log(`[v0] SKU "${item.sku}": ${hasShopifyMatch ? 'MATCH FOUND - ' + shopifyResult.product!.title : 'No match'}`)
+          
+          matches.push({
+            ebaySku: item.sku || 'NO-SKU',
+            ebayItemId: item.itemId,
+            ebayPrice: item.currentPrice,
+            ebayTitle: item.title,
+            matchedAt: new Date().toISOString(),
+            shopifyProduct: hasShopifyMatch ? {
+              id: shopifyResult.product!.id,
+              title: shopifyResult.product!.title,
+              handle: shopifyResult.product!.handle,
+              status: shopifyResult.product!.status,
+              sku: item.sku || '',
+              price: variant?.price ?? 0,
+              cost: variant?.cost ?? null,
+              inventoryQuantity: variant?.inventoryQuantity ?? 0,
+              createdAt: shopifyResult.product!.createdAt,
+              imageUrl: shopifyResult.product!.imageUrl,
+            } : {
+              id: '',
+              title: '',
+              handle: '',
+              status: 'NOT_FOUND',
+              sku: item.sku || '',
+              price: 0,
+              cost: null,
+              inventoryQuantity: item.quantity || 0,
+              createdAt: new Date().toISOString(),
+              imageUrl: item.imageUrl || null,
+            },
+          })
+        }
+        
+        // Sort to show matches first
+        matches.sort((a, b) => {
+          const aMatch = a.shopifyProduct.status !== 'NOT_FOUND' ? 1 : 0
+          const bMatch = b.shopifyProduct.status !== 'NOT_FOUND' ? 1 : 0
+          return bMatch - aMatch
+        })
+        
+        const matchCount = matches.filter(m => m.shopifyProduct.status !== 'NOT_FOUND').length
+        console.log(`[v0] Total matches: ${matchCount} out of ${matches.length} items`)
         
         setMatchedProducts(matches)
-        onMatchCountChange?.(matches.length)
+        onMatchCountChange?.(matchCount)
       }
       
       setLastUpdated(new Date())
@@ -339,13 +383,16 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         </CardContent>
       </Card>
 
-      {/* TEST: eBay Inventory Items */}
+      {/* TEST: eBay Inventory Items with Shopify Match Status */}
       <Card className="mb-6 border-blue-200 bg-blue-50/50 dark:border-blue-900 dark:bg-blue-950/20">
         <CardContent className="p-4">
           <div className="flex items-center gap-2 mb-3">
             <Package className="h-4 w-4 text-blue-600" />
-            <span className="text-sm font-semibold text-blue-700 dark:text-blue-400">TEST: eBay Inventory (first 20)</span>
+            <span className="text-sm font-semibold text-blue-700 dark:text-blue-400">eBay Inventory vs Shopify SKU Match</span>
             <Badge variant="secondary" className="text-xs">{matchedProducts.length} items</Badge>
+            <Badge className="bg-green-500 text-white text-xs">
+              {matchedProducts.filter(m => m.shopifyProduct.status !== 'NOT_FOUND').length} matched
+            </Badge>
           </div>
           
           {matchedProducts.length === 0 ? (
@@ -354,27 +401,59 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             </div>
           ) : (
             <div className="space-y-2">
-              {matchedProducts.map((item, index) => (
-                <div 
-                  key={item.ebayItemId || index}
-                  className="p-2 rounded bg-white/50 dark:bg-black/20 flex justify-between items-center"
-                >
-                  <div className="flex items-center gap-3">
-                    {item.shopifyProduct.imageUrl ? (
-                      <img src={item.shopifyProduct.imageUrl} alt="" className="w-10 h-10 rounded object-cover" />
-                    ) : (
-                      <div className="w-10 h-10 bg-muted rounded flex items-center justify-center">
-                        <Package className="h-4 w-4 text-muted-foreground" />
+              {matchedProducts.map((item, index) => {
+                const hasMatch = item.shopifyProduct.status !== 'NOT_FOUND'
+                return (
+                  <div 
+                    key={item.ebayItemId || index}
+                    className={`p-3 rounded border ${hasMatch ? 'bg-green-50 border-green-200 dark:bg-green-950/20 dark:border-green-800' : 'bg-white/50 dark:bg-black/20'}`}
+                  >
+                    <div className="flex justify-between items-start">
+                      <div className="flex items-center gap-3">
+                        {item.shopifyProduct.imageUrl ? (
+                          <img src={item.shopifyProduct.imageUrl} alt="" className="w-12 h-12 rounded object-cover" />
+                        ) : (
+                          <div className="w-12 h-12 bg-muted rounded flex items-center justify-center">
+                            <Package className="h-5 w-5 text-muted-foreground" />
+                          </div>
+                        )}
+                        <div>
+                          <p className="text-sm font-medium truncate max-w-[280px]">{item.ebayTitle}</p>
+                          <p className="text-xs text-muted-foreground">
+                            eBay ID: {item.ebayItemId}
+                          </p>
+                          <p className="text-xs font-mono bg-muted px-1 rounded inline-block mt-0.5">
+                            SKU: {item.ebaySku}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-semibold">${item.ebayPrice.toFixed(2)}</p>
+                        {hasMatch ? (
+                          <Badge className="bg-green-500 text-white text-xs mt-1">SHOPIFY MATCH</Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-xs mt-1 text-muted-foreground">No Match</Badge>
+                        )}
+                      </div>
+                    </div>
+                    
+                    {/* Show Shopify product details if matched */}
+                    {hasMatch && (
+                      <div className="mt-2 pt-2 border-t border-green-200 dark:border-green-800">
+                        <p className="text-xs text-green-700 dark:text-green-400 font-medium">
+                          Shopify: {item.shopifyProduct.title}
+                        </p>
+                        <div className="flex gap-4 text-xs text-muted-foreground mt-1">
+                          <span>Price: ${item.shopifyProduct.price.toFixed(2)}</span>
+                          <span>Cost: {item.shopifyProduct.cost !== null ? `$${item.shopifyProduct.cost.toFixed(2)}` : 'N/A'}</span>
+                          <span>Qty: {item.shopifyProduct.inventoryQuantity}</span>
+                          <span>Status: {item.shopifyProduct.status}</span>
+                        </div>
                       </div>
                     )}
-                    <div>
-                      <p className="text-sm font-medium truncate max-w-[300px]">{item.ebayTitle}</p>
-                      <p className="text-xs text-muted-foreground">ID: {item.ebayItemId} | SKU: {item.ebaySku}</p>
-                    </div>
                   </div>
-                  <p className="font-semibold">${item.ebayPrice.toFixed(2)}</p>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </CardContent>
