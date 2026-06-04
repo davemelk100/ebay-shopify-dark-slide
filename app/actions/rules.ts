@@ -431,5 +431,38 @@ export async function getItemIdsWithOffers(): Promise<{
   }
 }
 
+// Get audit log entries for specific items
+export async function getAuditLogsForItems(itemIds: string[]): Promise<{
+  success: boolean
+  logs?: AuditLogEntry[]
+  error?: string
+}> {
+  try {
+    if (itemIds.length === 0) {
+      return { success: true, logs: [] }
+    }
+    
+    const userId = await getUserId()
+    
+    const results = await db
+      .select()
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.userId, userId),
+          sql`${auditLog.itemId} = ANY(ARRAY[${sql.join(itemIds.map(id => sql`${id}`), sql`, `)}]::text[])`
+        )
+      )
+      .orderBy(desc(auditLog.createdAt))
+    
+    return {
+      success: true,
+      logs: results,
+    }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+  }
+}
+
 // Type re-export for components
 export type { AuditLogEntry as AuditLog } from '@/lib/db/schema'

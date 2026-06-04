@@ -57,8 +57,6 @@ async function refreshAccessToken(): Promise<string | null> {
   const credentials = Buffer.from(`${appId}:${certId}`).toString('base64')
   
   try {
-    console.log('[v0] Refreshing eBay access token...')
-    
     const response = await fetch(tokenUrl, {
       method: 'POST',
       headers: {
@@ -74,13 +72,10 @@ async function refreshAccessToken(): Promise<string | null> {
     
     const data = await response.json()
     
-    console.log('[v0] Token refresh response status:', response.status)
-    
     if (data.access_token) {
       cachedAccessToken = data.access_token
       // Token typically expires in 2 hours, cache for 1.5 hours
       tokenExpiresAt = Date.now() + (data.expires_in ? (data.expires_in - 300) * 1000 : 5400000)
-      console.log('[v0] Successfully refreshed access token')
       return data.access_token
     } else {
       console.log('[v0] Token refresh failed:', JSON.stringify(data))
@@ -257,9 +252,6 @@ export async function getEbayInventory(pageNumber: number = 1, entriesPerPage: n
 </GetMyeBaySellingRequest>`
 
   try {
-    console.log('[v0] Fetching eBay inventory from:', getEbayEndpoint())
-    console.log('[v0] Using OAuth token:', useOAuth)
-    
     const response = await fetch(getEbayEndpoint(), {
       method: 'POST',
       headers: buildEbayHeaders('GetMyeBaySelling', accessToken),
@@ -268,15 +260,11 @@ export async function getEbayInventory(pageNumber: number = 1, entriesPerPage: n
     
     const responseText = await response.text()
     
-    console.log('[v0] eBay API Response status:', response.status)
-    console.log('[v0] eBay API Response (first 500 chars):', responseText.substring(0, 500))
-    
     // Check for errors
     if (responseText.includes('<Ack>Failure</Ack>')) {
       const errorMatch = responseText.match(/<ShortMessage>([^<]+)<\/ShortMessage>/)
       const longErrorMatch = responseText.match(/<LongMessage>([^<]+)<\/LongMessage>/)
       const error = longErrorMatch?.[1] || errorMatch?.[1] || 'Unknown eBay API error'
-      console.log('[v0] eBay API Error:', error)
       return { success: false, items: [], totalCount: 0, error }
     }
     
@@ -291,12 +279,9 @@ export async function getEbayInventory(pageNumber: number = 1, entriesPerPage: n
     // The API handles server-side pagination, but we ensure we only return entriesPerPage items
     const items = allItems.slice(0, entriesPerPage)
     
-    console.log('[v0] Parsed', allItems.length, 'items from response, returning', items.length, ', total:', totalCount)
-    
     return { success: true, items, totalCount }
     
   } catch (error) {
-    console.log('[v0] eBay fetch error:', error)
     return { 
       success: false, 
       items: [], 
@@ -446,8 +431,6 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
   <BestOfferStatus>All</BestOfferStatus>
 </GetBestOffersRequest>`
 
-    console.log('[v0] Fetching Best Offers...')
-    
     const bestOffersResponse = await fetch(getEbayEndpoint(), {
       method: 'POST',
       headers: buildEbayHeaders('GetBestOffers', accessToken),
@@ -455,7 +438,6 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     })
     
     const bestOffersText = await bestOffersResponse.text()
-    console.log('[v0] Best Offers response (first 500 chars):', bestOffersText.substring(0, 500))
     
     const allOffers: EbayOffer[] = []
     
@@ -518,8 +500,6 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
       }
     }
     
-    console.log('[v0] Found', allOffers.length, 'Best Offers')
-    
     // Also get auction bids from inventory
     const inventoryRequestBody = useOAuth 
       ? `<?xml version="1.0" encoding="utf-8"?>
@@ -558,21 +538,49 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     
     if (!inventoryText.includes('<Ack>Failure</Ack>')) {
       const auctionBids = extractBidsFromInventory(inventoryText)
-      console.log('[v0] Found', auctionBids.length, 'auction bids')
       allOffers.push(...auctionBids)
     }
-    
-    console.log('[v0] Total offers (best offers + bids):', allOffers.length)
     
     return { success: true, offers: allOffers, totalCount: allOffers.length }
     
   } catch (error) {
-    console.log('[v0] GetEbayOffers error:', error)
     return {
       success: false,
       offers: [],
       totalCount: 0,
       error: error instanceof Error ? error.message : 'Network error fetching offers'
+    }
+  }
+}
+
+// Get item IDs that have active/pending Best Offers or auction bids
+export async function getItemsWithActiveOffers(): Promise<{ 
+  success: boolean
+  itemIds: string[]
+  error?: string 
+}> {
+  try {
+    const result = await getEbayOffers()
+    
+    if (!result.success) {
+      return { success: false, itemIds: [], error: result.error }
+    }
+    
+    // Filter for active/pending offers only
+    const activeStatuses = ['Active', 'Pending', 'active', 'pending', '']
+    const activeOffers = result.offers.filter(offer => 
+      activeStatuses.includes(offer.offerStatus) || offer.offerType === 'auction_bid'
+    )
+    
+    // Get unique item IDs
+    const itemIds = [...new Set(activeOffers.map(offer => offer.itemId))]
+    
+    return { success: true, itemIds }
+  } catch (error) {
+    return { 
+      success: false, 
+      itemIds: [], 
+      error: error instanceof Error ? error.message : 'Unknown error' 
     }
   }
 }
@@ -690,6 +698,9 @@ export async function getEbaySales(): Promise<EbaySalesResponse> {
   const requestBody = useOAuth
     ? `<?xml version="1.0" encoding="utf-8"?>
 <GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <ActiveList>
+    <Include>false</Include>
+  </ActiveList>
   <SoldList>
     <Include>true</Include>
     <DurationInDays>30</DurationInDays>
@@ -699,13 +710,22 @@ export async function getEbaySales(): Promise<EbaySalesResponse> {
     </Pagination>
     <Sort>EndTimeDescending</Sort>
   </SoldList>
-  <DetailLevel>ReturnAll</DetailLevel>
+  <OutputSelector>SoldList.ItemArray.Item.ItemID</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.Title</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.SKU</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.SellingStatus</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.QuantitySold</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.PictureDetails</OutputSelector>
+  <OutputSelector>SoldList.OrderTransactionArray</OutputSelector>
 </GetMyeBaySellingRequest>`
     : `<?xml version="1.0" encoding="utf-8"?>
 <GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
   <RequesterCredentials>
     <eBayAuthToken>${ebayToken}</eBayAuthToken>
   </RequesterCredentials>
+  <ActiveList>
+    <Include>false</Include>
+  </ActiveList>
   <SoldList>
     <Include>true</Include>
     <DurationInDays>30</DurationInDays>
@@ -715,7 +735,13 @@ export async function getEbaySales(): Promise<EbaySalesResponse> {
     </Pagination>
     <Sort>EndTimeDescending</Sort>
   </SoldList>
-  <DetailLevel>ReturnAll</DetailLevel>
+  <OutputSelector>SoldList.ItemArray.Item.ItemID</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.Title</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.SKU</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.SellingStatus</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.QuantitySold</OutputSelector>
+  <OutputSelector>SoldList.ItemArray.Item.PictureDetails</OutputSelector>
+  <OutputSelector>SoldList.OrderTransactionArray</OutputSelector>
 </GetMyeBaySellingRequest>`
 
   try {
@@ -936,6 +962,102 @@ export async function getEbayItemDetails(itemId: string): Promise<{
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Network error fetching item'
+    }
+  }
+}
+
+// Get offers for a specific item
+export async function getOffersForItem(itemId: string): Promise<{
+  success: boolean
+  offers: EbayOffer[]
+  error?: string
+}> {
+  try {
+    const result = await getEbayOffers()
+    if (!result.success) {
+      return { success: false, offers: [], error: result.error }
+    }
+    
+    const itemOffers = result.offers.filter(o => o.itemId === itemId)
+    return { success: true, offers: itemOffers }
+  } catch (error) {
+    return {
+      success: false,
+      offers: [],
+      error: error instanceof Error ? error.message : 'Unknown error'
+    }
+  }
+}
+
+// Respond to a Best Offer
+export async function respondToOffer(
+  bestOfferId: string,
+  itemId: string,
+  action: 'Accept' | 'Decline' | 'Counter',
+  counterPrice?: number
+): Promise<{ success: boolean; error?: string }> {
+  await getUserId()
+  
+  const ebayToken = process.env.EBAY_AUTH_TOKEN
+  
+  if (!ebayToken) {
+    return { success: false, error: 'EBAY_AUTH_TOKEN not configured' }
+  }
+
+  const useOAuth = isOAuthToken(ebayToken)
+  
+  let accessToken: string | undefined
+  if (useOAuth) {
+    const freshToken = await getValidAccessToken()
+    if (!freshToken) {
+      return { success: false, error: 'Failed to refresh eBay access token' }
+    }
+    accessToken = freshToken
+  }
+
+  const actionValue = action === 'Accept' ? 'Accept' : action === 'Decline' ? 'Decline' : 'Counter'
+
+  const requestBody = useOAuth
+    ? `<?xml version="1.0" encoding="utf-8"?>
+<RespondToBestOfferRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <ItemID>${itemId}</ItemID>
+  <BestOfferID>${bestOfferId}</BestOfferID>
+  <Action>${actionValue}</Action>
+  ${counterPrice ? `<CounterOfferPrice currencyID="USD">${counterPrice.toFixed(2)}</CounterOfferPrice>` : ''}
+</RespondToBestOfferRequest>`
+    : `<?xml version="1.0" encoding="utf-8"?>
+<RespondToBestOfferRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <RequesterCredentials>
+    <eBayAuthToken>${ebayToken}</eBayAuthToken>
+  </RequesterCredentials>
+  <ItemID>${itemId}</ItemID>
+  <BestOfferID>${bestOfferId}</BestOfferID>
+  <Action>${actionValue}</Action>
+  ${counterPrice ? `<CounterOfferPrice currencyID="USD">${counterPrice.toFixed(2)}</CounterOfferPrice>` : ''}
+</RespondToBestOfferRequest>`
+
+  try {
+    const response = await fetch(getEbayEndpoint(), {
+      method: 'POST',
+      headers: buildEbayHeaders('RespondToBestOffer', accessToken),
+      body: requestBody,
+    })
+
+    const responseText = await response.text()
+    
+    if (responseText.includes('<Ack>Success</Ack>') || responseText.includes('<Ack>Warning</Ack>')) {
+      return { success: true }
+    } else {
+      const errorMatch = responseText.match(/<ShortMessage>([^<]+)<\/ShortMessage>/)
+      return { 
+        success: false, 
+        error: errorMatch ? errorMatch[1] : 'Unknown eBay API error'
+      }
+    }
+  } catch (error) {
+    return { 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Network error' 
     }
   }
 }
