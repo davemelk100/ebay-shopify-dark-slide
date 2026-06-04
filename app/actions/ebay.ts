@@ -308,6 +308,7 @@ export interface EbayOffer {
   offerType: 'best_offer' | 'bid' // Distinguish between Best Offer and Auction Bid
   bidCount?: number
   message?: string
+  isExpired?: boolean // True if the auction has ended
 }
 
 export interface EbayOffersResponse {
@@ -362,13 +363,8 @@ function extractBidsFromInventory(xml: string): EbayOffer[] {
         return userMatch ? userMatch[1] : ''
       })() : ''
       
-      // Skip expired auctions
-      if (endTime) {
-        const endDate = new Date(endTime)
-        if (endDate < new Date()) {
-          continue
-        }
-      }
+      // Check if auction has expired
+      const isExpired = endTime ? new Date(endTime) < new Date() : false
       
       const bid: EbayOffer = {
         offerId: `bid-${itemId}`,
@@ -380,12 +376,13 @@ function extractBidsFromInventory(xml: string): EbayOffer[] {
         currency: 'USD',
         quantity: 1,
         buyerUserId: highBidderUserId,
-        offerStatus: 'Active',
+        offerStatus: isExpired ? 'Ended' : 'Active',
         expirationTime: endTime,
         createdTime: '',
         bestOfferCodeType: 'Bid',
         offerType: 'bid',
         bidCount,
+        isExpired,
       }
       
       bids.push(bid)
