@@ -297,11 +297,24 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                     className="p-3 rounded-lg bg-white/50 dark:bg-black/20 border"
                   >
                     <div className="flex justify-between items-start">
-                      <div>
-                        <p className="font-medium text-sm">{offer.itemTitle || 'Unknown Item'}</p>
-                        <p className="text-xs text-muted-foreground">Item ID: {offer.itemId}</p>
-                        <p className="text-xs text-muted-foreground">Offer ID: {offer.offerId}</p>
-                        <p className="text-xs text-muted-foreground">Buyer: {offer.buyerUserId || 'Unknown'}</p>
+                      <div className="flex gap-3">
+                        {offer.itemPictureUrl ? (
+                          <img 
+                            src={offer.itemPictureUrl} 
+                            alt={offer.itemTitle || 'Item'} 
+                            className="w-16 h-16 object-cover rounded flex-shrink-0"
+                          />
+                        ) : (
+                          <div className="w-16 h-16 bg-muted rounded flex items-center justify-center flex-shrink-0">
+                            <DollarSign className="h-6 w-6 text-muted-foreground" />
+                          </div>
+                        )}
+                        <div>
+                          <p className="font-medium text-sm">{offer.itemTitle || 'Unknown Item'}</p>
+                          <p className="text-xs text-muted-foreground">Item ID: {offer.itemId}</p>
+                          <p className="text-xs text-muted-foreground">Offer ID: {offer.offerId}</p>
+                          <p className="text-xs text-muted-foreground">Buyer: {offer.buyerUserId || 'Unknown'}</p>
+                        </div>
                       </div>
                       <div className="text-right">
                         <p className="text-lg font-bold text-green-600">${offer.offerPrice.toFixed(2)}</p>
@@ -406,12 +419,16 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                 >
                   <div className="flex justify-between items-start">
                     <div className="flex gap-3">
-                      {sale.pictureUrl && (
+                      {sale.pictureUrl ? (
                         <img 
                           src={sale.pictureUrl} 
                           alt={sale.title}
-                          className="w-12 h-12 object-cover rounded"
+                          className="w-16 h-16 object-cover rounded flex-shrink-0"
                         />
+                      ) : (
+                        <div className="w-16 h-16 bg-muted rounded flex items-center justify-center flex-shrink-0">
+                          <ShoppingCart className="h-6 w-6 text-muted-foreground" />
+                        </div>
                       )}
                       <div>
                         <p className="font-medium text-sm">{sale.title || 'Unknown Item'}</p>
