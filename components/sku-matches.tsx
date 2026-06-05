@@ -1,12 +1,12 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { getEbayOffers, getEbaySales, respondToOffer, type EbayOffer, type EbaySale } from '@/app/actions/ebay'
+import { getEbayOffers, respondToOffer, type EbayOffer } from '@/app/actions/ebay'
 import { sendBidNotificationIfMatched } from '@/app/actions/email'
 import { simulateOffer } from '@/app/actions/rules'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Loader2, RefreshCw, Check, X, ArrowRight, DollarSign, ShoppingCart, Gavel, Zap } from 'lucide-react'
+import { Loader2, RefreshCw, Check, X, ArrowRight, DollarSign, Gavel, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { format } from 'date-fns'
@@ -53,7 +53,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [allOffers, setAllOffers] = useState<EbayOffer[]>([])
-  const [recentSales, setRecentSales] = useState<EbaySale[]>([])
   const [actionInProgress, setActionInProgress] = useState<string | null>(null)
   const [counterPrices, setCounterPrices] = useState<Map<string, string>>(new Map())
   const [evaluatingOfferId, setEvaluatingOfferId] = useState<string | null>(null)
@@ -66,11 +65,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     setError(null)
     
     try {
-      // Fetch offers and sales in parallel
-      const [allOffersResult, salesResult] = await Promise.all([
-        getEbayOffers(),
-        getEbaySales()
-      ])
+      const allOffersResult = await getEbayOffers()
       
       if (!allOffersResult.success) {
         throw new Error(allOffersResult.error || 'Failed to fetch offers')
@@ -80,10 +75,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       
       // Initialize previous offer IDs on first load
       previousOfferIdsRef.current = new Set(allOffersResult.offers.map(o => o.offerId))
-      
-      if (salesResult.success) {
-        setRecentSales(salesResult.sales)
-      }
       
       setLastUpdated(new Date())
       setLoading(false)
@@ -305,10 +296,10 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                     
                     {/* Action Buttons */}
                     {(offer.offerStatus === 'Pending' || offer.offerStatus === 'Active' || !offer.offerStatus) && (
-                      <div className="flex items-center gap-2 mt-3 pt-3 border-t">
+                      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mt-3 pt-3 border-t">
                         <Button
                           size="sm"
-                          className="bg-green-600 hover:bg-green-700 text-white text-xs"
+                          className="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white text-xs"
                           onClick={() => handleOfferAction(offer.itemId, offer.offerId, 'Accept')}
                           disabled={actionInProgress === offer.offerId}
                         >
@@ -322,7 +313,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                         <Button
                           size="sm"
                           variant="destructive"
-                          className="text-xs"
+                          className="w-full sm:w-auto text-xs"
                           onClick={() => handleOfferAction(offer.itemId, offer.offerId, 'Decline')}
                           disabled={actionInProgress === offer.offerId}
                         >
@@ -333,19 +324,19 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           )}
                           Decline
                         </Button>
-                        <div className="flex items-center gap-1 ml-2">
+                        <div className="flex items-center gap-1 w-full sm:w-auto sm:ml-2">
                           <Input
                             type="number"
                             step="0.01"
                             placeholder="Counter $"
                             value={currentCounterPrice}
                             onChange={(e) => setCounterPrices(prev => new Map(prev).set(offer.offerId, e.target.value))}
-                            className="w-24 h-8 text-xs"
+                            className="flex-1 sm:w-24 h-8 text-xs"
                           />
                           <Button
                             size="sm"
                             variant="outline"
-                            className="text-xs"
+                            className="text-xs shrink-0"
                             onClick={() => {
                               const price = parseFloat(currentCounterPrice)
                               if (!isNaN(price) && price > 0) {
@@ -361,7 +352,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="text-xs ml-auto border-purple-300 text-purple-700 hover:bg-purple-100 dark:border-purple-700 dark:text-purple-300 dark:hover:bg-purple-900/40"
+                          className="w-full sm:w-auto text-xs sm:ml-auto border-purple-300 text-purple-700 hover:bg-purple-100 dark:border-purple-700 dark:text-purple-300 dark:hover:bg-purple-900/40"
                           onClick={() => handleApplyRule(offer)}
                           disabled={evaluatingOfferId === offer.offerId || actionInProgress === offer.offerId}
                         >
@@ -438,77 +429,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                   </div>
                 )
               })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Recent Sales */}
-      <Card className="mb-6 border-green-200 bg-green-50/50 dark:border-green-900 dark:bg-green-950/20">
-        <CardContent className="p-4">
-          <div className="flex items-center gap-2 mb-3">
-            <ShoppingCart className="h-4 w-4 text-green-600" />
-            <span className="text-sm font-semibold text-green-700 dark:text-green-400">Recent Sales (Last 30 Days)</span>
-            <Badge variant="secondary" className="text-xs">{recentSales.length} sales</Badge>
-          </div>
-          
-          {recentSales.length === 0 ? (
-            <div className="text-center py-4 text-muted-foreground">
-              <p className="text-sm">No recent sales found</p>
-              <p className="text-xs mt-1">Sales from the last 30 days will appear here</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {recentSales.slice(0, 20).map((sale, index) => (
-                <div 
-                  key={sale.transactionId || index}
-                  className="p-3 rounded-lg bg-white/50 dark:bg-black/20 border"
-                >
-                  <div className="flex justify-between items-start">
-                    <div className="flex gap-3">
-                      {sale.pictureUrl ? (
-                        <img 
-                          src={sale.pictureUrl || "/placeholder.svg"} 
-                          alt={sale.title}
-                          className="w-16 h-16 object-cover rounded flex-shrink-0 border"
-                          crossOrigin="anonymous"
-                        />
-                      ) : (
-                        <div className="w-16 h-16 bg-muted rounded flex items-center justify-center flex-shrink-0 border">
-                          <ShoppingCart className="h-6 w-6 text-muted-foreground" />
-                        </div>
-                      )}
-                      <div>
-                        <p className="font-medium text-sm">{sale.title || 'Unknown Item'}</p>
-                        <p className="text-xs text-muted-foreground">Item ID: {sale.itemId}</p>
-                        {sale.sku && (
-                          <p className="text-xs font-mono bg-muted px-1 rounded inline-block mt-0.5">
-                            SKU: {sale.sku}
-                          </p>
-                        )}
-                        <p className="text-xs text-muted-foreground mt-1">Buyer: {sale.buyerUserId || 'Unknown'}</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-lg font-bold text-green-600">${sale.salePrice.toFixed(2)}</p>
-                      <p className="text-xs text-muted-foreground">Qty: {sale.quantity}</p>
-                      <Badge className="bg-green-500 text-white text-xs mt-1">
-                        {sale.orderStatus || 'Sold'}
-                      </Badge>
-                    </div>
-                  </div>
-                  {sale.saleTime && (
-                    <p className="text-xs text-muted-foreground mt-2">
-                      Sold: {format(new Date(sale.saleTime), 'MMM d, yyyy h:mm a')}
-                    </p>
-                  )}
-                </div>
-              ))}
-              {recentSales.length > 20 && (
-                <p className="text-xs text-center text-muted-foreground pt-2">
-                  Showing 20 of {recentSales.length} sales
-                </p>
-              )}
             </div>
           )}
         </CardContent>
