@@ -54,8 +54,7 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
               </text>
             </svg>
             <div>
-              <h1 className="font-semibold text-lg">eBay Offer Automation</h1>
-              <p className="text-xs text-muted-foreground">Best Offer Auto-Responder</p>
+              <h1 className="font-semibold text-lg">Offer Automation</h1>
             </div>
           </div>
 

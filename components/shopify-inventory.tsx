@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { getShopifyProducts, type ShopifyProduct } from '@/app/actions/shopify'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Loader2, RefreshCw, ExternalLink, Package, ShoppingBag, WifiOff, AlertTriangle, Clock } from 'lucide-react'
@@ -111,9 +111,6 @@ export function ShopifyInventory() {
             </div>
             <div>
               <CardTitle>Shopify Inventory</CardTitle>
-              <CardDescription>
-                Products from your Shopify store
-              </CardDescription>
             </div>
           </div>
           <Button 
