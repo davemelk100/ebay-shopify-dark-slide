@@ -27,19 +27,12 @@ export const auth = betterAuth({
   baseURL: getBaseURL(),
   trustedOrigins: getTrustedOrigins(),
   emailAndPassword: { enabled: true },
-  session: {
-    expiresIn: 60 * 60 * 24 * 30, // 30 days in seconds
-    updateAge: 60 * 60 * 24, // Update session every 24 hours
-    cookieCache: {
-      enabled: true,
-      maxAge: 60 * 5, // Cache for 5 minutes to reduce DB lookups
+  ...(process.env.NODE_ENV === "development" && {
+    advanced: {
+      defaultCookieAttributes: {
+        sameSite: "none",
+        secure: true,
+      },
     },
-  },
-  advanced: {
-    defaultCookieAttributes: {
-      sameSite: process.env.NODE_ENV === "development" ? "none" : "lax",
-      secure: true,
-      maxAge: 60 * 60 * 24 * 30, // 30 days - persist across browser restarts
-    },
-  },
+  }),
 })

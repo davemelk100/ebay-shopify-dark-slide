@@ -299,13 +299,14 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                     <div className="flex justify-between items-start">
                       <div className="flex gap-3">
                         {offer.itemPictureUrl ? (
-                          <img 
-                            src={offer.itemPictureUrl} 
-                            alt={offer.itemTitle || 'Item'} 
-                            className="w-16 h-16 object-cover rounded flex-shrink-0"
+                          <img
+                            src={offer.itemPictureUrl || "/placeholder.svg"}
+                            alt={offer.itemTitle || 'Item'}
+                            className="w-16 h-16 object-cover rounded flex-shrink-0 border"
+                            crossOrigin="anonymous"
                           />
                         ) : (
-                          <div className="w-16 h-16 bg-muted rounded flex items-center justify-center flex-shrink-0">
+                          <div className="w-16 h-16 bg-muted rounded flex items-center justify-center flex-shrink-0 border">
                             <DollarSign className="h-6 w-6 text-muted-foreground" />
                           </div>
                         )}
@@ -421,12 +422,13 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                     <div className="flex gap-3">
                       {sale.pictureUrl ? (
                         <img 
-                          src={sale.pictureUrl} 
+                          src={sale.pictureUrl || "/placeholder.svg"} 
                           alt={sale.title}
-                          className="w-16 h-16 object-cover rounded flex-shrink-0"
+                          className="w-16 h-16 object-cover rounded flex-shrink-0 border"
+                          crossOrigin="anonymous"
                         />
                       ) : (
-                        <div className="w-16 h-16 bg-muted rounded flex items-center justify-center flex-shrink-0">
+                        <div className="w-16 h-16 bg-muted rounded flex items-center justify-center flex-shrink-0 border">
                           <ShoppingCart className="h-6 w-6 text-muted-foreground" />
                         </div>
                       )}
