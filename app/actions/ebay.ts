@@ -375,11 +375,15 @@ async function fetchItemInfo(
     })
 
     const text = await response.text()
-    if (text.includes('<Ack>Failure</Ack>')) return { picture: null, sku: null }
+    if (text.includes('<Ack>Failure</Ack>')) {
+      console.log(`[v0] GetItem ${itemId} failed:`, text.slice(0, 500))
+      return { picture: null, sku: null }
+    }
 
     const picMatch = text.match(/<GalleryURL>([^<]+)<\/GalleryURL>/i) ||
                      text.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
     const skuMatch = text.match(/<SKU>([^<]+)<\/SKU>/i)
+    console.log(`[v0] GetItem ${itemId} -> sku=${skuMatch ? skuMatch[1].trim() : 'NONE'}, hasPic=${!!picMatch}`)
     return {
       picture: picMatch ? picMatch[1].trim() : null,
       sku: skuMatch ? skuMatch[1].trim() : null,
