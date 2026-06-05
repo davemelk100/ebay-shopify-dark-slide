@@ -249,27 +249,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
 
   return (
     <div>
-      {/* Status Bar */}
-      <div className="flex items-center justify-between mb-4 p-3 bg-muted/50 rounded-lg">
-        <div className="flex items-center gap-3">
-          {lastUpdated && (
-            <span className="text-xs text-muted-foreground">
-              Updated: {format(lastUpdated, 'h:mm:ss a')}
-            </span>
-          )}
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={fetchMatches}
-          disabled={loading}
-          className="text-xs"
-        >
-          <RefreshCw className={`h-3 w-3 mr-1 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
-      </div>
-
       {/* Active eBay Bids */}
       <Card className="mb-6 border-purple-200 bg-purple-50/50 dark:border-purple-900 dark:bg-purple-950/20">
         <CardContent className="p-4">
