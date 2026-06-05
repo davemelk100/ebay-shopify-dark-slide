@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, getEbaySales, respondToOffer, type EbayOffer, type EbaySale } from '@/app/actions/ebay'
-import { sendBidNotificationEmail } from '@/app/actions/email'
+import { sendBidNotificationIfMatched } from '@/app/actions/email'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader2, RefreshCw, Check, X, ArrowRight, DollarSign, ShoppingCart, Bell, BellOff } from 'lucide-react'
@@ -118,7 +118,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             offer => !previousOfferIdsRef.current.has(offer.offerId)
           )
           
-          // Show notifications and send emails for new offers
+          // Show notifications and send emails for new offers (only if SKU matches Shopify)
           if (newOffers.length > 0) {
             for (const offer of newOffers) {
               // Browser notification (if enabled)
@@ -126,16 +126,19 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                 showBidNotification(offer)
               }
               
-              // Email notification (always send)
-              sendBidNotificationEmail({
-                itemTitle: offer.itemTitle || 'Unknown Item',
-                itemId: offer.itemId,
-                bidPrice: offer.offerPrice,
-                bidderUserId: offer.buyerUserId,
-                bidCount: offer.bidCount,
-                offerType: offer.offerType,
-                expirationTime: offer.expirationTime,
-              })
+              // Email notification only if SKU matches Shopify inventory
+              if (offer.itemSku) {
+                sendBidNotificationIfMatched({
+                  itemTitle: offer.itemTitle || 'Unknown Item',
+                  itemId: offer.itemId,
+                  itemSku: offer.itemSku,
+                  bidPrice: offer.offerPrice,
+                  bidderUserId: offer.buyerUserId,
+                  bidCount: offer.bidCount,
+                  offerType: offer.offerType,
+                  expirationTime: offer.expirationTime,
+                })
+              }
             }
           }
           
@@ -294,11 +297,24 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                     className="p-3 rounded-lg bg-white/50 dark:bg-black/20 border"
                   >
                     <div className="flex justify-between items-start">
-                      <div>
-                        <p className="font-medium text-sm">{offer.itemTitle || 'Unknown Item'}</p>
-                        <p className="text-xs text-muted-foreground">Item ID: {offer.itemId}</p>
-                        <p className="text-xs text-muted-foreground">Offer ID: {offer.offerId}</p>
-                        <p className="text-xs text-muted-foreground">Buyer: {offer.buyerUserId || 'Unknown'}</p>
+                      <div className="flex gap-3">
+                        {offer.itemPictureUrl ? (
+                          <img 
+                            src={offer.itemPictureUrl} 
+                            alt={offer.itemTitle || 'Item'} 
+                            className="w-16 h-16 object-cover rounded flex-shrink-0"
+                          />
+                        ) : (
+                          <div className="w-16 h-16 bg-muted rounded flex items-center justify-center flex-shrink-0">
+                            <DollarSign className="h-6 w-6 text-muted-foreground" />
+                          </div>
+                        )}
+                        <div>
+                          <p className="font-medium text-sm">{offer.itemTitle || 'Unknown Item'}</p>
+                          <p className="text-xs text-muted-foreground">Item ID: {offer.itemId}</p>
+                          <p className="text-xs text-muted-foreground">Offer ID: {offer.offerId}</p>
+                          <p className="text-xs text-muted-foreground">Buyer: {offer.buyerUserId || 'Unknown'}</p>
+                        </div>
                       </div>
                       <div className="text-right">
                         <p className="text-lg font-bold text-green-600">${offer.offerPrice.toFixed(2)}</p>
@@ -403,12 +419,16 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                 >
                   <div className="flex justify-between items-start">
                     <div className="flex gap-3">
-                      {sale.pictureUrl && (
+                      {sale.pictureUrl ? (
                         <img 
                           src={sale.pictureUrl} 
                           alt={sale.title}
-                          className="w-12 h-12 object-cover rounded"
+                          className="w-16 h-16 object-cover rounded flex-shrink-0"
                         />
+                      ) : (
+                        <div className="w-16 h-16 bg-muted rounded flex items-center justify-center flex-shrink-0">
+                          <ShoppingCart className="h-6 w-6 text-muted-foreground" />
+                        </div>
                       )}
                       <div>
                         <p className="font-medium text-sm">{sale.title || 'Unknown Item'}</p>
