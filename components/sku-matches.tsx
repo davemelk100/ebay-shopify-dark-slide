@@ -6,9 +6,8 @@ import { sendBidNotificationIfMatched } from '@/app/actions/email'
 import { simulateOffer } from '@/app/actions/rules'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Loader2, RefreshCw, Check, X, ArrowRight, DollarSign, Gavel, Zap, Undo2 } from 'lucide-react'
+import { Loader2, RefreshCw, Check, X, DollarSign, Gavel, Zap, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { format } from 'date-fns'
 
 const POLL_INTERVAL = 15 * 1000 // Poll every 15 seconds
@@ -277,7 +276,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           ) : (
             <div className="space-y-3">
               {allOffers.map((offer, index) => {
-                const currentCounterPrice = counterPrices.get(offer.offerId) || ''
                 const evaluation = ruleEvaluations.get(offer.offerId)
                 return (
                   <div 
@@ -319,7 +317,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mt-3 pt-3 border-t">
                         <Button
                           size="sm"
-                          className="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white text-xs"
+                          className="w-full sm:w-auto sm:min-w-[110px] sm:px-6 bg-green-600 hover:bg-green-700 text-white text-xs"
                           onClick={() => handleOfferAction(offer.itemId, offer.offerId, 'Accept')}
                           disabled={actionInProgress === offer.offerId}
                         >
@@ -333,7 +331,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                         <Button
                           size="sm"
                           variant="destructive"
-                          className="w-full sm:w-auto text-xs"
+                          className="w-full sm:w-auto sm:min-w-[110px] sm:px-6 text-xs"
                           onClick={() => handleOfferAction(offer.itemId, offer.offerId, 'Decline')}
                           disabled={actionInProgress === offer.offerId}
                         >
@@ -344,31 +342,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           )}
                           Decline
                         </Button>
-                        <div className="flex items-center gap-1 w-full sm:w-auto sm:ml-2">
-                          <Input
-                            type="number"
-                            step="0.01"
-                            placeholder="Counter $"
-                            value={currentCounterPrice}
-                            onChange={(e) => setCounterPrices(prev => new Map(prev).set(offer.offerId, e.target.value))}
-                            className="flex-1 sm:w-24 h-8 text-xs"
-                          />
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="text-xs shrink-0"
-                            onClick={() => {
-                              const price = parseFloat(currentCounterPrice)
-                              if (!isNaN(price) && price > 0) {
-                                handleOfferAction(offer.itemId, offer.offerId, 'Counter', price)
-                              }
-                            }}
-                            disabled={actionInProgress === offer.offerId || !currentCounterPrice}
-                          >
-                            <ArrowRight className="h-3 w-3 mr-1" />
-                            Counter
-                          </Button>
-                        </div>
                         <Button
                           size="sm"
                           variant="outline"
