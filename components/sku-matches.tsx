@@ -6,7 +6,7 @@ import { sendBidNotificationIfMatched } from '@/app/actions/email'
 import { simulateOffer } from '@/app/actions/rules'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Loader2, RefreshCw, Check, X, ArrowRight, DollarSign, Gavel, Zap } from 'lucide-react'
+import { Loader2, RefreshCw, Check, X, ArrowRight, DollarSign, Gavel, Zap, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { format } from 'date-fns'
@@ -238,6 +238,26 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     }
   }
 
+  // Undo a rule evaluation: clear the result and any auto-filled counter price
+  const handleUndoRule = (offer: EbayOffer, evaluation: RuleEvaluation) => {
+    setRuleEvaluations(prev => {
+      const next = new Map(prev)
+      next.delete(offer.offerId)
+      return next
+    })
+    // Remove the counter price only if it was auto-filled by the rule
+    if (evaluation.decision === 'counter' && evaluation.counterPrice) {
+      const autoFilled = evaluation.counterPrice.toFixed(2)
+      if (counterPrices.get(offer.offerId) === autoFilled) {
+        setCounterPrices(prev => {
+          const next = new Map(prev)
+          next.delete(offer.offerId)
+          return next
+        })
+      }
+    }
+  }
+
   return (
     <div>
       {/* Active eBay Bids */}
@@ -391,18 +411,41 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             </Badge>
                           </div>
                           {evaluation.decision !== 'no_match' && (
+                            <div className="flex items-center gap-2">
+                              <Button
+                                size="sm"
+                                className="bg-purple-600 hover:bg-purple-700 text-white text-xs"
+                                onClick={() => handleExecuteRule(offer, evaluation)}
+                                disabled={actionInProgress === offer.offerId}
+                              >
+                                {actionInProgress === offer.offerId ? (
+                                  <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                                ) : (
+                                  <Zap className="h-3 w-3 mr-1" />
+                                )}
+                                Execute
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="text-xs text-muted-foreground hover:text-foreground"
+                                onClick={() => handleUndoRule(offer, evaluation)}
+                                disabled={actionInProgress === offer.offerId}
+                              >
+                                <Undo2 className="h-3 w-3 mr-1" />
+                                Undo
+                              </Button>
+                            </div>
+                          )}
+                          {evaluation.decision === 'no_match' && (
                             <Button
                               size="sm"
-                              className="bg-purple-600 hover:bg-purple-700 text-white text-xs"
-                              onClick={() => handleExecuteRule(offer, evaluation)}
-                              disabled={actionInProgress === offer.offerId}
+                              variant="ghost"
+                              className="text-xs text-muted-foreground hover:text-foreground"
+                              onClick={() => handleUndoRule(offer, evaluation)}
                             >
-                              {actionInProgress === offer.offerId ? (
-                                <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                              ) : (
-                                <Zap className="h-3 w-3 mr-1" />
-                              )}
-                              Execute
+                              <Undo2 className="h-3 w-3 mr-1" />
+                              Undo
                             </Button>
                           )}
                         </div>
