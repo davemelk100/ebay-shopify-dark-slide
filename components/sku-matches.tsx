@@ -299,6 +299,11 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                         <div>
                           <p className="font-medium text-sm">{offer.itemTitle || 'Unknown Item'}</p>
                           <p className="text-xs text-muted-foreground">Item ID: {offer.itemId}</p>
+                          {offer.itemSku && (
+                            <p className="text-xs text-muted-foreground">
+                              SKU: <span className="font-mono bg-muted px-1 rounded">{offer.itemSku}</span>
+                            </p>
+                          )}
                           <p className="text-xs text-muted-foreground">Offer ID: {offer.offerId}</p>
                           <p className="text-xs text-muted-foreground">Buyer: {offer.buyerUserId || 'Unknown'}</p>
                         </div>
