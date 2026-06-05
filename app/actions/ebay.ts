@@ -317,6 +317,25 @@ export interface EbayOffersResponse {
   error?: string
 }
 
+// Build a map of itemId -> picture URL from all items in a GetMyeBaySelling response
+function extractPictureMapFromInventory(xml: string): Map<string, string> {
+  const map = new Map<string, string>()
+  const itemRegex = /<Item>([\s\S]*?)<\/Item>/gi
+  let match
+  while ((match = itemRegex.exec(xml)) !== null) {
+    const itemXml = match[1]
+    const idMatch = itemXml.match(/<ItemID>([^<]+)<\/ItemID>/i)
+    if (!idMatch) continue
+    const itemId = idMatch[1].trim()
+    const picMatch = itemXml.match(/<GalleryURL>([^<]+)<\/GalleryURL>/i) ||
+                     itemXml.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
+    if (picMatch) {
+      map.set(itemId, picMatch[1].trim())
+    }
+  }
+  return map
+}
+
 // Extract bids from auction listings in GetMyeBaySelling response
 function extractBidsFromInventory(xml: string): EbayOffer[] {
   const bids: EbayOffer[] = []
@@ -539,6 +558,15 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     if (!inventoryText.includes('<Ack>Failure</Ack>')) {
       const auctionBids = extractBidsFromInventory(inventoryText)
       allOffers.push(...auctionBids)
+    }
+    
+    // Build a map of itemId -> picture URL from the active inventory listings,
+    // then backfill any offers (e.g. Best Offers) that are missing a picture.
+    const pictureMap = extractPictureMapFromInventory(inventoryText)
+    for (const offer of allOffers) {
+      if (!offer.itemPictureUrl && offer.itemId && pictureMap.has(offer.itemId)) {
+        offer.itemPictureUrl = pictureMap.get(offer.itemId) || null
+      }
     }
     
     return { success: true, offers: allOffers, totalCount: allOffers.length }
