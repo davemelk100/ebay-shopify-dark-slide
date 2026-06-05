@@ -319,7 +319,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mt-3 pt-3 border-t">
                         <Button
                           size="sm"
-                          className="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white text-xs"
+                          className="w-full sm:w-auto sm:min-w-[110px] sm:px-6 bg-green-600 hover:bg-green-700 text-white text-xs"
                           onClick={() => handleOfferAction(offer.itemId, offer.offerId, 'Accept')}
                           disabled={actionInProgress === offer.offerId}
                         >
@@ -333,7 +333,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                         <Button
                           size="sm"
                           variant="destructive"
-                          className="w-full sm:w-auto text-xs"
+                          className="w-full sm:w-auto sm:min-w-[110px] sm:px-6 text-xs"
                           onClick={() => handleOfferAction(offer.itemId, offer.offerId, 'Decline')}
                           disabled={actionInProgress === offer.offerId}
                         >
@@ -351,12 +351,12 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             placeholder="Counter $"
                             value={currentCounterPrice}
                             onChange={(e) => setCounterPrices(prev => new Map(prev).set(offer.offerId, e.target.value))}
-                            className="flex-1 sm:w-24 h-8 text-xs"
+                            className="flex-1 sm:w-32 h-8 text-xs"
                           />
                           <Button
                             size="sm"
                             variant="outline"
-                            className="text-xs shrink-0"
+                            className="text-xs shrink-0 sm:px-5"
                             onClick={() => {
                               const price = parseFloat(currentCounterPrice)
                               if (!isNaN(price) && price > 0) {
