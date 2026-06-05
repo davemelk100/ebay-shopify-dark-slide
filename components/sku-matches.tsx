@@ -6,7 +6,7 @@ import { sendBidNotificationIfMatched } from '@/app/actions/email'
 import { simulateOffer } from '@/app/actions/rules'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Loader2, RefreshCw, Check, X, ArrowRight, DollarSign, ShoppingCart, Bell, BellOff, Gavel, Zap } from 'lucide-react'
+import { Loader2, RefreshCw, Check, X, ArrowRight, DollarSign, ShoppingCart, Gavel, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { format } from 'date-fns'
@@ -52,29 +52,14 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
-  const [pollingForActive, setPollingForActive] = useState(false)
-  const [isPolling, setIsPolling] = useState(true)
   const [allOffers, setAllOffers] = useState<EbayOffer[]>([])
   const [recentSales, setRecentSales] = useState<EbaySale[]>([])
   const [actionInProgress, setActionInProgress] = useState<string | null>(null)
   const [counterPrices, setCounterPrices] = useState<Map<string, string>>(new Map())
-  const [notificationsEnabled, setNotificationsEnabled] = useState(false)
   const [evaluatingOfferId, setEvaluatingOfferId] = useState<string | null>(null)
   const [ruleEvaluations, setRuleEvaluations] = useState<Map<string, RuleEvaluation>>(new Map())
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const previousOfferIdsRef = useRef<Set<string>>(new Set())
-
-  const toggleNotifications = () => {
-    // Simple toggle - just flip the state
-    setNotificationsEnabled(prev => !prev)
-    
-    // If enabling, try to get browser permission (but don't block on it)
-    if (!notificationsEnabled && typeof window !== 'undefined' && 'Notification' in window) {
-      if (Notification.permission === 'default') {
-        Notification.requestPermission()
-      }
-    }
-  }
 
   const fetchMatches = useCallback(async () => {
     setLoading(true)
@@ -112,16 +97,17 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
 
   // Load matches on mount
   useEffect(() => {
+    // Request browser notification permission once on mount
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission()
+    }
     // Skip cache for test - always fetch fresh
     fetchMatches()
   }, [fetchMatches])
 
   // Poll for new offers every 15 seconds
   useEffect(() => {
-    if (!isPolling) return
-    
     const checkForOffers = async () => {
-      setPollingForActive(true)
       try {
         const allOffersResult = await getEbayOffers()
         if (allOffersResult.success) {
@@ -133,10 +119,8 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           // Show notifications and send emails for new offers (only if SKU matches Shopify)
           if (newOffers.length > 0) {
             for (const offer of newOffers) {
-              // Browser notification (if enabled)
-              if (notificationsEnabled) {
-                showBidNotification(offer)
-              }
+              // Browser notification (permission handled at browser level)
+              showBidNotification(offer)
               
               // Email notification only if SKU matches Shopify inventory
               if (offer.itemSku) {
@@ -161,8 +145,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         }
       } catch {
         // Silently fail polling
-      } finally {
-        setPollingForActive(false)
       }
     }
     
@@ -173,7 +155,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       clearTimeout(initialTimeout)
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current)
     }
-  }, [isPolling])
+  }, [])
 
   if (loading) {
     return (
@@ -270,63 +252,22 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       {/* Status Bar */}
       <div className="flex items-center justify-between mb-4 p-3 bg-muted/50 rounded-lg">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            {pollingForActive ? (
-              <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
-            ) : isPolling ? (
-              <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
-            ) : (
-              <div className="h-2 w-2 rounded-full bg-gray-400" />
-            )}
-            <span className="text-sm text-muted-foreground">
-              {pollingForActive ? 'Checking eBay...' : isPolling ? 'Auto-polling' : 'Paused'}
-            </span>
-          </div>
           {lastUpdated && (
             <span className="text-xs text-muted-foreground">
               Updated: {format(lastUpdated, 'h:mm:ss a')}
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant={notificationsEnabled ? "default" : "outline"}
-            size="sm"
-            onClick={toggleNotifications}
-            className={`text-xs ${notificationsEnabled ? 'bg-green-600 hover:bg-green-700' : ''}`}
-            title={notificationsEnabled ? 'Click to disable notifications' : 'Click to enable notifications'}
-          >
-            {notificationsEnabled ? (
-              <>
-                <Bell className="h-3 w-3 mr-1" />
-                <span>On</span>
-              </>
-            ) : (
-              <>
-                <BellOff className="h-3 w-3 mr-1" />
-                <span>Off</span>
-              </>
-            )}
-          </Button>
-          <Button
-            variant={isPolling ? "default" : "outline"}
-            size="sm"
-            onClick={() => setIsPolling(!isPolling)}
-            className="text-xs"
-          >
-            {isPolling ? 'Pause' : 'Resume'}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={fetchMatches}
-            disabled={loading}
-            className="text-xs"
-          >
-            <RefreshCw className={`h-3 w-3 mr-1 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
-        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={fetchMatches}
+          disabled={loading}
+          className="text-xs"
+        >
+          <RefreshCw className={`h-3 w-3 mr-1 ${loading ? 'animate-spin' : ''}`} />
+          Refresh
+        </Button>
       </div>
 
       {/* Active eBay Bids */}
