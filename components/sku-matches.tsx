@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, getEbaySales, respondToOffer, type EbayOffer, type EbaySale } from '@/app/actions/ebay'
-import { sendBidNotificationEmail } from '@/app/actions/email'
+import { sendBidNotificationIfMatched } from '@/app/actions/email'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader2, RefreshCw, Check, X, ArrowRight, DollarSign, ShoppingCart, Bell, BellOff } from 'lucide-react'
@@ -118,7 +118,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             offer => !previousOfferIdsRef.current.has(offer.offerId)
           )
           
-          // Show notifications and send emails for new offers
+          // Show notifications and send emails for new offers (only if SKU matches Shopify)
           if (newOffers.length > 0) {
             for (const offer of newOffers) {
               // Browser notification (if enabled)
@@ -126,16 +126,19 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                 showBidNotification(offer)
               }
               
-              // Email notification (always send)
-              sendBidNotificationEmail({
-                itemTitle: offer.itemTitle || 'Unknown Item',
-                itemId: offer.itemId,
-                bidPrice: offer.offerPrice,
-                bidderUserId: offer.buyerUserId,
-                bidCount: offer.bidCount,
-                offerType: offer.offerType,
-                expirationTime: offer.expirationTime,
-              })
+              // Email notification only if SKU matches Shopify inventory
+              if (offer.itemSku) {
+                sendBidNotificationIfMatched({
+                  itemTitle: offer.itemTitle || 'Unknown Item',
+                  itemId: offer.itemId,
+                  itemSku: offer.itemSku,
+                  bidPrice: offer.offerPrice,
+                  bidderUserId: offer.buyerUserId,
+                  bidCount: offer.bidCount,
+                  offerType: offer.offerType,
+                  expirationTime: offer.expirationTime,
+                })
+              }
             }
           }
           
