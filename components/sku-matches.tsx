@@ -264,7 +264,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                     key={offer.offerId || index}
                     className="p-3 rounded-lg bg-white/50 dark:bg-black/20 border"
                   >
-                    <div className="flex justify-between items-start">
+                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2">
                       <div className="flex gap-3">
                         {offer.itemPictureUrl ? (
                           <img
@@ -285,7 +285,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           <p className="text-xs text-muted-foreground">Buyer: {offer.buyerUserId || 'Unknown'}</p>
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="text-left sm:text-right">
                         <p className="text-lg font-bold text-green-600">${offer.offerPrice.toFixed(2)}</p>
                         <Badge variant={offer.offerStatus === 'Pending' ? 'default' : 'secondary'} className="text-xs">
                           {offer.offerStatus || 'Unknown Status'}
