@@ -336,6 +336,51 @@ function extractPictureMapFromInventory(xml: string): Map<string, string> {
   return map
 }
 
+// Fetch a single item's picture URL via the GetItem Trading API call.
+// Used as a fallback when the GetMyeBaySelling / GetBestOffers responses omit pictures.
+async function fetchItemPictureUrl(
+  itemId: string,
+  ebayToken: string,
+  useOAuth: boolean,
+  accessToken?: string
+): Promise<string | null> {
+  try {
+    const requestBody = useOAuth
+      ? `<?xml version="1.0" encoding="utf-8"?>
+<GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <ItemID>${itemId}</ItemID>
+  <DetailLevel>ReturnAll</DetailLevel>
+  <OutputSelector>Item.PictureDetails.GalleryURL</OutputSelector>
+  <OutputSelector>Item.PictureDetails.PictureURL</OutputSelector>
+</GetItemRequest>`
+      : `<?xml version="1.0" encoding="utf-8"?>
+<GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <RequesterCredentials>
+    <eBayAuthToken>${ebayToken}</eBayAuthToken>
+  </RequesterCredentials>
+  <ItemID>${itemId}</ItemID>
+  <DetailLevel>ReturnAll</DetailLevel>
+  <OutputSelector>Item.PictureDetails.GalleryURL</OutputSelector>
+  <OutputSelector>Item.PictureDetails.PictureURL</OutputSelector>
+</GetItemRequest>`
+
+    const response = await fetch(getEbayEndpoint(), {
+      method: 'POST',
+      headers: buildEbayHeaders('GetItem', accessToken),
+      body: requestBody,
+    })
+
+    const text = await response.text()
+    if (text.includes('<Ack>Failure</Ack>')) return null
+
+    const picMatch = text.match(/<GalleryURL>([^<]+)<\/GalleryURL>/i) ||
+                     text.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
+    return picMatch ? picMatch[1].trim() : null
+  } catch {
+    return null
+  }
+}
+
 // Extract bids from auction listings in GetMyeBaySelling response
 function extractBidsFromInventory(xml: string): EbayOffer[] {
   const bids: EbayOffer[] = []
@@ -568,7 +613,27 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
         offer.itemPictureUrl = pictureMap.get(offer.itemId) || null
       }
     }
-    
+
+    // For any offers still missing a picture, fetch it directly via GetItem.
+    // De-duplicate by itemId so we only make one call per unique item.
+    const missingItemIds = Array.from(
+      new Set(allOffers.filter(o => !o.itemPictureUrl && o.itemId).map(o => o.itemId))
+    )
+    if (missingItemIds.length > 0) {
+      const fetchedPictures = await Promise.all(
+        missingItemIds.map(async (itemId) => ({
+          itemId,
+          url: await fetchItemPictureUrl(itemId, ebayToken, useOAuth, accessToken),
+        }))
+      )
+      const fetchedMap = new Map(fetchedPictures.map(p => [p.itemId, p.url]))
+      for (const offer of allOffers) {
+        if (!offer.itemPictureUrl && fetchedMap.get(offer.itemId)) {
+          offer.itemPictureUrl = fetchedMap.get(offer.itemId) || null
+        }
+      }
+    }
+
     return { success: true, offers: allOffers, totalCount: allOffers.length }
     
   } catch (error) {
