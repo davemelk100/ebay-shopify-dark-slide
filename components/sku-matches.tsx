@@ -301,7 +301,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             href={`https://www.ebay.com/itm/${offer.itemId}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="font-medium text-sm text-primary hover:underline inline-flex items-center gap-1"
+                            className="font-medium text-sm text-primary hover:text-primary/70 transition-colors inline-flex items-center gap-1"
                           >
                             {offer.itemTitle || 'Unknown Item'}
                             <ExternalLink className="h-3 w-3 flex-shrink-0" />
