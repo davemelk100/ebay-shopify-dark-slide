@@ -2,6 +2,12 @@
 
 import { auth } from '@/lib/auth'
 import { headers } from 'next/headers'
+import {
+  extractTagValue,
+  extractAllItems as parseAllItems,
+  extractItemInfoFromInventory as parseItemInfoFromInventory,
+  extractBidsFromInventory as parseBidsFromInventory,
+} from '@/lib/ebay/parsers'
 
 export interface EbayListing {
   itemId: string
@@ -129,75 +135,8 @@ function getEbayEndpoint() {
     : 'https://api.sandbox.ebay.com/ws/api.dll'
 }
 
-function extractTagValue(xml: string, tag: string): string {
-  const regex = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i')
-  const match = xml.match(regex)
-  return match ? match[1].trim() : ''
-}
-
 function extractAllItems(xml: string): EbayListing[] {
-  const items: EbayListing[] = []
-  
-  // Match all ItemArray > Item blocks
-  const itemRegex = /<Item>([\s\S]*?)<\/Item>/gi
-  let match
-  
-  while ((match = itemRegex.exec(xml)) !== null) {
-    const itemXml = match[1]
-    
-    const getVal = (tag: string) => {
-      const r = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i')
-      const m = itemXml.match(r)
-      return m ? m[1].trim() : ''
-    }
-    
-    const getNestedVal = (parent: string, child: string) => {
-      const parentRegex = new RegExp(`<${parent}[^>]*>([\\s\\S]*?)</${parent}>`, 'i')
-      const parentMatch = itemXml.match(parentRegex)
-      if (!parentMatch) return ''
-      const childRegex = new RegExp(`<${child}[^>]*>([^<]*)</${child}>`, 'i')
-      const childMatch = parentMatch[1].match(childRegex)
-      return childMatch ? childMatch[1].trim() : ''
-    }
-    
-    // Get picture URL
-    let pictureUrl: string | null = null
-    const picMatch = itemXml.match(/<PictureDetails>[\s\S]*?<GalleryURL>([^<]+)<\/GalleryURL>/i)
-    if (picMatch) {
-      pictureUrl = picMatch[1]
-    } else {
-      const picMatch2 = itemXml.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
-      if (picMatch2) {
-        pictureUrl = picMatch2[1]
-      }
-    }
-    
-    const item: EbayListing = {
-      itemId: getVal('ItemID'),
-      title: getVal('Title'),
-      sku: getVal('SKU') || null,
-      currentPrice: parseFloat(getNestedVal('SellingStatus', 'CurrentPrice') || getNestedVal('BuyItNowPrice', '') || '0'),
-      currency: 'USD',
-      quantity: parseInt(getVal('Quantity') || '1', 10),
-      quantitySold: parseInt(getVal('QuantitySold') || '0', 10),
-      listingType: getVal('ListingType'),
-      bestOfferEnabled: getVal('BestOfferEnabled')?.toLowerCase() === 'true',
-      pictureUrl,
-      viewItemUrl: getVal('ListingDetails')?.includes('ViewItemURL') 
-        ? getNestedVal('ListingDetails', 'ViewItemURL')
-        : `https://www.ebay.com/itm/${getVal('ItemID')}`,
-      watchCount: parseInt(getVal('WatchCount') || '0', 10),
-      startTime: getNestedVal('ListingDetails', 'StartTime') || getVal('StartTime'),
-      endTime: getNestedVal('ListingDetails', 'EndTime') || getVal('EndTime'),
-      listingStatus: getNestedVal('SellingStatus', 'ListingStatus') || 'Active',
-    }
-    
-    if (item.itemId) {
-      items.push(item)
-    }
-  }
-  
-  return items
+  return parseAllItems(xml)
 }
 
 export async function getEbayInventory(pageNumber: number = 1, entriesPerPage: number = 25): Promise<EbayInventoryResponse> {
@@ -319,25 +258,7 @@ export interface EbayOffersResponse {
 
 // Build a map of itemId -> { picture URL, sku, title } from all items in a GetMyeBaySelling response
 function extractItemInfoFromInventory(xml: string): Map<string, { picture: string | null; sku: string | null; title: string | null }> {
-  const map = new Map<string, { picture: string | null; sku: string | null; title: string | null }>()
-  const itemRegex = /<Item>([\s\S]*?)<\/Item>/gi
-  let match
-  while ((match = itemRegex.exec(xml)) !== null) {
-    const itemXml = match[1]
-    const idMatch = itemXml.match(/<ItemID>([^<]+)<\/ItemID>/i)
-    if (!idMatch) continue
-    const itemId = idMatch[1].trim()
-    const picMatch = itemXml.match(/<GalleryURL>([^<]+)<\/GalleryURL>/i) ||
-                     itemXml.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
-    const skuMatch = itemXml.match(/<SKU>([^<]+)<\/SKU>/i)
-    const titleMatch = itemXml.match(/<Title>([^<]+)<\/Title>/i)
-    map.set(itemId, {
-      picture: picMatch ? picMatch[1].trim() : null,
-      sku: skuMatch ? skuMatch[1].trim() : null,
-      title: titleMatch ? titleMatch[1].trim() : null,
-    })
-  }
-  return map
+  return parseItemInfoFromInventory(xml)
 }
 
 // Fetch a single item's picture URL and SKU via the GetItem Trading API call.
@@ -399,80 +320,7 @@ async function fetchItemInfo(
 
 // Extract bids from auction listings in GetMyeBaySelling response
 function extractBidsFromInventory(xml: string): EbayOffer[] {
-  const bids: EbayOffer[] = []
-  
-  const itemRegex = /<Item>([\s\S]*?)<\/Item>/gi
-  let match
-  
-  while ((match = itemRegex.exec(xml)) !== null) {
-    const itemXml = match[1]
-    
-    const getVal = (tag: string) => {
-      const r = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i')
-      const m = itemXml.match(r)
-      return m ? m[1].trim() : ''
-    }
-    
-    const getNestedVal = (parent: string, child: string) => {
-      const parentRegex = new RegExp(`<${parent}[^>]*>([\\s\\S]*?)</${parent}>`, 'i')
-      const parentMatch = itemXml.match(parentRegex)
-      if (!parentMatch) return ''
-      const childRegex = new RegExp(`<${child}[^>]*>([^<]*)</${child}>`, 'i')
-      const childMatch = parentMatch[1].match(childRegex)
-      return childMatch ? childMatch[1].trim() : ''
-    }
-    
-    // Check if this is an auction listing with bids
-    const listingType = getVal('ListingType')
-    const bidCount = parseInt(getNestedVal('SellingStatus', 'BidCount') || '0', 10)
-    
-    // Only include auction items that have at least 1 bid and haven't expired
-    if ((listingType === 'Chinese' || listingType === 'Auction') && bidCount > 0) {
-      const itemId = getVal('ItemID')
-      const title = getVal('Title')
-      const endTime = getNestedVal('ListingDetails', 'EndTime') || getVal('EndTime')
-      const sku = getVal('SKU') || null
-      const pictureMatch = itemXml.match(/<GalleryURL>([^<]+)<\/GalleryURL>/i) ||
-                          itemXml.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
-      const pictureUrl = pictureMatch ? pictureMatch[1] : null
-      const currentPrice = parseFloat(getNestedVal('SellingStatus', 'CurrentPrice') || '0')
-      const highBidder = getNestedVal('SellingStatus', 'HighBidder')
-      const highBidderUserId = highBidder ? (() => {
-        const userMatch = highBidder.match(/<UserID>([^<]+)<\/UserID>/i)
-        return userMatch ? userMatch[1] : ''
-      })() : ''
-      
-      // Skip expired auctions
-      if (endTime) {
-        const endDate = new Date(endTime)
-        if (endDate < new Date()) {
-          continue
-        }
-      }
-      
-      const bid: EbayOffer = {
-        offerId: `bid-${itemId}`,
-        itemId,
-        itemTitle: title,
-        itemSku: sku,
-        itemPictureUrl: pictureUrl,
-        offerPrice: currentPrice,
-        currency: 'USD',
-        quantity: 1,
-        buyerUserId: highBidderUserId,
-        offerStatus: 'Active',
-        expirationTime: endTime,
-        createdTime: '',
-        bestOfferCodeType: 'Bid',
-        offerType: 'bid',
-        bidCount,
-      }
-      
-      bids.push(bid)
-    }
-  }
-  
-  return bids
+  return parseBidsFromInventory(xml)
 }
 
 // Get Best Offers and Bids
