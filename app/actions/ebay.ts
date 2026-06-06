@@ -317,9 +317,9 @@ export interface EbayOffersResponse {
   error?: string
 }
 
-// Build a map of itemId -> { picture URL, sku } from all items in a GetMyeBaySelling response
-function extractItemInfoFromInventory(xml: string): Map<string, { picture: string | null; sku: string | null }> {
-  const map = new Map<string, { picture: string | null; sku: string | null }>()
+// Build a map of itemId -> { picture URL, sku, title } from all items in a GetMyeBaySelling response
+function extractItemInfoFromInventory(xml: string): Map<string, { picture: string | null; sku: string | null; title: string | null }> {
+  const map = new Map<string, { picture: string | null; sku: string | null; title: string | null }>()
   const itemRegex = /<Item>([\s\S]*?)<\/Item>/gi
   let match
   while ((match = itemRegex.exec(xml)) !== null) {
@@ -330,9 +330,11 @@ function extractItemInfoFromInventory(xml: string): Map<string, { picture: strin
     const picMatch = itemXml.match(/<GalleryURL>([^<]+)<\/GalleryURL>/i) ||
                      itemXml.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
     const skuMatch = itemXml.match(/<SKU>([^<]+)<\/SKU>/i)
+    const titleMatch = itemXml.match(/<Title>([^<]+)<\/Title>/i)
     map.set(itemId, {
       picture: picMatch ? picMatch[1].trim() : null,
       sku: skuMatch ? skuMatch[1].trim() : null,
+      title: titleMatch ? titleMatch[1].trim() : null,
     })
   }
   return map
@@ -345,13 +347,14 @@ async function fetchItemInfo(
   ebayToken: string,
   useOAuth: boolean,
   accessToken?: string
-): Promise<{ picture: string | null; sku: string | null }> {
+): Promise<{ picture: string | null; sku: string | null; title: string | null }> {
   try {
     const requestBody = useOAuth
       ? `<?xml version="1.0" encoding="utf-8"?>
 <GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents">
   <ItemID>${itemId}</ItemID>
   <DetailLevel>ReturnAll</DetailLevel>
+  <OutputSelector>Item.Title</OutputSelector>
   <OutputSelector>Item.SKU</OutputSelector>
   <OutputSelector>Item.PictureDetails.GalleryURL</OutputSelector>
   <OutputSelector>Item.PictureDetails.PictureURL</OutputSelector>
@@ -363,6 +366,7 @@ async function fetchItemInfo(
   </RequesterCredentials>
   <ItemID>${itemId}</ItemID>
   <DetailLevel>ReturnAll</DetailLevel>
+  <OutputSelector>Item.Title</OutputSelector>
   <OutputSelector>Item.SKU</OutputSelector>
   <OutputSelector>Item.PictureDetails.GalleryURL</OutputSelector>
   <OutputSelector>Item.PictureDetails.PictureURL</OutputSelector>
@@ -376,20 +380,20 @@ async function fetchItemInfo(
 
     const text = await response.text()
     if (text.includes('<Ack>Failure</Ack>')) {
-      console.log(`[v0] GetItem ${itemId} failed:`, text.slice(0, 500))
-      return { picture: null, sku: null }
+      return { picture: null, sku: null, title: null }
     }
 
     const picMatch = text.match(/<GalleryURL>([^<]+)<\/GalleryURL>/i) ||
                      text.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
     const skuMatch = text.match(/<SKU>([^<]+)<\/SKU>/i)
-    console.log(`[v0] GetItem ${itemId} -> sku=${skuMatch ? skuMatch[1].trim() : 'NONE'}, hasPic=${!!picMatch}`)
+    const titleMatch = text.match(/<Title>([^<]+)<\/Title>/i)
     return {
       picture: picMatch ? picMatch[1].trim() : null,
       sku: skuMatch ? skuMatch[1].trim() : null,
+      title: titleMatch ? titleMatch[1].trim() : null,
     }
   } catch {
-    return { picture: null, sku: null }
+    return { picture: null, sku: null, title: null }
   }
 }
 
@@ -617,21 +621,24 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
       allOffers.push(...auctionBids)
     }
     
-    // Build a map of itemId -> { picture, sku } from the active inventory listings,
+    // Build a map of itemId -> { picture, sku, title } from the active inventory listings,
     // then backfill any offers (e.g. Best Offers) that are missing them.
+    const isPlaceholderTitle = (offer: EbayOffer) =>
+      !offer.itemTitle || offer.itemTitle === `Item ${offer.itemId}` || offer.itemTitle === 'Unknown Item'
     const itemInfoMap = extractItemInfoFromInventory(inventoryText)
     for (const offer of allOffers) {
       const info = offer.itemId ? itemInfoMap.get(offer.itemId) : undefined
       if (info) {
         if (!offer.itemPictureUrl && info.picture) offer.itemPictureUrl = info.picture
         if (!offer.itemSku && info.sku) offer.itemSku = info.sku
+        if (isPlaceholderTitle(offer) && info.title) offer.itemTitle = info.title
       }
     }
 
-    // For any offers still missing a picture or SKU, fetch them directly via GetItem.
+    // For any offers still missing a picture, SKU, or title, fetch them directly via GetItem.
     // De-duplicate by itemId so we only make one call per unique item.
     const missingItemIds = Array.from(
-      new Set(allOffers.filter(o => (!o.itemPictureUrl || !o.itemSku) && o.itemId).map(o => o.itemId))
+      new Set(allOffers.filter(o => (!o.itemPictureUrl || !o.itemSku || isPlaceholderTitle(o)) && o.itemId).map(o => o.itemId))
     )
     if (missingItemIds.length > 0) {
       const fetched = await Promise.all(
@@ -646,6 +653,7 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
         if (info) {
           if (!offer.itemPictureUrl && info.picture) offer.itemPictureUrl = info.picture
           if (!offer.itemSku && info.sku) offer.itemSku = info.sku
+          if (isPlaceholderTitle(offer) && info.title) offer.itemTitle = info.title
         }
       }
     }
