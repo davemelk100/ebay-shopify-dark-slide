@@ -6,7 +6,7 @@ import { sendBidNotificationIfMatched } from '@/app/actions/email'
 import { simulateOffer } from '@/app/actions/rules'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Loader2, RefreshCw, Check, X, DollarSign, Gavel, Zap, Undo2 } from 'lucide-react'
+import { Loader2, RefreshCw, Check, X, DollarSign, Gavel, Zap, Undo2, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { format } from 'date-fns'
 
@@ -297,7 +297,15 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           </div>
                         )}
                         <div>
-                          <p className="font-medium text-sm">{offer.itemTitle || 'Unknown Item'}</p>
+                          <a
+                            href={`https://www.ebay.com/itm/${offer.itemId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-sm text-primary hover:underline inline-flex items-center gap-1"
+                          >
+                            {offer.itemTitle || 'Unknown Item'}
+                            <ExternalLink className="h-3 w-3 flex-shrink-0" />
+                          </a>
                           <p className="text-xs text-muted-foreground">Item ID: {offer.itemId}</p>
                           {offer.itemSku && (
                             <p className="text-xs text-muted-foreground">
