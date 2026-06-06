@@ -450,6 +450,12 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                       </div>
                     )}
                     
+                    {offer.createdTime && (
+                      <p className="text-xs text-muted-foreground mt-2">
+                        Placed: {format(new Date(offer.createdTime), 'MMM d, h:mm a')}
+                      </p>
+                    )}
+
                     {offer.expirationTime && (
                       <p className="text-xs text-muted-foreground mt-2">
                         Expires: {format(new Date(offer.expirationTime), 'MMM d, h:mm a')}
