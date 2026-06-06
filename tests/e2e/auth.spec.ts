@@ -9,7 +9,7 @@ test.describe('Auth gate', () => {
   test('redirects unauthenticated users from the dashboard to sign-in', async ({ page }) => {
     await page.goto('/')
     await expect(page).toHaveURL(/\/sign-in/)
-    await expect(page.getByText('Sign In', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible()
   })
 
   test('renders the sign-in form with email and password fields', async ({ page }) => {
