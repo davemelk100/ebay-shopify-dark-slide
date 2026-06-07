@@ -490,33 +490,12 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
       if (errMatch) console.log('[v0] GetMyeBaySelling error:', errMatch[1])
     }
     
-    // A single buyer can have a back-and-forth Best Offer negotiation thread on one
-    // listing (multiple counter-offers, all Pending). We want the LATEST offer per
-    // BUYER per listing — NOT one card per listing. Different buyers offering on the
-    // same item must each remain a separate active bid. Key on itemId + buyerUserId.
-    console.log('[v0] best offers BEFORE dedupe:', allOffers.map(o => ({ id: o.offerId, itemId: o.itemId, buyer: o.buyerUserId, price: o.offerPrice, created: o.createdTime })))
-    const latestByBuyer = new Map<string, EbayOffer>()
-    for (const offer of allOffers) {
-      const key = `${offer.itemId}::${offer.buyerUserId || offer.offerId}`
-      const existing = latestByBuyer.get(key)
-      if (!existing) {
-        latestByBuyer.set(key, offer)
-        continue
-      }
-      const offerTime = Date.parse(offer.createdTime || '') || 0
-      const existingTime = Date.parse(existing.createdTime || '') || 0
-      // Prefer the newer createdTime; fall back to higher offerId (eBay IDs increment).
-      const isNewer = offerTime !== existingTime
-        ? offerTime > existingTime
-        : Number(offer.offerId) > Number(existing.offerId)
-      if (isNewer) latestByBuyer.set(key, offer)
-    }
-    allOffers.length = 0
-    allOffers.push(...latestByBuyer.values())
-
+    // Every Pending Best Offer returned by eBay is a distinct active offer (unique
+    // offerId) that the seller can act on. Show them all as separate cards — do NOT
+    // collapse them, even when they share the same listing or buyer.
     if (!inventoryText.includes('<Ack>Failure</Ack>')) {
       const auctionBids = extractBidsFromInventory(inventoryText)
-      console.log('[v0] best offers AFTER dedupe:', allOffers.map(o => ({ id: o.offerId, itemId: o.itemId, buyer: o.buyerUserId, sku: o.itemSku, price: o.offerPrice, created: o.createdTime })))
+      console.log('[v0] active best offers:', allOffers.map(o => ({ id: o.offerId, itemId: o.itemId, buyer: o.buyerUserId, sku: o.itemSku, price: o.offerPrice })))
       console.log('[v0] auction bids parsed:', auctionBids.map(o => ({ id: o.offerId, itemId: o.itemId, type: o.offerType })))
       allOffers.push(...auctionBids)
     }
