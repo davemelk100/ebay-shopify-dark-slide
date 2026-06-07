@@ -360,6 +360,7 @@ export async function simulateOffer(
       profit: number
       marginPercent: number
     }
+    noMatchReasons?: string[]
   }
   error?: string
 }> {
@@ -401,6 +402,7 @@ export async function simulateOffer(
         counterPrice: evaluation.counterPrice,
         feeBreakdown: evaluation.feeBreakdown,
         marginInfo: evaluation.marginInfo,
+        noMatchReasons: evaluation.noMatchReasons,
       },
     }
   } catch (error) {

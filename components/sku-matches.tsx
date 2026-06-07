@@ -46,6 +46,7 @@ interface RuleEvaluation {
   estimatedNet: number
   marginPercent?: number
   profit?: number
+  noMatchReasons?: string[]
 }
 
 // Records the outcome of an action taken on a bid (Accept/Decline/Counter),
@@ -322,6 +323,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           estimatedNet: result.result.feeBreakdown.estimatedNet,
           marginPercent: result.result.marginInfo?.marginPercent,
           profit: result.result.marginInfo?.profit,
+          noMatchReasons: result.result.noMatchReasons,
         }
         setRuleEvaluations(prev => new Map(prev).set(offer.offerId, evaluation))
         // Pre-fill the counter input if the rule recommends a counter
@@ -610,6 +612,19 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             <span>Margin: <span className="font-medium text-foreground">{evaluation.marginPercent.toFixed(1)}%</span></span>
                           )}
                         </div>
+                        {evaluation.decision === 'no_match' && evaluation.noMatchReasons && evaluation.noMatchReasons.length > 0 && (
+                          <div className="mt-2 pt-2 border-t border-purple-200 dark:border-purple-800">
+                            <p className="text-xs font-medium text-muted-foreground mb-1">Why no rule applied:</p>
+                            <ul className="space-y-1">
+                              {evaluation.noMatchReasons.map((reason, i) => (
+                                <li key={i} className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                                  <span className="text-amber-500 mt-0.5 flex-shrink-0">•</span>
+                                  <span>{reason}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
                       </div>
                     )}
 
