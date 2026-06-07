@@ -45,19 +45,19 @@ export default async function DashboardPage() {
         <Tabs defaultValue="rules" className="space-y-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-col gap-1">
-              <span className="text-xs text-muted-foreground">Rules, Profiles, History</span>
-              <TabsList className="grid w-full max-w-md grid-cols-3">
-                <TabsTrigger value="rules">Rules</TabsTrigger>
-                <TabsTrigger value="fees">Fee Profiles</TabsTrigger>
-                <TabsTrigger value="history">Audit History</TabsTrigger>
-              </TabsList>
-            </div>
-            <div className="flex flex-col gap-1">
               <span className="text-xs text-muted-foreground">Inventory</span>
               <TabsList className="grid grid-cols-3">
                 <TabsTrigger value="ebay">eBay</TabsTrigger>
                 <TabsTrigger value="shopify">Shopify</TabsTrigger>
                 <TabsTrigger value="matches">Active Bids</TabsTrigger>
+              </TabsList>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-muted-foreground">Rules, Profiles, History</span>
+              <TabsList className="grid w-full max-w-md grid-cols-3">
+                <TabsTrigger value="rules">Rules</TabsTrigger>
+                <TabsTrigger value="fees">Fee Profiles</TabsTrigger>
+                <TabsTrigger value="history">Audit History</TabsTrigger>
               </TabsList>
             </div>
           </div>
