@@ -57,7 +57,7 @@ export default async function DashboardPage() {
               <TabsList className="grid grid-cols-3">
                 <TabsTrigger value="ebay">eBay</TabsTrigger>
                 <TabsTrigger value="shopify">Shopify</TabsTrigger>
-                <TabsTrigger value="matches">Matches</TabsTrigger>
+                <TabsTrigger value="matches">Active Bids</TabsTrigger>
               </TabsList>
             </div>
           </div>
