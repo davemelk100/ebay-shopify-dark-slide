@@ -85,6 +85,40 @@ export interface EvaluationResult {
     profit: number
     marginPercent: number
   }
+  // When decision is 'no_match', explains why each active rule failed to apply.
+  noMatchReasons?: string[]
+}
+
+// Human-readable labels for rule condition types and operators.
+const CONDITION_TYPE_LABELS: Record<string, string> = {
+  gross_percent: 'offer as % of BIN price',
+  net_percent: 'net as % of BIN net',
+  gross_floor: 'offer price',
+  net_floor: 'estimated net',
+  margin_percent: 'margin %',
+  min_profit: 'profit',
+}
+
+const OPERATOR_LABELS: Record<string, string> = {
+  gte: '≥',
+  lte: '≤',
+  gt: '>',
+  lt: '<',
+  eq: '=',
+}
+
+function formatTestValue(conditionType: string, value: number): string {
+  if (conditionType === 'gross_percent' || conditionType === 'net_percent' || conditionType === 'margin_percent') {
+    return `${value.toFixed(1)}%`
+  }
+  return `$${value.toFixed(2)}`
+}
+
+function formatConditionValue(conditionType: string, value: number): string {
+  if (conditionType === 'gross_percent' || conditionType === 'net_percent' || conditionType === 'margin_percent') {
+    return `${value}%`
+  }
+  return `$${value.toFixed(2)}`
 }
 
 export function evaluateOffer(
@@ -114,9 +148,17 @@ export function evaluateOffer(
     .filter((r) => r.isActive)
     .sort((a, b) => a.priority - b.priority)
 
+  // Track why each rule failed so we can explain a no_match outcome.
+  const noMatchReasons: string[] = []
+
+  if (sortedRules.length === 0) {
+    noMatchReasons.push('No active rules are configured.')
+  }
+
   for (const rule of sortedRules) {
     const conditionValue = parseFloat(rule.conditionValue)
     let testValue: number
+    const typeLabel = CONDITION_TYPE_LABELS[rule.conditionType] || rule.conditionType
 
     // Determine what value to test based on condition type
     switch (rule.conditionType) {
@@ -137,15 +179,26 @@ export function evaluateOffer(
         break
       case 'margin_percent':
         // Skip this rule if no cost data available
-        if (!marginInfo) continue
+        if (!marginInfo) {
+          noMatchReasons.push(
+            `"${rule.name}" skipped: needs Shopify cost data to evaluate margin, but none is available.`
+          )
+          continue
+        }
         testValue = marginInfo.marginPercent
         break
       case 'min_profit':
         // Skip this rule if no cost data available
-        if (!marginInfo) continue
+        if (!marginInfo) {
+          noMatchReasons.push(
+            `"${rule.name}" skipped: needs Shopify cost data to evaluate profit, but none is available.`
+          )
+          continue
+        }
         testValue = marginInfo.profit
         break
       default:
+        noMatchReasons.push(`"${rule.name}" skipped: unknown condition type "${rule.conditionType}".`)
         continue
     }
 
@@ -200,6 +253,13 @@ export function evaluateOffer(
 
       return result
     }
+
+    // Condition did not match — record a human-readable explanation.
+    const opLabel = OPERATOR_LABELS[rule.conditionOperator] || rule.conditionOperator
+    noMatchReasons.push(
+      `"${rule.name}" did not match: ${typeLabel} is ${formatTestValue(rule.conditionType, testValue)}, ` +
+        `but the rule requires ${opLabel} ${formatConditionValue(rule.conditionType, conditionValue)}.`
+    )
   }
 
   return {
@@ -207,5 +267,6 @@ export function evaluateOffer(
     decision: 'no_match',
     feeBreakdown,
     marginInfo,
+    noMatchReasons,
   }
 }

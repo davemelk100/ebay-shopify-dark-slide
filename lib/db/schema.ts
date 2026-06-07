@@ -130,8 +130,18 @@ export const rulesetVersions = pgTable("ruleset_versions", {
   userId: text("userId").notNull(),
 })
 
+// Invite/allowlist: only emails present here may create an account
+export const allowedEmail = pgTable("allowed_email", {
+  id: text("id").primaryKey().default("gen_random_uuid()"),
+  email: text("email").notNull().unique(),
+  invitedBy: text("invitedBy"),
+  usedAt: timestamp("usedAt", { withTimezone: true }),
+  createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow(),
+})
+
 // Type exports
 export type User = typeof user.$inferSelect
+export type AllowedEmail = typeof allowedEmail.$inferSelect
 export type Rule = typeof rules.$inferSelect
 export type NewRule = typeof rules.$inferInsert
 export type FeeProfile = typeof feeProfiles.$inferSelect

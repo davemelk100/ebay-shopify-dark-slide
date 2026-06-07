@@ -382,9 +382,33 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     const bestOffersText = await bestOffersResponse.text()
 
     const allOffers: EbayOffer[] = []
-    
+
+    // Helper to surface eBay's own error message from a response body.
+    const extractEbayError = (xml: string): string | null => {
+      const m = xml.match(/<LongMessage>([^<]+)<\/LongMessage>/i) ||
+                xml.match(/<ShortMessage>([^<]+)<\/ShortMessage>/i)
+      return m ? m[1].trim() : null
+    }
+
+    // Detect a genuine API failure on the Best Offers call. GetBestOffers is the
+    // primary source of offers, so a Failure here means the data is incomplete.
+    // We must NOT report this as an empty success — the 15s poller would then
+    // overwrite the user's currently-displayed bids with an empty list, which is
+    // exactly what made bids "show only sporadically". Return failure instead so
+    // the client keeps the last good data.
+    const bestOffersFailed = bestOffersText.includes('<Ack>Failure</Ack>')
+    if (bestOffersFailed) {
+      const ebayError = extractEbayError(bestOffersText)
+      return {
+        success: false,
+        offers: [],
+        totalCount: 0,
+        error: ebayError || 'eBay GetBestOffers request failed (possibly rate-limited). Keeping previous results.',
+      }
+    }
+
     // Parse Best Offers from response
-    if (!bestOffersText.includes('<Ack>Failure</Ack>')) {
+    {
       // The response contains one <ItemBestOffers> block PER LISTING, each with its
       // own <ItemID> and one or more <BestOffer> entries. Iterate per listing so each
       // listing's offers are tagged with the correct itemId (matching the whole
@@ -492,7 +516,21 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     
     const inventoryText = await inventoryResponse.text()
 
-    if (!inventoryText.includes('<Ack>Failure</Ack>')) {
+    // A failure on the inventory call means auction bids and item enrichment
+    // (pictures, SKUs, titles, listing prices) are incomplete. Treat it as a
+    // failure so the client retains its last good data instead of flashing a
+    // partial/empty list.
+    if (inventoryText.includes('<Ack>Failure</Ack>')) {
+      const ebayError = extractEbayError(inventoryText)
+      return {
+        success: false,
+        offers: [],
+        totalCount: 0,
+        error: ebayError || 'eBay GetMyeBaySelling request failed (possibly rate-limited). Keeping previous results.',
+      }
+    }
+
+    {
       const auctionBids = extractBidsFromInventory(inventoryText)
       allOffers.push(...auctionBids)
     }

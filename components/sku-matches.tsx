@@ -7,7 +7,7 @@ import { sendBidNotificationIfMatched } from '@/app/actions/email'
 import { simulateOffer } from '@/app/actions/rules'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Loader2, RefreshCw, Check, X, DollarSign, Gavel, Zap, Undo2, ExternalLink } from 'lucide-react'
+import { Loader2, RefreshCw, Check, X, DollarSign, Gavel, Zap, Undo2, ExternalLink, CheckCircle2, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { format } from 'date-fns'
 
@@ -46,6 +46,19 @@ interface RuleEvaluation {
   estimatedNet: number
   marginPercent?: number
   profit?: number
+  noMatchReasons?: string[]
+}
+
+// Records the outcome of an action taken on a bid (Accept/Decline/Counter),
+// including which rule (if any) drove it and whether the eBay call succeeded.
+interface ActionResult {
+  action: 'Accept' | 'Decline' | 'Counter'
+  counterPrice?: number
+  success: boolean
+  error?: string
+  appliedViaRule: boolean
+  ruleName?: string | null
+  ruleDecision?: string
 }
 
 interface ShopifyMatch {
@@ -64,6 +77,10 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [counterPrices, setCounterPrices] = useState<Map<string, string>>(new Map())
   const [evaluatingOfferId, setEvaluatingOfferId] = useState<string | null>(null)
   const [ruleEvaluations, setRuleEvaluations] = useState<Map<string, RuleEvaluation>>(new Map())
+  // Outcome of the last action taken on each offer, keyed by offerId. Kept after
+  // the offer is removed so the user can see which rules were applied and whether
+  // the action succeeded.
+  const [actionResults, setActionResults] = useState<Map<string, ActionResult>>(new Map())
   const [shopifyMatches, setShopifyMatches] = useState<Map<string, ShopifyMatch>>(new Map())
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const previousOfferIdsRef = useRef<Set<string>>(new Set())
@@ -112,7 +129,13 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     const checkForOffers = async () => {
       try {
         const allOffersResult = await getEbayOffers()
-        if (allOffersResult.success) {
+        // If the fetch failed (e.g. eBay rate-limited a poll), keep the last good
+        // data on screen instead of clearing it. Overwriting with an empty/failed
+        // result is what made bids appear only sporadically.
+        if (!allOffersResult.success) {
+          return
+        }
+        {
           // Check for new offers that weren't in the previous set
           const newOffers = allOffersResult.offers.filter(
             offer => !previousOfferIdsRef.current.has(offer.offerId)
@@ -209,11 +232,13 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center gap-2 text-sm text-muted-foreground py-8">
-        <div className="flex items-center gap-2">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Fetching eBay data...
-        </div>
+      <div className="flex flex-col items-center justify-center gap-3 py-12">
+        <img
+          src="/loading-spinner.png"
+          alt="Loading"
+          className="h-12 w-12 animate-spin [animation-duration:1s]"
+        />
+        <p className="text-sm text-muted-foreground">Fetching eBay data...</p>
       </div>
     )
   }
@@ -235,19 +260,44 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     itemId: string, 
     offerId: string, 
     action: 'Accept' | 'Decline' | 'Counter',
-    counterPrice?: number
+    counterPrice?: number,
+    ruleContext?: { ruleName: string | null; decision: string }
   ) => {
     setActionInProgress(offerId)
     try {
       const result = await respondToOffer(offerId, itemId, action, counterPrice)
+      // Record the outcome (and which rule drove it, if any) so the user can see
+      // what was applied and whether it succeeded.
+      setActionResults(prev => new Map(prev).set(offerId, {
+        action,
+        counterPrice,
+        success: result.success,
+        error: result.error,
+        appliedViaRule: !!ruleContext,
+        ruleName: ruleContext?.ruleName,
+        ruleDecision: ruleContext?.decision,
+      }))
       if (result.success) {
-        setAllOffers(prev => prev.filter(o => o.offerId !== offerId))
-        fetchMatches()
+        // Keep the card visible briefly so the result banner is seen, then refresh.
+        setTimeout(() => {
+          setAllOffers(prev => prev.filter(o => o.offerId !== offerId))
+          fetchMatches()
+        }, 4000)
       } else {
         setError(result.error || 'Failed to respond to offer')
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to respond to offer')
+      const message = err instanceof Error ? err.message : 'Failed to respond to offer'
+      setActionResults(prev => new Map(prev).set(offerId, {
+        action,
+        counterPrice,
+        success: false,
+        error: message,
+        appliedViaRule: !!ruleContext,
+        ruleName: ruleContext?.ruleName,
+        ruleDecision: ruleContext?.decision,
+      }))
+      setError(message)
     } finally {
       setActionInProgress(null)
     }
@@ -273,6 +323,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           estimatedNet: result.result.feeBreakdown.estimatedNet,
           marginPercent: result.result.marginInfo?.marginPercent,
           profit: result.result.marginInfo?.profit,
+          noMatchReasons: result.result.noMatchReasons,
         }
         setRuleEvaluations(prev => new Map(prev).set(offer.offerId, evaluation))
         // Pre-fill the counter input if the rule recommends a counter
@@ -291,12 +342,13 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
 
   // Execute the rule's recommended decision
   const handleExecuteRule = async (offer: EbayOffer, evaluation: RuleEvaluation) => {
+    const ruleContext = { ruleName: evaluation.ruleName, decision: evaluation.decision }
     if (evaluation.decision === 'accept') {
-      await handleOfferAction(offer.itemId, offer.offerId, 'Accept')
+      await handleOfferAction(offer.itemId, offer.offerId, 'Accept', undefined, ruleContext)
     } else if (evaluation.decision === 'decline') {
-      await handleOfferAction(offer.itemId, offer.offerId, 'Decline')
+      await handleOfferAction(offer.itemId, offer.offerId, 'Decline', undefined, ruleContext)
     } else if (evaluation.decision === 'counter' && evaluation.counterPrice) {
-      await handleOfferAction(offer.itemId, offer.offerId, 'Counter', evaluation.counterPrice)
+      await handleOfferAction(offer.itemId, offer.offerId, 'Counter', evaluation.counterPrice, ruleContext)
     }
   }
 
@@ -340,15 +392,11 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             <Badge variant="secondary" className="text-xs">{visibleOffers.length} bids</Badge>
           </div>
           
-          {visibleOffers.length === 0 ? (
-            <div className="text-center py-4 text-muted-foreground">
-              <p className="text-sm">No matching offers or bids found</p>
-              <p className="text-xs mt-1">Only pending items whose eBay SKU matches a Shopify SKU are shown here</p>
-            </div>
-          ) : (
+          {visibleOffers.length === 0 ? null : (
             <div className="space-y-3">
               {visibleOffers.map((offer, index) => {
                 const evaluation = ruleEvaluations.get(offer.offerId)
+                const actionResult = actionResults.get(offer.offerId)
                 const shopify = offer.itemSku ? shopifyMatches.get(offer.itemSku) : undefined
                 return (
                   <div 
@@ -563,6 +611,69 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           {evaluation.marginPercent !== undefined && (
                             <span>Margin: <span className="font-medium text-foreground">{evaluation.marginPercent.toFixed(1)}%</span></span>
                           )}
+                        </div>
+                        {evaluation.decision === 'no_match' && evaluation.noMatchReasons && evaluation.noMatchReasons.length > 0 && (
+                          <div className="mt-2 pt-2 border-t border-purple-200 dark:border-purple-800">
+                            <p className="text-xs font-medium text-muted-foreground mb-1">Why no rule applied:</p>
+                            <ul className="space-y-1">
+                              {evaluation.noMatchReasons.map((reason, i) => (
+                                <li key={i} className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                                  <span className="text-amber-500 mt-0.5 flex-shrink-0">•</span>
+                                  <span>{reason}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Action Result: shows the action taken, which rule (if any) drove it, and outcome */}
+                    {actionResult && (
+                      <div
+                        className={`mt-3 p-3 rounded-lg border ${
+                          actionResult.success
+                            ? 'bg-green-50 border-green-200 dark:bg-green-950/30 dark:border-green-900'
+                            : 'bg-red-50 border-red-200 dark:bg-red-950/30 dark:border-red-900'
+                        }`}
+                        role="status"
+                      >
+                        <div className="flex items-start gap-2">
+                          {actionResult.success ? (
+                            <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400 mt-0.5 flex-shrink-0" />
+                          ) : (
+                            <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" />
+                          )}
+                          <div className="text-xs">
+                            <p
+                              className={`font-medium ${
+                                actionResult.success
+                                  ? 'text-green-700 dark:text-green-300'
+                                  : 'text-red-700 dark:text-red-300'
+                              }`}
+                            >
+                              {actionResult.action === 'Counter'
+                                ? `Counter${actionResult.counterPrice ? ` at $${actionResult.counterPrice.toFixed(2)}` : ''}`
+                                : actionResult.action}
+                              {actionResult.success ? ' applied successfully' : ' failed to apply'}
+                            </p>
+                            <p className="text-muted-foreground mt-1">
+                              {actionResult.appliedViaRule ? (
+                                <>
+                                  Rule applied:{' '}
+                                  <span className="font-medium text-foreground">
+                                    {actionResult.ruleName || 'Active ruleset'}
+                                  </span>
+                                  {actionResult.ruleDecision ? ` (${actionResult.ruleDecision})` : ''}
+                                </>
+                              ) : (
+                                'Applied manually (no rule)'
+                              )}
+                            </p>
+                            {!actionResult.success && actionResult.error && (
+                              <p className="text-red-600 dark:text-red-400 mt-1">{actionResult.error}</p>
+                            )}
+                          </div>
                         </div>
                       </div>
                     )}

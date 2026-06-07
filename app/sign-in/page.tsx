@@ -1,3 +1,4 @@
+import { Suspense } from "react"
 import { redirect } from "next/navigation"
 import { headers } from "next/headers"
 import { auth } from "@/lib/auth"
@@ -9,7 +10,9 @@ export default async function SignInPage() {
 
   return (
     <main className="min-h-screen flex items-center justify-center p-4 bg-background">
-      <AuthForm mode="sign-in" />
+      <Suspense fallback={null}>
+        <AuthForm mode="sign-in" />
+      </Suspense>
     </main>
   )
 }

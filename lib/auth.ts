@@ -1,7 +1,10 @@
 import { betterAuth } from "better-auth"
 import { Pool } from "pg"
+import { Resend } from "resend"
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL })
+
+const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null
 
 const getBaseURL = () => {
   if (process.env.BETTER_AUTH_URL) return process.env.BETTER_AUTH_URL
@@ -22,17 +25,101 @@ const getTrustedOrigins = () => {
   return origins
 }
 
+/**
+ * Invite/allowlist gate: an email may only create an account if it exists in
+ * the `allowed_email` table. This is enforced at the database-hook level so it
+ * holds even if the sign-up HTTP endpoint is called directly.
+ */
+async function isEmailAllowed(email: string): Promise<boolean> {
+  const normalized = email.trim().toLowerCase()
+  const { rows } = await pool.query(
+    'SELECT 1 FROM "allowed_email" WHERE lower("email") = $1 LIMIT 1',
+    [normalized],
+  )
+  return rows.length > 0
+}
+
 export const auth = betterAuth({
   database: pool,
   baseURL: getBaseURL(),
   trustedOrigins: getTrustedOrigins(),
-  emailAndPassword: { enabled: true },
-  ...(process.env.NODE_ENV === "development" && {
-    advanced: {
-      defaultCookieAttributes: {
-        sameSite: "none",
-        secure: true,
+  emailAndPassword: {
+    enabled: true,
+    // Open registration is disabled via the allowlist hook below; login + reset stay on.
+    minPasswordLength: 10,
+    sendResetPassword: async ({ user, url }) => {
+      if (!resend) {
+        console.log("[v0] RESEND_API_KEY not configured, skipping password reset email")
+        return
+      }
+      await resend.emails.send({
+        from: "eBay Automation <onboarding@resend.dev>",
+        to: [user.email],
+        subject: "Reset your password",
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #1f2937;">Reset your password</h2>
+            <p style="color: #4b5563;">We received a request to reset the password for your account. Click the button below to choose a new password. This link expires in 1 hour.</p>
+            <p style="margin: 24px 0;">
+              <a href="${url}" style="background: #1f2937; color: #ffffff; padding: 12px 20px; border-radius: 6px; text-decoration: none; font-weight: bold;">Reset password</a>
+            </p>
+            <p style="color: #9ca3af; font-size: 0.8rem;">If you didn't request this, you can safely ignore this email.</p>
+          </div>
+        `,
+      })
+    },
+  },
+  // Protect auth endpoints from brute-force/abuse. Stricter limits on sign-in and reset.
+  rateLimit: {
+    enabled: true,
+    window: 60,
+    max: 100,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 5 },
+      "/forget-password": { window: 60, max: 3 },
+      "/reset-password": { window: 60, max: 5 },
+    },
+  },
+  session: {
+    expiresIn: 60 * 60 * 24 * 7, // 7 days
+    updateAge: 60 * 60 * 24, // refresh daily (rolling sessions)
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user) => {
+          const allowed = await isEmailAllowed(user.email)
+          if (!allowed) {
+            throw new Error("Registration is invite-only. This email is not on the allowlist.")
+          }
+          return { data: user }
+        },
+        after: async (user) => {
+          // Mark the invite as consumed so it can't be reused.
+          await pool.query(
+            'UPDATE "allowed_email" SET "usedAt" = now() WHERE lower("email") = $1 AND "usedAt" IS NULL',
+            [user.email.trim().toLowerCase()],
+          )
+        },
       },
     },
-  }),
+  },
+  advanced: {
+    ...(process.env.NODE_ENV === "development"
+      ? {
+          // Required for the v0 preview iframe (cross-site) to retain the session cookie.
+          defaultCookieAttributes: {
+            sameSite: "none",
+            secure: true,
+          },
+        }
+      : {
+          useSecureCookies: true,
+          defaultCookieAttributes: {
+            httpOnly: true,
+            secure: true,
+            sameSite: "lax",
+          },
+        }),
+  },
 })
