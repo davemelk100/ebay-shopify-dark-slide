@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, respondToOffer, type EbayOffer } from '@/app/actions/ebay'
+import { findShopifyProductBySku } from '@/app/actions/shopify'
 import { sendBidNotificationIfMatched } from '@/app/actions/email'
 import { simulateOffer } from '@/app/actions/rules'
 import { Badge } from '@/components/ui/badge'
@@ -47,6 +48,12 @@ interface RuleEvaluation {
   profit?: number
 }
 
+interface ShopifyMatch {
+  createdAt: string
+  cost: number | null
+  price: number
+}
+
 export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -56,6 +63,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [counterPrices, setCounterPrices] = useState<Map<string, string>>(new Map())
   const [evaluatingOfferId, setEvaluatingOfferId] = useState<string | null>(null)
   const [ruleEvaluations, setRuleEvaluations] = useState<Map<string, RuleEvaluation>>(new Map())
+  const [shopifyMatches, setShopifyMatches] = useState<Map<string, ShopifyMatch>>(new Map())
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const previousOfferIdsRef = useRef<Set<string>>(new Set())
 
@@ -146,6 +154,45 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current)
     }
   }, [])
+
+  // Look up matching Shopify product data (created date, cost, price) for each offer's SKU
+  useEffect(() => {
+    const skus = Array.from(
+      new Set(allOffers.map(o => o.itemSku).filter((s): s is string => !!s))
+    )
+    const missing = skus.filter(sku => !shopifyMatches.has(sku))
+    if (missing.length === 0) return
+
+    let cancelled = false
+    ;(async () => {
+      const results = await Promise.all(
+        missing.map(async (sku) => {
+          try {
+            const res = await findShopifyProductBySku(sku)
+            const variant = res.product?.variants?.find(v => v.sku === sku) || res.product?.variants?.[0]
+            if (res.success && res.product && variant) {
+              return [sku, { createdAt: res.product.createdAt, cost: variant.cost ?? null, price: variant.price }] as const
+            }
+          } catch {
+            // ignore lookup failures
+          }
+          return null
+        })
+      )
+      if (cancelled) return
+      setShopifyMatches(prev => {
+        const next = new Map(prev)
+        for (const r of results) {
+          if (r) next.set(r[0], r[1])
+        }
+        return next
+      })
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [allOffers, shopifyMatches])
 
   if (loading) {
     return (
@@ -277,6 +324,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             <div className="space-y-3">
               {allOffers.map((offer, index) => {
                 const evaluation = ruleEvaluations.get(offer.offerId)
+                const shopify = offer.itemSku ? shopifyMatches.get(offer.itemSku) : undefined
                 return (
                   <div 
                     key={offer.offerId || index}
@@ -322,6 +370,32 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           {offer.offerStatus || 'Unknown Status'}
                         </Badge>
                         <p className="text-xs text-muted-foreground mt-1">{offer.offerType}</p>
+                      </div>
+                    </div>
+
+                    {/* Shopify & eBay data points */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 pt-3 border-t text-xs">
+                      <div>
+                        <p className="text-muted-foreground">Shopify Created</p>
+                        <p className="font-medium text-foreground">
+                          {shopify ? format(new Date(shopify.createdAt), 'MMM d, yyyy') : '—'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Shopify Cost</p>
+                        <p className="font-medium text-foreground">
+                          {shopify && shopify.cost != null ? `$${shopify.cost.toFixed(2)}` : '—'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Shopify Price</p>
+                        <p className="font-medium text-foreground">
+                          {shopify ? `$${shopify.price.toFixed(2)}` : '—'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">eBay Price</p>
+                        <p className="font-medium text-foreground">${offer.offerPrice.toFixed(2)}</p>
                       </div>
                     </div>
                     

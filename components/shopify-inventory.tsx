@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from 'react'
 import { getShopifyProducts, type ShopifyProduct } from '@/app/actions/shopify'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, RefreshCw, ExternalLink, Package, ShoppingBag, WifiOff, AlertTriangle, Clock } from 'lucide-react'
+import { Loader2, ExternalLink, Package, WifiOff, AlertTriangle, Clock } from 'lucide-react'
 import {
   Table,
   TableBody,
@@ -103,28 +103,7 @@ export function ShopifyInventory() {
 
   return (
     <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-green-500/10">
-              <ShoppingBag className="h-5 w-5 text-green-600" />
-            </div>
-            <div>
-              <CardTitle>Shopify Inventory</CardTitle>
-            </div>
-          </div>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={() => fetchProducts()}
-            disabled={loading}
-          >
-            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent>
+      <CardContent className="pt-6">
         {loading && products.length === 0 ? (
           <div className="flex items-center justify-center py-12">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
