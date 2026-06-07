@@ -366,6 +366,16 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     })
     
     const bestOffersText = await bestOffersResponse.text()
+
+    // Diagnostics: what does eBay actually return for best offers?
+    {
+      const ackMatch = bestOffersText.match(/<Ack>([^<]+)<\/Ack>/i)
+      const statuses = Array.from(bestOffersText.matchAll(/<BestOffer>[\s\S]*?<Status>([^<]+)<\/Status>[\s\S]*?<\/BestOffer>/gi)).map(m => m[1])
+      const bestOfferCount = (bestOffersText.match(/<BestOffer>/gi) || []).length
+      console.log('[v0] GetBestOffers Ack:', ackMatch?.[1], '| length:', bestOffersText.length, '| <BestOffer> blocks:', bestOfferCount, '| statuses:', statuses)
+      const errMatch = bestOffersText.match(/<LongMessage>([^<]+)<\/LongMessage>/i)
+      if (errMatch) console.log('[v0] GetBestOffers error:', errMatch[1])
+    }
     
     const allOffers: EbayOffer[] = []
     
@@ -463,6 +473,18 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     })
     
     const inventoryText = await inventoryResponse.text()
+
+    // Diagnostics: what does GetMyeBaySelling return for auctions/bids?
+    {
+      const ackMatch = inventoryText.match(/<Ack>([^<]+)<\/Ack>/i)
+      const itemCount = (inventoryText.match(/<Item>/gi) || []).length
+      const listingTypes = Array.from(inventoryText.matchAll(/<ListingType>([^<]+)<\/ListingType>/gi)).map(m => m[1])
+      const typeCounts = listingTypes.reduce((acc, t) => { acc[t] = (acc[t] || 0) + 1; return acc }, {} as Record<string, number>)
+      const bidCounts = Array.from(inventoryText.matchAll(/<BidCount>([^<]+)<\/BidCount>/gi)).map(m => m[1]).filter(c => c !== '0')
+      console.log('[v0] GetMyeBaySelling Ack:', ackMatch?.[1], '| items:', itemCount, '| listingTypes:', JSON.stringify(typeCounts), '| nonzero BidCounts:', bidCounts)
+      const errMatch = inventoryText.match(/<LongMessage>([^<]+)<\/LongMessage>/i)
+      if (errMatch) console.log('[v0] GetMyeBaySelling error:', errMatch[1])
+    }
     
     if (!inventoryText.includes('<Ack>Failure</Ack>')) {
       const auctionBids = extractBidsFromInventory(inventoryText)
