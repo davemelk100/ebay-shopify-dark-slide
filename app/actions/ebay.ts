@@ -468,29 +468,9 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     
     const inventoryText = await inventoryResponse.text()
 
-    // eBay returns a buyer's ENTIRE active Best Offer negotiation thread on a listing
-    // (all their counter-offers, each a unique offerId, all "Pending"). Only the latest
-    // offer per buyer-per-listing is actionable, so collapse each thread to its most
-    // recent offer. Different buyers on the same item remain separate cards.
-    const latestByBuyer = new Map<string, EbayOffer>()
-    for (const offer of allOffers) {
-      const key = `${offer.itemId}::${offer.buyerUserId || offer.offerId}`
-      const existing = latestByBuyer.get(key)
-      if (!existing) {
-        latestByBuyer.set(key, offer)
-        continue
-      }
-      const offerTime = Date.parse(offer.createdTime || '') || 0
-      const existingTime = Date.parse(existing.createdTime || '') || 0
-      // Prefer the newer createdTime; fall back to higher offerId (eBay IDs increment).
-      const isNewer = offerTime !== existingTime
-        ? offerTime > existingTime
-        : Number(offer.offerId) > Number(existing.offerId)
-      if (isNewer) latestByBuyer.set(key, offer)
-    }
-    allOffers.length = 0
-    allOffers.push(...latestByBuyer.values())
-
+    // Show every Pending Best Offer as its own card — each is a distinct active offer
+    // (unique offerId). Do NOT collapse counter-offer threads or offers that share a
+    // listing/buyer; every Pending offer eBay returns is displayed individually.
     if (!inventoryText.includes('<Ack>Failure</Ack>')) {
       const auctionBids = extractBidsFromInventory(inventoryText)
       allOffers.push(...auctionBids)
