@@ -178,11 +178,11 @@ export function RulesList({ initialRules }: RulesListProps) {
               .map((rule, index) => (
                 <div
                   key={rule.id}
-                  className={`flex items-center gap-3 rounded-lg border p-3 transition-colors ${
+                  className={`flex items-start gap-2 sm:gap-3 rounded-lg border p-3 transition-colors ${
                     rule.isActive ? 'bg-card' : 'bg-muted/50 opacity-60'
                   }`}
                 >
-                  <div className="flex flex-col gap-0.5">
+                  <div className="flex flex-col gap-0.5 shrink-0">
                     <Button
                       variant="ghost"
                       size="icon"
@@ -204,43 +204,45 @@ export function RulesList({ initialRules }: RulesListProps) {
                     </Button>
                   </div>
 
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="font-medium truncate">{rule.name}</span>
-                      <Badge
-                        variant="outline"
-                        className={ACTION_COLORS[rule.actionType]}
-                      >
-                        {formatAction(rule)}
-                      </Badge>
+                  <div className="flex-1 min-w-0 flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <span className="font-medium break-words">{rule.name}</span>
+                        <Badge
+                          variant="outline"
+                          className={ACTION_COLORS[rule.actionType]}
+                        >
+                          {formatAction(rule)}
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground break-words">
+                        If {formatCondition(rule)}
+                      </p>
                     </div>
-                    <p className="text-sm text-muted-foreground truncate">
-                      If {formatCondition(rule)}
-                    </p>
-                  </div>
 
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      checked={rule.isActive}
-                      onCheckedChange={() => handleToggleActive(rule)}
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => {
-                        setEditingRule(rule)
-                        setDialogOpen(true)
-                      }}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleDelete(rule.id)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <div className="flex items-center gap-1 sm:gap-2 self-end sm:self-auto shrink-0">
+                      <Switch
+                        checked={rule.isActive}
+                        onCheckedChange={() => handleToggleActive(rule)}
+                      />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => {
+                          setEditingRule(rule)
+                          setDialogOpen(true)
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleDelete(rule.id)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ))}
