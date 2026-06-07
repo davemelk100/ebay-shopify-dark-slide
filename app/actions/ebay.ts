@@ -490,14 +490,17 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
       if (errMatch) console.log('[v0] GetMyeBaySelling error:', errMatch[1])
     }
     
-    // A single listing can have an entire Best Offer negotiation thread (multiple
-    // counter-offers, all Pending). We only want the LATEST offer per listing, not
-    // the whole transaction history. Dedupe by itemId, keeping the most recent.
-    const latestByItem = new Map<string, EbayOffer>()
+    // A single buyer can have a back-and-forth Best Offer negotiation thread on one
+    // listing (multiple counter-offers, all Pending). We want the LATEST offer per
+    // BUYER per listing — NOT one card per listing. Different buyers offering on the
+    // same item must each remain a separate active bid. Key on itemId + buyerUserId.
+    console.log('[v0] best offers BEFORE dedupe:', allOffers.map(o => ({ id: o.offerId, itemId: o.itemId, buyer: o.buyerUserId, price: o.offerPrice, created: o.createdTime })))
+    const latestByBuyer = new Map<string, EbayOffer>()
     for (const offer of allOffers) {
-      const existing = latestByItem.get(offer.itemId)
+      const key = `${offer.itemId}::${offer.buyerUserId || offer.offerId}`
+      const existing = latestByBuyer.get(key)
       if (!existing) {
-        latestByItem.set(offer.itemId, offer)
+        latestByBuyer.set(key, offer)
         continue
       }
       const offerTime = Date.parse(offer.createdTime || '') || 0
@@ -506,14 +509,14 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
       const isNewer = offerTime !== existingTime
         ? offerTime > existingTime
         : Number(offer.offerId) > Number(existing.offerId)
-      if (isNewer) latestByItem.set(offer.itemId, offer)
+      if (isNewer) latestByBuyer.set(key, offer)
     }
     allOffers.length = 0
-    allOffers.push(...latestByItem.values())
+    allOffers.push(...latestByBuyer.values())
 
     if (!inventoryText.includes('<Ack>Failure</Ack>')) {
       const auctionBids = extractBidsFromInventory(inventoryText)
-      console.log('[v0] latest best offers (deduped):', allOffers.map(o => ({ id: o.offerId, itemId: o.itemId, sku: o.itemSku, price: o.offerPrice, created: o.createdTime })))
+      console.log('[v0] best offers AFTER dedupe:', allOffers.map(o => ({ id: o.offerId, itemId: o.itemId, buyer: o.buyerUserId, sku: o.itemSku, price: o.offerPrice, created: o.createdTime })))
       console.log('[v0] auction bids parsed:', auctionBids.map(o => ({ id: o.offerId, itemId: o.itemId, type: o.offerType })))
       allOffers.push(...auctionBids)
     }
