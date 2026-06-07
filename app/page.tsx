@@ -93,7 +93,7 @@ export default async function DashboardPage() {
             <ShopifyInventory />
           </TabsContent>
 
-          <TabsContent value="matches">
+          <TabsContent value="matches" forceMount className="data-[state=inactive]:hidden">
             <SkuMatches />
           </TabsContent>
 
