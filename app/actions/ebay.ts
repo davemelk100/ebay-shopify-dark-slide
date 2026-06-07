@@ -269,7 +269,7 @@ async function fetchItemInfo(
   ebayToken: string,
   useOAuth: boolean,
   accessToken?: string
-): Promise<{ picture: string | null; sku: string | null; title: string | null }> {
+): Promise<{ picture: string | null; sku: string | null; title: string | null; price: number | null }> {
   try {
     const requestBody = useOAuth
       ? `<?xml version="1.0" encoding="utf-8"?>
@@ -280,6 +280,9 @@ async function fetchItemInfo(
   <OutputSelector>Item.SKU</OutputSelector>
   <OutputSelector>Item.PictureDetails.GalleryURL</OutputSelector>
   <OutputSelector>Item.PictureDetails.PictureURL</OutputSelector>
+  <OutputSelector>Item.SellingStatus.CurrentPrice</OutputSelector>
+  <OutputSelector>Item.BuyItNowPrice</OutputSelector>
+  <OutputSelector>Item.StartPrice</OutputSelector>
 </GetItemRequest>`
       : `<?xml version="1.0" encoding="utf-8"?>
 <GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents">
@@ -292,6 +295,9 @@ async function fetchItemInfo(
   <OutputSelector>Item.SKU</OutputSelector>
   <OutputSelector>Item.PictureDetails.GalleryURL</OutputSelector>
   <OutputSelector>Item.PictureDetails.PictureURL</OutputSelector>
+  <OutputSelector>Item.SellingStatus.CurrentPrice</OutputSelector>
+  <OutputSelector>Item.BuyItNowPrice</OutputSelector>
+  <OutputSelector>Item.StartPrice</OutputSelector>
 </GetItemRequest>`
 
     const response = await fetch(getEbayEndpoint(), {
@@ -302,20 +308,27 @@ async function fetchItemInfo(
 
     const text = await response.text()
     if (text.includes('<Ack>Failure</Ack>')) {
-      return { picture: null, sku: null, title: null }
+      return { picture: null, sku: null, title: null, price: null }
     }
 
     const picMatch = text.match(/<GalleryURL>([^<]+)<\/GalleryURL>/i) ||
                      text.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
     const skuMatch = text.match(/<SKU>([^<]+)<\/SKU>/i)
     const titleMatch = text.match(/<Title>([^<]+)<\/Title>/i)
+    // Listing price: current price (SellingStatus) first, then BuyItNow, then StartPrice.
+    const priceMatch =
+      text.match(/<SellingStatus>[\s\S]*?<CurrentPrice[^>]*>([^<]+)<\/CurrentPrice>/i) ||
+      text.match(/<BuyItNowPrice[^>]*>([^<]+)<\/BuyItNowPrice>/i) ||
+      text.match(/<StartPrice[^>]*>([^<]+)<\/StartPrice>/i)
+    const price = priceMatch ? parseFloat(priceMatch[1]) : null
     return {
       picture: picMatch ? picMatch[1].trim() : null,
       sku: skuMatch ? skuMatch[1].trim() : null,
       title: titleMatch ? titleMatch[1].trim() : null,
+      price: price != null && !Number.isNaN(price) ? price : null,
     }
   } catch {
-    return { picture: null, sku: null, title: null }
+    return { picture: null, sku: null, title: null, price: null }
   }
 }
 
@@ -511,10 +524,12 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
       }
     }
 
-    // For any offers still missing a picture, SKU, or title, fetch them directly via GetItem.
+    // For any offers still missing a picture, SKU, title, or listing price, fetch them
+    // directly via GetItem. Best Offer listings often aren't in the active inventory
+    // page, so GetItem is the reliable source for their eBay listing price.
     // De-duplicate by itemId so we only make one call per unique item.
     const missingItemIds = Array.from(
-      new Set(allOffers.filter(o => (!o.itemPictureUrl || !o.itemSku || isPlaceholderTitle(o)) && o.itemId).map(o => o.itemId))
+      new Set(allOffers.filter(o => (!o.itemPictureUrl || !o.itemSku || isPlaceholderTitle(o) || o.listingPrice == null || o.listingPrice === 0) && o.itemId).map(o => o.itemId))
     )
     if (missingItemIds.length > 0) {
       const fetched = await Promise.all(
@@ -530,6 +545,7 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
           if (!offer.itemPictureUrl && info.picture) offer.itemPictureUrl = info.picture
           if (!offer.itemSku && info.sku) offer.itemSku = info.sku
           if (isPlaceholderTitle(offer) && info.title) offer.itemTitle = info.title
+          if ((offer.listingPrice == null || offer.listingPrice === 0) && info.price != null) offer.listingPrice = info.price
         }
       }
     }
