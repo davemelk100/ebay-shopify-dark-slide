@@ -264,12 +264,43 @@ function extractItemInfoFromInventory(xml: string): Map<string, { picture: strin
 
 // Fetch a single item's picture URL and SKU via the GetItem Trading API call.
 // Used as a fallback when the GetMyeBaySelling / GetBestOffers responses omit them.
+type ItemInfo = { picture: string | null; sku: string | null; title: string | null; price: number | null }
+
+// In-memory cache for GetItem results. A listing's picture, SKU, title, and price
+// are effectively static, so there's no reason to re-fetch them on every 15s poll.
+// Caching collapses the per-item GetItem calls (the biggest rate-limit multiplier)
+// down to roughly one call per item per TTL window instead of one per poll.
+const ITEM_INFO_TTL_MS = 6 * 60 * 60 * 1000 // 6 hours
+const itemInfoCache = new Map<string, { info: ItemInfo; expires: number }>()
+
 async function fetchItemInfo(
   itemId: string,
   ebayToken: string,
   useOAuth: boolean,
   accessToken?: string
-): Promise<{ picture: string | null; sku: string | null; title: string | null; price: number | null }> {
+): Promise<ItemInfo> {
+  const cached = itemInfoCache.get(itemId)
+  if (cached && cached.expires > Date.now()) {
+    return cached.info
+  }
+
+  const info = await fetchItemInfoUncached(itemId, ebayToken, useOAuth, accessToken)
+
+  // Only cache a successful lookup (at least one field resolved). Caching an
+  // all-null failure would hide the item until the TTL expired.
+  if (info.picture || info.sku || info.title || info.price != null) {
+    itemInfoCache.set(itemId, { info, expires: Date.now() + ITEM_INFO_TTL_MS })
+  }
+
+  return info
+}
+
+async function fetchItemInfoUncached(
+  itemId: string,
+  ebayToken: string,
+  useOAuth: boolean,
+  accessToken?: string
+): Promise<ItemInfo> {
   try {
     const requestBody = useOAuth
       ? `<?xml version="1.0" encoding="utf-8"?>
