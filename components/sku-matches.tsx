@@ -409,12 +409,11 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           <img
                             src={offer.itemPictureUrl || "/placeholder.svg"}
                             alt={offer.itemTitle || 'Item'}
-                            className="rounded flex-shrink-0 border"
-                            style={{ width: '13%', height: 'auto' }}
+                            className="w-16 h-16 sm:w-20 sm:h-20 rounded flex-shrink-0 border object-contain bg-muted"
                             crossOrigin="anonymous"
                           />
                         ) : (
-                          <div className="w-16 h-16 bg-muted rounded flex items-center justify-center flex-shrink-0 border">
+                          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-muted rounded flex items-center justify-center flex-shrink-0 border">
                             <DollarSign className="h-6 w-6 text-muted-foreground" />
                           </div>
                         )}
