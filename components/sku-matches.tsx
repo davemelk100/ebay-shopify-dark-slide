@@ -67,6 +67,9 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   const [shopifyMatches, setShopifyMatches] = useState<Map<string, ShopifyMatch>>(new Map())
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const previousOfferIdsRef = useRef<Set<string>>(new Set())
+  // Tracks SKUs we've already looked up in Shopify (matched OR unmatched) so we don't
+  // re-query the same SKU repeatedly when there is no Shopify match.
+  const checkedSkusRef = useRef<Set<string>>(new Set())
 
   const fetchMatches = useCallback(async () => {
     setLoading(true)
@@ -161,8 +164,14 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     const skus = Array.from(
       new Set(allOffers.map(o => o.itemSku).filter((s): s is string => !!s))
     )
-    const missing = skus.filter(sku => !shopifyMatches.has(sku))
+    // Only query SKUs we have NOT already checked. We track checked SKUs in a ref so a
+    // SKU with no Shopify match isn't re-queried on every poll/render (which previously
+    // caused the same lookup to fire hundreds of times in a loop).
+    const missing = skus.filter(sku => !checkedSkusRef.current.has(sku))
     if (missing.length === 0) return
+
+    // Mark as checked immediately so concurrent re-runs don't re-fetch the same SKUs.
+    missing.forEach(sku => checkedSkusRef.current.add(sku))
 
     let cancelled = false
     ;(async () => {
@@ -170,12 +179,15 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         missing.map(async (sku) => {
           try {
             const res = await findShopifyProductBySku(sku)
-            const variant = res.product?.variants?.find(v => v.sku === sku) || res.product?.variants?.[0]
+            // Only an EXACT SKU match counts (per the matching rule). findShopifyProductBySku
+            // already returns a product only when a variant's SKU equals the query.
+            const variant = res.product?.variants?.find(v => v.sku === sku)
             if (res.success && res.product && variant) {
               return [sku, { createdAt: res.product.createdAt, cost: variant.cost ?? null, price: variant.price, sku: variant.sku ?? null }] as const
             }
           } catch {
-            // ignore lookup failures
+            // On failure, allow a retry by un-marking this SKU as checked.
+            checkedSkusRef.current.delete(sku)
           }
           return null
         })
@@ -193,7 +205,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     return () => {
       cancelled = true
     }
-  }, [allOffers, shopifyMatches])
+  }, [allOffers])
 
   if (loading) {
     return (
@@ -305,6 +317,15 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     }
   }
 
+  // Only show a pending item when its eBay SKU has an EXACT matching Shopify SKU.
+  // The SKU is the join key between eBay and Shopify; without a match they are not
+  // the same item, so the card is hidden.
+  const visibleOffers = allOffers.filter(offer => {
+    if (!offer.itemSku) return false
+    const shopify = shopifyMatches.get(offer.itemSku)
+    return !!shopify?.sku && shopify.sku === offer.itemSku
+  })
+
   return (
     <div>
       {/* Active eBay Bids */}
@@ -313,17 +334,17 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           <div className="flex items-center gap-2 mb-3">
             <DollarSign className="h-4 w-4 text-purple-600" />
             <span className="text-sm font-semibold text-purple-700 dark:text-purple-400">Active eBay Bids</span>
-            <Badge variant="secondary" className="text-xs">{allOffers.length} bids</Badge>
+            <Badge variant="secondary" className="text-xs">{visibleOffers.length} bids</Badge>
           </div>
           
-          {allOffers.length === 0 ? (
+          {visibleOffers.length === 0 ? (
             <div className="text-center py-4 text-muted-foreground">
-              <p className="text-sm">No offers or bids found from eBay API</p>
-              <p className="text-xs mt-1">This could mean no active Best Offers or auction bids on your listings</p>
+              <p className="text-sm">No matching offers or bids found</p>
+              <p className="text-xs mt-1">Only pending items whose eBay SKU matches a Shopify SKU are shown here</p>
             </div>
           ) : (
             <div className="space-y-3">
-              {allOffers.map((offer, index) => {
+              {visibleOffers.map((offer, index) => {
                 const evaluation = ruleEvaluations.get(offer.offerId)
                 const shopify = offer.itemSku ? shopifyMatches.get(offer.itemSku) : undefined
                 return (
