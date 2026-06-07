@@ -46,7 +46,7 @@ export default async function DashboardPage() {
           <div className="flex flex-wrap items-center gap-2">
             <TabsList className="grid grid-cols-3">
               <TabsTrigger value="ebay">eBay Inventory</TabsTrigger>
-              <TabsTrigger value="shopify">Shopify</TabsTrigger>
+              <TabsTrigger value="shopify">Shopify Inventory</TabsTrigger>
               <TabsTrigger value="matches">Active Bids</TabsTrigger>
             </TabsList>
             <TabsList className="grid grid-cols-3">
