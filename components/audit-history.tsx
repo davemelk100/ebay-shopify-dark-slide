@@ -243,8 +243,26 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
         {/* Definition list (mobile) */}
         <div className="md:hidden">
           {filteredLogs.length === 0 ? (
-            <div className="border rounded-lg py-8 text-center text-muted-foreground">
-              No audit records found
+            <div className="border rounded-lg p-3">
+              <p className="text-center text-sm text-muted-foreground mb-3">
+                No audit records found
+              </p>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
+                {[
+                  'Time',
+                  'Item ID',
+                  'Buyer',
+                  'Offer',
+                  'BIN',
+                  'Est. Net',
+                  'Rule',
+                ].map((label) => (
+                  <div key={label} className="flex flex-col">
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd className="text-muted-foreground">-</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           ) : (
             <div className="flex flex-col gap-3">
