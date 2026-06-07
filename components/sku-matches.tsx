@@ -358,8 +358,11 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           </a>
                           <p className="text-xs text-muted-foreground">Item ID: {offer.itemId}</p>
                           {offer.itemSku && (
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-muted-foreground flex items-center gap-1">
                               eBay SKU: <span className="font-mono bg-muted px-1 rounded">{offer.itemSku}</span>
+                              {shopify?.sku && shopify.sku === offer.itemSku && (
+                                <Check className="h-3 w-3 text-green-600" aria-label="SKUs match" />
+                              )}
                             </p>
                           )}
                           {shopify && (
