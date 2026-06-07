@@ -44,12 +44,10 @@ export default async function DashboardPage() {
       <main className="container mx-auto px-4 py-8 max-w-7xl">
         <Tabs defaultValue="rules" className="space-y-6">
           <div className="flex flex-wrap items-center gap-2">
-            <TabsList className="grid grid-cols-3">
+            <TabsList className="flex flex-wrap h-auto">
               <TabsTrigger value="ebay">eBay Inventory</TabsTrigger>
               <TabsTrigger value="shopify">Shopify Inventory</TabsTrigger>
               <TabsTrigger value="matches">Active Bids</TabsTrigger>
-            </TabsList>
-            <TabsList className="grid grid-cols-3">
               <TabsTrigger value="rules">Rules</TabsTrigger>
               <TabsTrigger value="fees">Fee Profiles</TabsTrigger>
               <TabsTrigger value="history">Audit History</TabsTrigger>
