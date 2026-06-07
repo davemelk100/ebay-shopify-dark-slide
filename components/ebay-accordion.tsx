@@ -30,7 +30,7 @@ export function EbayAccordion() {
 
   return (
     <Accordion type="multiple" defaultValue={["inventory"]} className="space-y-4">
-      <AccordionItem value="inventory" className="border rounded-lg px-4">
+      <AccordionItem value="inventory" className="px-4">
         <AccordionTrigger className="text-base font-semibold">
           <div className="flex items-center gap-2">
             {inventoryCount !== null && inventoryCount > 0 && (
