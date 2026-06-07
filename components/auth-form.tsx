@@ -104,23 +104,6 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
             {loading ? "Loading..." : mode === "sign-in" ? "Sign In" : "Sign Up"}
           </Button>
         </form>
-        <div className="mt-4 text-center text-sm">
-          {mode === "sign-in" ? (
-            <p>
-              Don&apos;t have an account?{" "}
-              <a href="/sign-up" className="text-primary underline">
-                Sign up
-              </a>
-            </p>
-          ) : (
-            <p>
-              Already have an account?{" "}
-              <a href="/sign-in" className="text-primary underline">
-                Sign in
-              </a>
-            </p>
-          )}
-        </div>
       </CardContent>
     </Card>
   )
