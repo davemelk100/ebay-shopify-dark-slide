@@ -23,11 +23,11 @@ import {
 } from '@/components/ui/table'
 import { Download, Search, RefreshCw } from 'lucide-react'
 import { format } from 'date-fns'
-import type { AuditLog } from '@/lib/db/schema'
+import type { AuditLogEntry } from '@/lib/db/schema'
 
 interface AuditHistoryProps {
-  initialLogs: AuditLog[]
-  onRefresh: () => Promise<AuditLog[]>
+  initialLogs: AuditLogEntry[]
+  onRefresh: () => Promise<AuditLogEntry[]>
   onExport: (filters: AuditFilters) => Promise<string>
 }
 
@@ -50,7 +50,7 @@ const DECISION_COLORS: Record<string, string> = {
 }
 
 export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryProps) {
-  const [logs, setLogs] = useState<AuditLog[]>(initialLogs)
+  const [logs, setLogs] = useState<AuditLogEntry[]>(initialLogs)
   const [loading, setLoading] = useState(false)
   const [filters, setFilters] = useState<AuditFilters>({})
 
@@ -87,7 +87,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle className="text-lg">Audit History</CardTitle>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={handleRefresh} disabled={loading}>
@@ -102,8 +102,8 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
       </CardHeader>
       <CardContent>
         {/* Filters */}
-        <div className="grid grid-cols-4 gap-4 mb-6">
-          <div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div className="flex flex-col gap-1">
             <Label className="text-xs">Decision</Label>
             <Select
               value={filters.decision || 'all'}
@@ -127,7 +127,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
             </Select>
           </div>
 
-          <div>
+          <div className="flex flex-col gap-1">
             <Label className="text-xs">Item ID</Label>
             <div className="relative">
               <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -142,7 +142,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
             </div>
           </div>
 
-          <div>
+          <div className="flex flex-col gap-1">
             <Label className="text-xs">Mode</Label>
             <Select
               value={filters.isDryRun === undefined ? 'all' : filters.isDryRun ? 'dry' : 'live'}
@@ -164,19 +164,20 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
             </Select>
           </div>
 
-          <div className="flex items-end">
+          <div className="flex items-end sm:col-span-2 lg:col-span-1">
             <Button
               variant="ghost"
               size="sm"
               onClick={() => setFilters({})}
+              className="w-full sm:w-auto"
             >
               Clear Filters
             </Button>
           </div>
         </div>
 
-        {/* Table */}
-        <div className="border rounded-lg overflow-hidden">
+        {/* Table (desktop / tablet) */}
+        <div className="hidden md:block border rounded-lg overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -237,6 +238,69 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
               )}
             </TableBody>
           </Table>
+        </div>
+
+        {/* Definition list (mobile) */}
+        <div className="md:hidden">
+          {filteredLogs.length === 0 ? (
+            <div className="border rounded-lg py-8 text-center text-muted-foreground">
+              No audit records found
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {filteredLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className={`border rounded-lg p-3 ${log.isDryRun ? 'opacity-60' : ''}`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-1 flex-wrap">
+                      <Badge
+                        variant="outline"
+                        className={DECISION_COLORS[log.decision] || ''}
+                      >
+                        {formatDecision(log.decision)}
+                      </Badge>
+                      {log.isDryRun && (
+                        <Badge variant="secondary" className="text-xs">
+                          Dry
+                        </Badge>
+                      )}
+                    </div>
+                    <span className="text-xs text-muted-foreground shrink-0">
+                      {format(new Date(log.createdAt!), 'MMM d, HH:mm')}
+                    </span>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
+                    <div className="flex flex-col">
+                      <dt className="text-xs text-muted-foreground">Item ID</dt>
+                      <dd className="font-mono text-xs break-all">{log.itemId}</dd>
+                    </div>
+                    <div className="flex flex-col">
+                      <dt className="text-xs text-muted-foreground">Buyer</dt>
+                      <dd className="break-words">{log.buyerHandle || '-'}</dd>
+                    </div>
+                    <div className="flex flex-col">
+                      <dt className="text-xs text-muted-foreground">Offer</dt>
+                      <dd className="font-medium">${log.offerGross}</dd>
+                    </div>
+                    <div className="flex flex-col">
+                      <dt className="text-xs text-muted-foreground">BIN</dt>
+                      <dd className="text-muted-foreground">${log.binGross || '-'}</dd>
+                    </div>
+                    <div className="flex flex-col">
+                      <dt className="text-xs text-muted-foreground">Est. Net</dt>
+                      <dd>${log.estimatedNet || '-'}</dd>
+                    </div>
+                    <div className="flex flex-col">
+                      <dt className="text-xs text-muted-foreground">Rule</dt>
+                      <dd className="text-muted-foreground break-words">{log.ruleName || '-'}</dd>
+                    </div>
+                  </dl>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <p className="text-xs text-muted-foreground mt-4">
