@@ -409,7 +409,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           <img
                             src={offer.itemPictureUrl || "/placeholder.svg"}
                             alt={offer.itemTitle || 'Item'}
-                            className="w-16 h-16 sm:w-20 sm:h-20 rounded flex-shrink-0 border object-cover"
+                            className="w-16 h-16 sm:w-20 sm:h-20 rounded flex-shrink-0 border object-contain bg-muted"
                             crossOrigin="anonymous"
                           />
                         ) : (
