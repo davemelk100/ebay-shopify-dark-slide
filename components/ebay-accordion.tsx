@@ -3,7 +3,6 @@
 import { useState, useCallback, useEffect } from 'react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Loader2 } from 'lucide-react'
-import { EbayOffers } from '@/components/ebay-offers'
 import { EbayInventory } from '@/components/ebay-inventory'
 
 export function EbayAccordion() {
@@ -30,13 +29,7 @@ export function EbayAccordion() {
   }
 
   return (
-    <Accordion type="multiple" defaultValue={["offers", "inventory"]} className="space-y-4">
-      <AccordionItem value="offers" className="border rounded-lg px-4">
-        <AccordionTrigger className="text-base font-semibold">Offers & Bids</AccordionTrigger>
-        <AccordionContent>
-          <EbayOffers />
-        </AccordionContent>
-      </AccordionItem>
+    <Accordion type="multiple" defaultValue={["inventory"]} className="space-y-4">
       <AccordionItem value="inventory" className="border rounded-lg px-4">
         <AccordionTrigger className="text-base font-semibold">
           <div className="flex items-center gap-2">
