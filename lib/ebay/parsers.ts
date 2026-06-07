@@ -150,6 +150,11 @@ export function extractBidsFromInventory(xml: string, now: Date = new Date()): E
       const currentPrice = parseFloat(
         getNestedVal('SellingStatus', 'CurrentPrice') || getVal('CurrentPrice') || '0',
       )
+      // The item's eBay listing price: BuyItNow if set, otherwise the auction start price.
+      const listingPrice = parseFloat(
+        getNestedVal('BuyItNowPrice', '') || getVal('BuyItNowPrice') ||
+        getNestedVal('StartPrice', '') || getVal('StartPrice') || '0',
+      ) || currentPrice
       // HighBidder contains a nested <UserID>, so match its full block (not text-only).
       const highBidderMatch = itemXml.match(/<HighBidder[^>]*>([\s\S]*?)<\/HighBidder>/i)
       const highBidder = highBidderMatch ? highBidderMatch[1] : ''
@@ -182,6 +187,7 @@ export function extractBidsFromInventory(xml: string, now: Date = new Date()): E
         bestOfferCodeType: 'Bid',
         offerType: 'bid',
         bidCount,
+        listingPrice,
       }
 
       bids.push(bid)

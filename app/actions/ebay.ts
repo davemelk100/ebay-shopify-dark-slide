@@ -246,6 +246,7 @@ export interface EbayOffer {
   bestOfferCodeType: string
   offerType: 'best_offer' | 'bid' // Distinguish between Best Offer and Auction Bid
   bidCount?: number
+  listingPrice?: number // The item's eBay listing/current price (asking price)
   message?: string
 }
 
