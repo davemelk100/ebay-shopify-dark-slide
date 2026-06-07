@@ -52,6 +52,7 @@ interface ShopifyMatch {
   createdAt: string
   cost: number | null
   price: number
+  sku: string | null
 }
 
 export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
@@ -172,7 +173,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             const variant = res.product?.variants?.find(v => v.sku === sku) || res.product?.variants?.[0]
             console.log('[v0] shopify match for sku', sku, '-> cost:', variant?.cost, 'price:', variant?.price, 'created:', res.product?.createdAt)
             if (res.success && res.product && variant) {
-              return [sku, { createdAt: res.product.createdAt, cost: variant.cost ?? null, price: variant.price }] as const
+              return [sku, { createdAt: res.product.createdAt, cost: variant.cost ?? null, price: variant.price, sku: variant.sku ?? null }] as const
             }
           } catch {
             // ignore lookup failures
@@ -358,7 +359,15 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           <p className="text-xs text-muted-foreground">Item ID: {offer.itemId}</p>
                           {offer.itemSku && (
                             <p className="text-xs text-muted-foreground">
-                              SKU: <span className="font-mono bg-muted px-1 rounded">{offer.itemSku}</span>
+                              eBay SKU: <span className="font-mono bg-muted px-1 rounded">{offer.itemSku}</span>
+                            </p>
+                          )}
+                          {shopify && (
+                            <p className="text-xs text-muted-foreground flex items-center gap-1">
+                              Shopify SKU: <span className="font-mono bg-muted px-1 rounded">{shopify.sku || '—'}</span>
+                              {shopify.sku && shopify.sku === offer.itemSku && (
+                                <Check className="h-3 w-3 text-green-600" aria-label="SKUs match" />
+                              )}
                             </p>
                           )}
                           <p className="text-xs text-muted-foreground">Offer ID: {offer.offerId}</p>
