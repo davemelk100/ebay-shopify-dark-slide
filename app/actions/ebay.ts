@@ -468,12 +468,32 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     
     const inventoryText = await inventoryResponse.text()
 
-    // Show every Pending Best Offer as its own card — each is a distinct active offer
-    // (unique offerId). Do NOT collapse counter-offer threads or offers that share a
-    // listing/buyer; every Pending offer eBay returns is displayed individually.
     if (!inventoryText.includes('<Ack>Failure</Ack>')) {
       const auctionBids = extractBidsFromInventory(inventoryText)
       allOffers.push(...auctionBids)
+    }
+
+    // Only ONE card per listing (Item ID). A listing can return an entire active
+    // Best Offer negotiation thread (multiple Pending counter-offers, each a unique
+    // offerId). Collapse each listing to its single most recent offer.
+    {
+      const latestByItem = new Map<string, EbayOffer>()
+      for (const offer of allOffers) {
+        const existing = latestByItem.get(offer.itemId)
+        if (!existing) {
+          latestByItem.set(offer.itemId, offer)
+          continue
+        }
+        const offerTime = Date.parse(offer.createdTime || '') || 0
+        const existingTime = Date.parse(existing.createdTime || '') || 0
+        // Prefer newer createdTime; fall back to higher offerId (eBay IDs increment).
+        const isNewer = offerTime !== existingTime
+          ? offerTime > existingTime
+          : Number(offer.offerId) > Number(existing.offerId)
+        if (isNewer) latestByItem.set(offer.itemId, offer)
+      }
+      allOffers.length = 0
+      allOffers.push(...latestByItem.values())
     }
     
     // Build a map of itemId -> { picture, sku, title } from the active inventory listings,
