@@ -486,8 +486,6 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
       allOffers.push(...auctionBids)
     }
 
-    console.log('[v0] offers BEFORE itemId dedup:', allOffers.map(o => ({ id: o.offerId, itemId: o.itemId, buyer: o.buyerUserId, type: o.offerType, status: o.offerStatus, price: o.offerPrice })))
-
     // Only ONE card per listing (Item ID). A listing can return an entire active
     // Best Offer negotiation thread (multiple Pending counter-offers, each a unique
     // offerId). Collapse each listing to its single most recent offer.
@@ -511,8 +509,6 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
       allOffers.push(...latestByItem.values())
     }
 
-    console.log('[v0] offers AFTER itemId dedup:', allOffers.map(o => ({ id: o.offerId, itemId: o.itemId, buyer: o.buyerUserId, type: o.offerType, price: o.offerPrice })))
-    
     // Build a map of itemId -> { picture, sku, title } from the active inventory listings,
     // then backfill any offers (e.g. Best Offers) that are missing them.
     const isPlaceholderTitle = (offer: EbayOffer) =>
