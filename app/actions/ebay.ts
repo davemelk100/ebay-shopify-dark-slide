@@ -246,6 +246,7 @@ export interface EbayOffer {
   bestOfferCodeType: string
   offerType: 'best_offer' | 'bid' // Distinguish between Best Offer and Auction Bid
   bidCount?: number
+  listingPrice?: number // The item's eBay listing/current price (asking price)
   message?: string
 }
 
@@ -257,7 +258,7 @@ export interface EbayOffersResponse {
 }
 
 // Build a map of itemId -> { picture URL, sku, title } from all items in a GetMyeBaySelling response
-function extractItemInfoFromInventory(xml: string): Map<string, { picture: string | null; sku: string | null; title: string | null }> {
+function extractItemInfoFromInventory(xml: string): Map<string, { picture: string | null; sku: string | null; title: string | null; price: number | null }> {
   return parseItemInfoFromInventory(xml)
 }
 
@@ -268,7 +269,7 @@ async function fetchItemInfo(
   ebayToken: string,
   useOAuth: boolean,
   accessToken?: string
-): Promise<{ picture: string | null; sku: string | null; title: string | null }> {
+): Promise<{ picture: string | null; sku: string | null; title: string | null; price: number | null }> {
   try {
     const requestBody = useOAuth
       ? `<?xml version="1.0" encoding="utf-8"?>
@@ -279,6 +280,9 @@ async function fetchItemInfo(
   <OutputSelector>Item.SKU</OutputSelector>
   <OutputSelector>Item.PictureDetails.GalleryURL</OutputSelector>
   <OutputSelector>Item.PictureDetails.PictureURL</OutputSelector>
+  <OutputSelector>Item.SellingStatus.CurrentPrice</OutputSelector>
+  <OutputSelector>Item.BuyItNowPrice</OutputSelector>
+  <OutputSelector>Item.StartPrice</OutputSelector>
 </GetItemRequest>`
       : `<?xml version="1.0" encoding="utf-8"?>
 <GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents">
@@ -291,6 +295,9 @@ async function fetchItemInfo(
   <OutputSelector>Item.SKU</OutputSelector>
   <OutputSelector>Item.PictureDetails.GalleryURL</OutputSelector>
   <OutputSelector>Item.PictureDetails.PictureURL</OutputSelector>
+  <OutputSelector>Item.SellingStatus.CurrentPrice</OutputSelector>
+  <OutputSelector>Item.BuyItNowPrice</OutputSelector>
+  <OutputSelector>Item.StartPrice</OutputSelector>
 </GetItemRequest>`
 
     const response = await fetch(getEbayEndpoint(), {
@@ -301,20 +308,27 @@ async function fetchItemInfo(
 
     const text = await response.text()
     if (text.includes('<Ack>Failure</Ack>')) {
-      return { picture: null, sku: null, title: null }
+      return { picture: null, sku: null, title: null, price: null }
     }
 
     const picMatch = text.match(/<GalleryURL>([^<]+)<\/GalleryURL>/i) ||
                      text.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
     const skuMatch = text.match(/<SKU>([^<]+)<\/SKU>/i)
     const titleMatch = text.match(/<Title>([^<]+)<\/Title>/i)
+    // Listing price: current price (SellingStatus) first, then BuyItNow, then StartPrice.
+    const priceMatch =
+      text.match(/<SellingStatus>[\s\S]*?<CurrentPrice[^>]*>([^<]+)<\/CurrentPrice>/i) ||
+      text.match(/<BuyItNowPrice[^>]*>([^<]+)<\/BuyItNowPrice>/i) ||
+      text.match(/<StartPrice[^>]*>([^<]+)<\/StartPrice>/i)
+    const price = priceMatch ? parseFloat(priceMatch[1]) : null
     return {
       picture: picMatch ? picMatch[1].trim() : null,
       sku: skuMatch ? skuMatch[1].trim() : null,
       title: titleMatch ? titleMatch[1].trim() : null,
+      price: price != null && !Number.isNaN(price) ? price : null,
     }
   } catch {
-    return { picture: null, sku: null, title: null }
+    return { picture: null, sku: null, title: null, price: null }
   }
 }
 
@@ -366,16 +380,28 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     })
     
     const bestOffersText = await bestOffersResponse.text()
-    
+
     const allOffers: EbayOffer[] = []
     
     // Parse Best Offers from response
     if (!bestOffersText.includes('<Ack>Failure</Ack>')) {
-      const itemBestOffersRegex = /<ItemBestOffersArray>([\s\S]*?)<\/ItemBestOffersArray>/gi
-      const itemBestOffersMatch = bestOffersText.match(itemBestOffersRegex)
-      
-      if (itemBestOffersMatch) {
-        for (const itemSection of itemBestOffersMatch) {
+      // The response contains one <ItemBestOffers> block PER LISTING, each with its
+      // own <ItemID> and one or more <BestOffer> entries. Iterate per listing so each
+      // listing's offers are tagged with the correct itemId (matching the whole
+      // <ItemBestOffersArray> and reusing the first ItemID would merge every listing).
+      const perItemRegex = /<ItemBestOffers>([\s\S]*?)<\/ItemBestOffers>/gi
+      const itemSections: string[] = []
+      let itemSectionMatch
+      while ((itemSectionMatch = perItemRegex.exec(bestOffersText)) !== null) {
+        itemSections.push(itemSectionMatch[1])
+      }
+      // Fallback: if the per-item wrapper isn't present, treat the whole array as one section.
+      if (itemSections.length === 0) {
+        const arrMatch = bestOffersText.match(/<ItemBestOffersArray>([\s\S]*?)<\/ItemBestOffersArray>/i)
+        if (arrMatch) itemSections.push(arrMatch[1])
+      }
+
+      for (const itemSection of itemSections) {
           // Get item details
           const itemIdMatch = itemSection.match(/<ItemID>([^<]+)<\/ItemID>/i)
           const itemId = itemIdMatch ? itemIdMatch[1] : ''
@@ -420,11 +446,13 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
               message: getVal('BuyerMessage') || undefined,
             }
             
-            if (offer.offerId) {
+            // eBay returns a buyer's actionable Best Offer with status "Pending"
+            // (awaiting the seller's response). Accepted/Declined/Expired/Countered/
+            // Retracted offers are negotiation history, not live/actionable offers.
+            if (offer.offerId && offer.offerStatus.startsWith('Pending')) {
               allOffers.push(offer)
             }
           }
-        }
       }
     }
     
@@ -463,14 +491,35 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     })
     
     const inventoryText = await inventoryResponse.text()
-    
+
     if (!inventoryText.includes('<Ack>Failure</Ack>')) {
       const auctionBids = extractBidsFromInventory(inventoryText)
-      console.log('[v0] best offers parsed:', allOffers.map(o => ({ id: o.offerId, itemId: o.itemId, type: o.offerType })))
-      console.log('[v0] auction bids parsed:', auctionBids.map(o => ({ id: o.offerId, itemId: o.itemId, type: o.offerType })))
       allOffers.push(...auctionBids)
     }
-    
+
+    // Only ONE card per listing (Item ID). A listing can return an entire active
+    // Best Offer negotiation thread (multiple Pending counter-offers, each a unique
+    // offerId). Collapse each listing to its single most recent offer.
+    {
+      const latestByItem = new Map<string, EbayOffer>()
+      for (const offer of allOffers) {
+        const existing = latestByItem.get(offer.itemId)
+        if (!existing) {
+          latestByItem.set(offer.itemId, offer)
+          continue
+        }
+        const offerTime = Date.parse(offer.createdTime || '') || 0
+        const existingTime = Date.parse(existing.createdTime || '') || 0
+        // Prefer newer createdTime; fall back to higher offerId (eBay IDs increment).
+        const isNewer = offerTime !== existingTime
+          ? offerTime > existingTime
+          : Number(offer.offerId) > Number(existing.offerId)
+        if (isNewer) latestByItem.set(offer.itemId, offer)
+      }
+      allOffers.length = 0
+      allOffers.push(...latestByItem.values())
+    }
+
     // Build a map of itemId -> { picture, sku, title } from the active inventory listings,
     // then backfill any offers (e.g. Best Offers) that are missing them.
     const isPlaceholderTitle = (offer: EbayOffer) =>
@@ -482,13 +531,16 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
         if (!offer.itemPictureUrl && info.picture) offer.itemPictureUrl = info.picture
         if (!offer.itemSku && info.sku) offer.itemSku = info.sku
         if (isPlaceholderTitle(offer) && info.title) offer.itemTitle = info.title
+        if ((offer.listingPrice == null || offer.listingPrice === 0) && info.price != null) offer.listingPrice = info.price
       }
     }
 
-    // For any offers still missing a picture, SKU, or title, fetch them directly via GetItem.
+    // For any offers still missing a picture, SKU, title, or listing price, fetch them
+    // directly via GetItem. Best Offer listings often aren't in the active inventory
+    // page, so GetItem is the reliable source for their eBay listing price.
     // De-duplicate by itemId so we only make one call per unique item.
     const missingItemIds = Array.from(
-      new Set(allOffers.filter(o => (!o.itemPictureUrl || !o.itemSku || isPlaceholderTitle(o)) && o.itemId).map(o => o.itemId))
+      new Set(allOffers.filter(o => (!o.itemPictureUrl || !o.itemSku || isPlaceholderTitle(o) || o.listingPrice == null || o.listingPrice === 0) && o.itemId).map(o => o.itemId))
     )
     if (missingItemIds.length > 0) {
       const fetched = await Promise.all(
@@ -504,6 +556,7 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
           if (!offer.itemPictureUrl && info.picture) offer.itemPictureUrl = info.picture
           if (!offer.itemSku && info.sku) offer.itemSku = info.sku
           if (isPlaceholderTitle(offer) && info.title) offer.itemTitle = info.title
+          if ((offer.listingPrice == null || offer.listingPrice === 0) && info.price != null) offer.listingPrice = info.price
         }
       }
     }
@@ -536,7 +589,7 @@ export async function getItemsWithActiveOffers(): Promise<{
     // Filter for active/pending offers only
     const activeStatuses = ['Active', 'Pending', 'active', 'pending', '']
     const activeOffers = result.offers.filter(offer => 
-      activeStatuses.includes(offer.offerStatus) || offer.offerType === 'auction_bid'
+      activeStatuses.includes(offer.offerStatus) || offer.offerType === 'bid'
     )
     
     // Get unique item IDs

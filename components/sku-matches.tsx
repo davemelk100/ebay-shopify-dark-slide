@@ -52,6 +52,7 @@ interface ShopifyMatch {
   createdAt: string
   cost: number | null
   price: number
+  sku: string | null
 }
 
 export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
@@ -171,7 +172,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             const res = await findShopifyProductBySku(sku)
             const variant = res.product?.variants?.find(v => v.sku === sku) || res.product?.variants?.[0]
             if (res.success && res.product && variant) {
-              return [sku, { createdAt: res.product.createdAt, cost: variant.cost ?? null, price: variant.price }] as const
+              return [sku, { createdAt: res.product.createdAt, cost: variant.cost ?? null, price: variant.price, sku: variant.sku ?? null }] as const
             }
           } catch {
             // ignore lookup failures
@@ -336,7 +337,8 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           <img
                             src={offer.itemPictureUrl || "/placeholder.svg"}
                             alt={offer.itemTitle || 'Item'}
-                            className="w-16 h-16 object-cover rounded flex-shrink-0 border"
+                            className="rounded flex-shrink-0 border"
+                            style={{ width: '13%', height: 'auto' }}
                             crossOrigin="anonymous"
                           />
                         ) : (
@@ -356,8 +358,19 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           </a>
                           <p className="text-xs text-muted-foreground">Item ID: {offer.itemId}</p>
                           {offer.itemSku && (
-                            <p className="text-xs text-muted-foreground">
-                              SKU: <span className="font-mono bg-muted px-1 rounded">{offer.itemSku}</span>
+                            <p className="text-xs text-muted-foreground flex items-center gap-1">
+                              eBay SKU: <span className="font-mono bg-muted px-1 rounded">{offer.itemSku}</span>
+                              {shopify?.sku && shopify.sku === offer.itemSku && (
+                                <Check className="h-3 w-3 text-green-600" aria-label="SKUs match" />
+                              )}
+                            </p>
+                          )}
+                          {shopify && (
+                            <p className="text-xs text-muted-foreground flex items-center gap-1">
+                              Shopify SKU: <span className="font-mono bg-muted px-1 rounded">{shopify.sku || '—'}</span>
+                              {shopify.sku && shopify.sku === offer.itemSku && (
+                                <Check className="h-3 w-3 text-green-600" aria-label="SKUs match" />
+                              )}
                             </p>
                           )}
                           <p className="text-xs text-muted-foreground">Offer ID: {offer.offerId}</p>
@@ -374,7 +387,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                     </div>
 
                     {/* Shopify & eBay data points */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 pt-3 border-t text-xs">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3 pt-3 border-t text-xs">
                       <div>
                         <p className="text-muted-foreground">Shopify Created</p>
                         <p className="font-medium text-foreground">
@@ -395,6 +408,12 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                       </div>
                       <div>
                         <p className="text-muted-foreground">eBay Price</p>
+                        <p className="font-medium text-foreground">
+                          {offer.listingPrice != null && offer.listingPrice > 0 ? `$${offer.listingPrice.toFixed(2)}` : '—'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">{offer.offerType === 'bid' ? 'Bid Amount' : 'Offer Amount'}</p>
                         <p className="font-medium text-foreground">${offer.offerPrice.toFixed(2)}</p>
                       </div>
                     </div>

@@ -1,19 +1,15 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { getShopifyProducts, type ShopifyProduct } from '@/app/actions/shopify'
-import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, ExternalLink, Package, WifiOff, AlertTriangle, Clock } from 'lucide-react'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ExternalLink, Package, AlertCircle, Search, X, Clock, LayoutGrid, Table2, Loader2 } from 'lucide-react'
 import { format } from 'date-fns'
 
 export function ShopifyInventory() {
@@ -27,6 +23,12 @@ export function ShopifyInventory() {
     endCursor?: string
   } | null>(null)
 
+  // Filter states
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [stockFilter, setStockFilter] = useState<string>('all')
+  const [viewMode, setViewMode] = useState<'card' | 'table'>('card')
+
   async function fetchProducts(after?: string, append = false) {
     if (append) {
       setLoadingMore(true)
@@ -34,10 +36,10 @@ export function ShopifyInventory() {
       setLoading(true)
     }
     setError(null)
-    
+
     try {
       const result = await getShopifyProducts(20, after)
-      
+
       if (result.success) {
         if (append) {
           setProducts(prev => [...prev, ...result.products])
@@ -47,9 +49,11 @@ export function ShopifyInventory() {
         setPageInfo(result.pageInfo || null)
       } else {
         setError(result.error || 'Failed to fetch products')
+        if (!append) setProducts([])
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
+      if (!append) setProducts([])
     } finally {
       setLoading(false)
       setLoadingMore(false)
@@ -60,222 +64,353 @@ export function ShopifyInventory() {
     fetchProducts()
   }, [])
 
-  const formatPrice = (price: string) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-    }).format(parseFloat(price))
+  const formatPrice = (price: number) =>
+    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(price)
+
+  const getPriceDisplay = (product: ShopifyProduct) => {
+    if (product.variants.length === 0) return 'N/A'
+    const prices = product.variants.map(v => Number(v.price))
+    const low = Math.min(...prices)
+    const high = Math.max(...prices)
+    if (low === high) return formatPrice(low)
+    return `${formatPrice(low)} - ${formatPrice(high)}`
   }
+
+  // Filter products based on search and filters
+  const filteredProducts = useMemo(() => {
+    return products.filter(product => {
+      if (searchQuery) {
+        const query = searchQuery.toLowerCase()
+        const matchesTitle = product.title.toLowerCase().includes(query)
+        const matchesSku = product.variants.some(v => v.sku?.toLowerCase().includes(query))
+        const matchesVendor = product.vendor?.toLowerCase().includes(query)
+        if (!matchesTitle && !matchesSku && !matchesVendor) return false
+      }
+
+      if (statusFilter !== 'all' && product.status.toLowerCase() !== statusFilter) {
+        return false
+      }
+
+      if (stockFilter !== 'all') {
+        if (stockFilter === 'instock' && product.totalInventory <= 0) return false
+        if (stockFilter === 'outofstock' && product.totalInventory > 0) return false
+      }
+
+      return true
+    })
+  }, [products, searchQuery, statusFilter, stockFilter])
+
+  const clearFilters = () => {
+    setSearchQuery('')
+    setStatusFilter('all')
+    setStockFilter('all')
+  }
+
+  const hasActiveFilters = searchQuery || statusFilter !== 'all' || stockFilter !== 'all'
 
   const getStatusBadge = (status: string) => {
     switch (status.toLowerCase()) {
       case 'active':
-        return <Badge className="bg-green-500/10 text-green-600 border-green-500/20">Active</Badge>
+        return <Badge variant="default" className="text-xs h-5">Active</Badge>
       case 'draft':
-        return <Badge variant="secondary">Draft</Badge>
+        return <Badge variant="secondary" className="text-xs h-5">Draft</Badge>
       case 'archived':
-        return <Badge variant="outline" className="text-muted-foreground">Archived</Badge>
+        return <Badge variant="outline" className="text-xs h-5 text-muted-foreground">Archived</Badge>
       default:
-        return <Badge variant="outline">{status}</Badge>
+        return <Badge variant="outline" className="text-xs h-5">{status}</Badge>
     }
   }
 
-  const getLowestPrice = (product: ShopifyProduct) => {
-    if (product.variants.length === 0) return null
-    const prices = product.variants.map(v => parseFloat(v.price))
-    return Math.min(...prices)
-  }
-
-  const getHighestPrice = (product: ShopifyProduct) => {
-    if (product.variants.length === 0) return null
-    const prices = product.variants.map(v => parseFloat(v.price))
-    return Math.max(...prices)
-  }
-
-  const getPriceDisplay = (product: ShopifyProduct) => {
-    const low = getLowestPrice(product)
-    const high = getHighestPrice(product)
-    
-    if (low === null) return 'N/A'
-    if (low === high) return formatPrice(low.toString())
-    return `${formatPrice(low.toString())} - ${formatPrice(high.toString())}`
-  }
+  const getAdminUrl = (product: ShopifyProduct) =>
+    `https://${process.env.NEXT_PUBLIC_SHOPIFY_SHOP_DOMAIN?.replace('.myshopify.com', '')}.myshopify.com/admin/products/${product.id.split('/').pop()}`
 
   return (
-    <Card>
-      <CardContent className="pt-6">
+    <div>
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-3 mb-4 pb-4 border-b">
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by title, SKU, or vendor..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9 h-9"
+          />
+        </div>
+
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-[140px] h-9">
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Statuses</SelectItem>
+            <SelectItem value="active">Active</SelectItem>
+            <SelectItem value="draft">Draft</SelectItem>
+            <SelectItem value="archived">Archived</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <Select value={stockFilter} onValueChange={setStockFilter}>
+          <SelectTrigger className="w-[140px] h-9">
+            <SelectValue placeholder="Stock" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Stock</SelectItem>
+            <SelectItem value="instock">In Stock</SelectItem>
+            <SelectItem value="outofstock">Out of Stock</SelectItem>
+          </SelectContent>
+        </Select>
+
+        {hasActiveFilters && (
+          <Button variant="ghost" size="sm" onClick={clearFilters} className="h-9">
+            <X className="h-4 w-4 mr-1" />
+            Clear
+          </Button>
+        )}
+
+        {/* View Mode Toggle */}
+        <div className="flex items-center gap-1 border rounded-lg p-1 ml-auto">
+          <Button
+            variant={viewMode === 'card' ? 'default' : 'ghost'}
+            size="sm"
+            className="h-7 px-2"
+            onClick={() => setViewMode('card')}
+            title="Card View"
+          >
+            <LayoutGrid className="h-4 w-4" />
+          </Button>
+          <Button
+            variant={viewMode === 'table' ? 'default' : 'ghost'}
+            size="sm"
+            className="h-7 px-2"
+            onClick={() => setViewMode('table')}
+            title="Table View"
+          >
+            <Table2 className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Filter results count */}
+      {hasActiveFilters && !loading && (
+        <div className="text-sm text-muted-foreground mb-4">
+          Showing {filteredProducts.length} of {products.length} products loaded
+        </div>
+      )}
+
+      <div>
+        {error && (
+          <Alert variant="destructive" className="mb-4">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Error fetching inventory</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
         {loading && products.length === 0 ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <div className="space-y-3">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="flex items-center gap-4 p-3 border rounded-lg">
+                <Skeleton className="h-16 w-16 rounded" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-3 w-1/4" />
+                </div>
+                <Skeleton className="h-8 w-20" />
+              </div>
+            ))}
           </div>
-        ) : error ? (
-          <div className="text-center py-12">
-            {error.includes('timeout') || error.includes('connect') || error.includes('endpoint') || error.includes('not found') ? (
-              <>
-                <div className="p-3 rounded-full bg-orange-100 w-fit mx-auto mb-4">
-                  <WifiOff className="h-6 w-6 text-orange-600" />
-                </div>
-                <p className="text-orange-600 font-medium mb-2">Connection Failed</p>
-                <p className="text-sm text-muted-foreground mb-4 max-w-md mx-auto">{error}</p>
-              </>
-            ) : error.includes('credentials') || error.includes('not configured') ? (
-              <>
-                <div className="p-3 rounded-full bg-yellow-100 w-fit mx-auto mb-4">
-                  <AlertTriangle className="h-6 w-6 text-yellow-600" />
-                </div>
-                <p className="text-yellow-600 font-medium mb-2">Configuration Required</p>
-                <p className="text-sm text-muted-foreground mb-4 max-w-md mx-auto">{error}</p>
-              </>
-            ) : error.includes('authentication') || error.includes('401') || error.includes('403') ? (
-              <>
-                <div className="p-3 rounded-full bg-red-100 w-fit mx-auto mb-4">
-                  <AlertTriangle className="h-6 w-6 text-red-600" />
-                </div>
-                <p className="text-red-600 font-medium mb-2">Authentication Failed</p>
-                <p className="text-sm text-muted-foreground mb-4 max-w-md mx-auto">{error}</p>
-              </>
-            ) : (
-              <>
-                <div className="p-3 rounded-full bg-destructive/10 w-fit mx-auto mb-4">
-                  <Package className="h-6 w-6 text-destructive" />
-                </div>
-                <p className="text-destructive font-medium mb-2">Error fetching inventory</p>
-                <p className="text-sm text-muted-foreground mb-4">{error}</p>
-              </>
-            )}
-            <Button variant="outline" size="sm" onClick={() => fetchProducts()}>
-              Try Again
-            </Button>
-          </div>
-        ) : products.length === 0 ? (
-          <div className="text-center py-12">
-            <div className="p-3 rounded-full bg-muted w-fit mx-auto mb-4">
-              <Package className="h-6 w-6 text-muted-foreground" />
-            </div>
-            <p className="text-muted-foreground">No products found in your Shopify store</p>
+        ) : filteredProducts.length === 0 && !error ? (
+          <div className="flex items-center justify-center gap-2 py-2 text-sm text-muted-foreground">
+            <Package className="h-4 w-4 opacity-50" />
+            {hasActiveFilters ? 'No products match your filters' : 'No products found in your Shopify store'}
           </div>
         ) : (
           <>
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-[80px]">Image</TableHead>
-                    <TableHead>Product</TableHead>
-                    <TableHead>SKU</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead className="text-right">Price</TableHead>
-                    <TableHead className="text-right">Inventory</TableHead>
-                    <TableHead className="text-right">Variants</TableHead>
-                    <TableHead>Created</TableHead>
-                    <TableHead className="w-[50px]"></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {products.map((product) => (
-                    <TableRow key={product.id}>
-                      <TableCell>
-                        {product.imageUrl ? (
-                          <img
-                            src={product.imageUrl}
-                            alt={product.imageAlt || product.title}
-                            loading="lazy"
-                            className="w-12 h-12 object-cover rounded-md"
-                          />
-                        ) : (
-                          <div className="w-12 h-12 bg-muted rounded-md flex items-center justify-center">
-                            <Package className="h-5 w-5 text-muted-foreground" />
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="max-w-[300px]">
-                          <p className="font-medium truncate" title={product.title}>
-                            {product.title}
-                          </p>
-                          {product.vendor && (
-                            <p className="text-xs text-muted-foreground">{product.vendor}</p>
+            {/* Card View */}
+            {viewMode === 'card' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filteredProducts.map((product) => (
+                  <div
+                    key={product.id}
+                    className="flex flex-col p-4 border rounded-lg hover:bg-muted/50 transition-colors"
+                  >
+                    <div className="flex items-start gap-3 mb-3">
+                      {product.imageUrl ? (
+                        <img
+                          src={product.imageUrl}
+                          alt={product.imageAlt || product.title}
+                          loading="lazy"
+                          className="w-16 lg:w-24 h-auto object-contain rounded shrink-0"
+                          onError={(e) => {
+                            e.currentTarget.src = ''
+                            e.currentTarget.className = 'hidden'
+                          }}
+                        />
+                      ) : (
+                        <div className="h-16 w-16 lg:h-24 lg:w-24 bg-muted rounded flex items-center justify-center shrink-0">
+                          <Package className="h-6 w-6 lg:h-8 lg:w-8 text-muted-foreground" />
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <a
+                          href={getAdminUrl(product)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-sm line-clamp-2 hover:text-primary hover:underline"
+                          title={product.title}
+                        >
+                          {product.title}
+                        </a>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          SKU: {product.variants[0]?.sku || '-'}
+                        </p>
+                        <div className="flex flex-col mt-1">
+                          <span className="text-lg font-bold text-green-600">
+                            {getPriceDisplay(product)}
+                          </span>
+                          <span className={`text-xs ${product.totalInventory <= 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+                            Inventory: {product.totalInventory}
+                          </span>
+                          <span className="text-xs text-muted-foreground mt-0.5">
+                            {product.variants.length} variant{product.variants.length === 1 ? '' : 's'}
+                          </span>
+                          {product.createdAt && (
+                            <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                              <Clock className="h-3 w-3" />
+                              Created {format(new Date(product.createdAt), 'MMM d, yyyy')}
+                            </span>
                           )}
                         </div>
-                      </TableCell>
-                      <TableCell>
-                        <span className="text-xs text-muted-foreground font-mono">
-                          {product.variants[0]?.sku || '-'}
-                        </span>
-                      </TableCell>
-                      <TableCell>{getStatusBadge(product.status)}</TableCell>
-                      <TableCell>
-                        <span className="text-sm text-muted-foreground">
-                          {product.productType || '-'}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right font-medium">
-                        {getPriceDisplay(product)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <span className={product.totalInventory <= 0 ? 'text-destructive' : ''}>
-                          {product.totalInventory}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right text-muted-foreground">
-                        {product.variants.length}
-                      </TableCell>
-                      <TableCell>
-                        <span className="text-xs text-muted-foreground flex items-center gap-1">
-                          <Clock className="h-3 w-3" />
-                          {format(new Date(product.createdAt), 'MMM d, yyyy')}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          asChild
-                        >
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 mt-auto">
+                      {getStatusBadge(product.status)}
+                      {product.productType && (
+                        <Badge variant="outline" className="text-xs h-5">
+                          {product.productType}
+                        </Badge>
+                      )}
+                      <a
+                        href={getAdminUrl(product)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ml-auto"
+                      >
+                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                          <ExternalLink className="h-4 w-4" />
+                        </Button>
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Table View */}
+            {viewMode === 'table' && (
+              <div className="border rounded-lg overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[50px]">Image</TableHead>
+                      <TableHead>Product</TableHead>
+                      <TableHead>SKU</TableHead>
+                      <TableHead className="text-right">Price</TableHead>
+                      <TableHead className="text-center">Inventory</TableHead>
+                      <TableHead className="text-center">Variants</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Created</TableHead>
+                      <TableHead className="w-[50px]"></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredProducts.map((product) => (
+                      <TableRow key={product.id}>
+                        <TableCell>
+                          {product.imageUrl ? (
+                            <img
+                              src={product.imageUrl}
+                              alt={product.imageAlt || product.title}
+                              loading="lazy"
+                              className="w-10 h-10 object-contain rounded"
+                              onError={(e) => {
+                                e.currentTarget.src = ''
+                                e.currentTarget.className = 'hidden'
+                              }}
+                            />
+                          ) : (
+                            <div className="w-10 h-10 bg-muted rounded flex items-center justify-center">
+                              <Package className="h-4 w-4 text-muted-foreground" />
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell>
                           <a
-                            href={`https://${process.env.NEXT_PUBLIC_SHOPIFY_SHOP_DOMAIN?.replace('.myshopify.com', '')}.myshopify.com/admin/products/${product.id.split('/').pop()}`}
+                            href={getAdminUrl(product)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            title="View in Shopify"
+                            className="font-medium text-sm hover:text-primary hover:underline line-clamp-1"
+                            title={product.title}
                           >
-                            <ExternalLink className="h-4 w-4" />
+                            {product.title}
                           </a>
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-            
-            <div className="flex items-center justify-between mt-4">
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground font-mono">{product.variants[0]?.sku || '-'}</TableCell>
+                        <TableCell className="text-right font-bold text-green-600">{getPriceDisplay(product)}</TableCell>
+                        <TableCell className={`text-center ${product.totalInventory <= 0 ? 'text-destructive' : ''}`}>{product.totalInventory}</TableCell>
+                        <TableCell className="text-center">{product.variants.length}</TableCell>
+                        <TableCell>{getStatusBadge(product.status)}</TableCell>
+                        <TableCell className="text-xs">{product.productType || '-'}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {product.createdAt ? format(new Date(product.createdAt), 'MMM d, yyyy') : '-'}
+                        </TableCell>
+                        <TableCell>
+                          <a
+                            href={getAdminUrl(product)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                              <ExternalLink className="h-4 w-4" />
+                            </Button>
+                          </a>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+
+            {/* Pagination */}
+            <div className="flex items-center justify-between mt-4 pt-4 border-t">
               <p className="text-sm text-muted-foreground">
                 Showing {products.length} products
               </p>
-              <div className="flex gap-2">
-                {pageInfo?.hasNextPage && (
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    disabled={loading || loadingMore}
-                    onClick={() => fetchProducts(pageInfo.endCursor, true)}
-                  >
-                    {loadingMore ? (
-                      <>
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        Loading...
-                      </>
-                    ) : (
-                      'Load More'
-                    )}
-                  </Button>
-                )}
-              </div>
+              {pageInfo?.hasNextPage && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={loading || loadingMore}
+                  onClick={() => fetchProducts(pageInfo.endCursor, true)}
+                >
+                  {loadingMore ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Loading...
+                    </>
+                  ) : (
+                    'Load More'
+                  )}
+                </Button>
+              )}
             </div>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   )
 }

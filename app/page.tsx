@@ -42,7 +42,7 @@ export default async function DashboardPage() {
       <DashboardHeader user={session.user} />
       
       <main className="container mx-auto px-4 py-8 max-w-7xl">
-        <Tabs defaultValue="rules" className="space-y-6">
+        <Tabs defaultValue="matches" className="space-y-6">
           <div className="flex flex-wrap items-center gap-2">
             <TabsList className="flex flex-wrap h-auto">
               <TabsTrigger value="matches">Active Bids</TabsTrigger>

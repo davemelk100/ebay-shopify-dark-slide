@@ -79,13 +79,13 @@ describe('extractAllItems', () => {
 })
 
 describe('extractItemInfoFromInventory', () => {
-  it('builds a map of itemId -> picture/sku/title', () => {
+  it('builds a map of itemId -> picture/sku/title/price', () => {
     const xml = `
-      <Item><ItemID>1</ItemID><Title>Red Shoe</Title><SKU>RS-1</SKU><GalleryURL>https://img/1.jpg</GalleryURL></Item>
+      <Item><ItemID>1</ItemID><Title>Red Shoe</Title><SKU>RS-1</SKU><GalleryURL>https://img/1.jpg</GalleryURL><BuyItNowPrice>49.99</BuyItNowPrice></Item>
       <Item><ItemID>2</ItemID><Title>Blue Hat</Title></Item>`
     const map = extractItemInfoFromInventory(xml)
-    expect(map.get('1')).toEqual({ picture: 'https://img/1.jpg', sku: 'RS-1', title: 'Red Shoe' })
-    expect(map.get('2')).toEqual({ picture: null, sku: null, title: 'Blue Hat' })
+    expect(map.get('1')).toEqual({ picture: 'https://img/1.jpg', sku: 'RS-1', title: 'Red Shoe', price: 49.99 })
+    expect(map.get('2')).toEqual({ picture: null, sku: null, title: 'Blue Hat', price: null })
   })
 })
 

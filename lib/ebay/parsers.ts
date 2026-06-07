@@ -93,10 +93,17 @@ export function extractItemInfoFromInventory(xml: string): Map<string, ItemInfo>
                      itemXml.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
     const skuMatch = itemXml.match(/<SKU>([^<]+)<\/SKU>/i)
     const titleMatch = itemXml.match(/<Title>([^<]+)<\/Title>/i)
+    // The item's eBay listing price: current price (SellingStatus), then BuyItNow, then StartPrice.
+    const priceMatch =
+      itemXml.match(/<SellingStatus>[\s\S]*?<CurrentPrice[^>]*>([^<]+)<\/CurrentPrice>/i) ||
+      itemXml.match(/<BuyItNowPrice[^>]*>([^<]+)<\/BuyItNowPrice>/i) ||
+      itemXml.match(/<StartPrice[^>]*>([^<]+)<\/StartPrice>/i)
+    const price = priceMatch ? parseFloat(priceMatch[1]) : null
     map.set(itemId, {
       picture: picMatch ? picMatch[1].trim() : null,
       sku: skuMatch ? skuMatch[1].trim() : null,
       title: titleMatch ? titleMatch[1].trim() : null,
+      price: price && !Number.isNaN(price) ? price : null,
     })
   }
   return map
@@ -128,9 +135,15 @@ export function extractBidsFromInventory(xml: string, now: Date = new Date()): E
       return childMatch ? childMatch[1].trim() : ''
     }
 
-    // Check if this is an auction listing with bids
+    // Check if this is an auction listing with bids.
+    // BidCount/CurrentPrice live inside <SellingStatus>, but reading them directly
+    // from the item block is more robust across the various GetMyeBaySelling shapes
+    // (the nested-parent lookup can miss them depending on element ordering).
     const listingType = getVal('ListingType')
-    const bidCount = parseInt(getNestedVal('SellingStatus', 'BidCount') || '0', 10)
+    const bidCount = parseInt(
+      getVal('BidCount') || getNestedVal('SellingStatus', 'BidCount') || '0',
+      10,
+    )
 
     // Only include auction items that have at least 1 bid and haven't expired
     if ((listingType === 'Chinese' || listingType === 'Auction') && bidCount > 0) {
@@ -141,7 +154,14 @@ export function extractBidsFromInventory(xml: string, now: Date = new Date()): E
       const pictureMatch = itemXml.match(/<GalleryURL>([^<]+)<\/GalleryURL>/i) ||
                           itemXml.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
       const pictureUrl = pictureMatch ? pictureMatch[1] : null
-      const currentPrice = parseFloat(getNestedVal('SellingStatus', 'CurrentPrice') || '0')
+      const currentPrice = parseFloat(
+        getNestedVal('SellingStatus', 'CurrentPrice') || getVal('CurrentPrice') || '0',
+      )
+      // The item's eBay listing price: BuyItNow if set, otherwise the auction start price.
+      const listingPrice = parseFloat(
+        getNestedVal('BuyItNowPrice', '') || getVal('BuyItNowPrice') ||
+        getNestedVal('StartPrice', '') || getVal('StartPrice') || '0',
+      ) || currentPrice
       // HighBidder contains a nested <UserID>, so match its full block (not text-only).
       const highBidderMatch = itemXml.match(/<HighBidder[^>]*>([\s\S]*?)<\/HighBidder>/i)
       const highBidder = highBidderMatch ? highBidderMatch[1] : ''
@@ -174,6 +194,7 @@ export function extractBidsFromInventory(xml: string, now: Date = new Date()): E
         bestOfferCodeType: 'Bid',
         offerType: 'bid',
         bidCount,
+        listingPrice,
       }
 
       bids.push(bid)
