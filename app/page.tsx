@@ -49,8 +49,8 @@ export default async function DashboardPage() {
           <div className="flex flex-wrap items-center gap-2">
             <TabsList className="flex flex-wrap h-auto">
               <TabsTrigger value="matches">Active Bids</TabsTrigger>
-              <TabsTrigger value="ebay">eBay Inventory</TabsTrigger>
-              <TabsTrigger value="shopify">Shopify Inventory</TabsTrigger>
+              <TabsTrigger value="ebay">eBay</TabsTrigger>
+              <TabsTrigger value="shopify">Shopify</TabsTrigger>
               <TabsTrigger value="rules">Rules</TabsTrigger>
               <TabsTrigger value="fees">Fee Profiles</TabsTrigger>
               <TabsTrigger value="history">Audit History</TabsTrigger>
