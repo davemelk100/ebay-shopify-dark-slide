@@ -33,7 +33,6 @@ export function EbayAccordion() {
       <AccordionItem value="inventory" className="border rounded-lg px-4">
         <AccordionTrigger className="text-base font-semibold">
           <div className="flex items-center gap-2">
-            Inventory
             {inventoryCount !== null && inventoryCount > 0 && (
               <span className="text-sm font-normal text-muted-foreground">
                 {inventoryCount.toLocaleString()} active listings
