@@ -21,7 +21,7 @@ const TABS = [
 ] as const
 
 export function DashboardTabs({ children }: { children: React.ReactNode }) {
-  const [value, setValue] = useState('matches')
+  const [value, setValue] = useState('rules')
 
   return (
     <Tabs value={value} onValueChange={setValue} className="space-y-6">
