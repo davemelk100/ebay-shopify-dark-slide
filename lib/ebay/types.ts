@@ -43,4 +43,5 @@ export interface ItemInfo {
   picture: string | null
   sku: string | null
   title: string | null
+  price: number | null
 }

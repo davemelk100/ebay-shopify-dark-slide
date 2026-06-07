@@ -258,7 +258,7 @@ export interface EbayOffersResponse {
 }
 
 // Build a map of itemId -> { picture URL, sku, title } from all items in a GetMyeBaySelling response
-function extractItemInfoFromInventory(xml: string): Map<string, { picture: string | null; sku: string | null; title: string | null }> {
+function extractItemInfoFromInventory(xml: string): Map<string, { picture: string | null; sku: string | null; title: string | null; price: number | null }> {
   return parseItemInfoFromInventory(xml)
 }
 
@@ -529,6 +529,7 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
         if (!offer.itemPictureUrl && info.picture) offer.itemPictureUrl = info.picture
         if (!offer.itemSku && info.sku) offer.itemSku = info.sku
         if (isPlaceholderTitle(offer) && info.title) offer.itemTitle = info.title
+        if ((offer.listingPrice == null || offer.listingPrice === 0) && info.price != null) offer.listingPrice = info.price
       }
     }
 

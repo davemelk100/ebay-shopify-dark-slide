@@ -93,10 +93,17 @@ export function extractItemInfoFromInventory(xml: string): Map<string, ItemInfo>
                      itemXml.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
     const skuMatch = itemXml.match(/<SKU>([^<]+)<\/SKU>/i)
     const titleMatch = itemXml.match(/<Title>([^<]+)<\/Title>/i)
+    // The item's eBay listing price: current price (SellingStatus), then BuyItNow, then StartPrice.
+    const priceMatch =
+      itemXml.match(/<SellingStatus>[\s\S]*?<CurrentPrice[^>]*>([^<]+)<\/CurrentPrice>/i) ||
+      itemXml.match(/<BuyItNowPrice[^>]*>([^<]+)<\/BuyItNowPrice>/i) ||
+      itemXml.match(/<StartPrice[^>]*>([^<]+)<\/StartPrice>/i)
+    const price = priceMatch ? parseFloat(priceMatch[1]) : null
     map.set(itemId, {
       picture: picMatch ? picMatch[1].trim() : null,
       sku: skuMatch ? skuMatch[1].trim() : null,
       title: titleMatch ? titleMatch[1].trim() : null,
+      price: price && !Number.isNaN(price) ? price : null,
     })
   }
   return map
