@@ -1,10 +1,61 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { createHash, timingSafeEqual } from 'crypto'
 import { db } from '@/lib/db'
 import { rules, feeProfiles, auditLog, rulesetVersions } from '@/lib/db/schema'
 import { eq, desc, and } from 'drizzle-orm'
 import { evaluateOffer } from '@/lib/fee-calculator'
 import { findShopifyProductBySku } from '@/app/actions/shopify'
 import { getEbayItemDetails } from '@/app/actions/ebay'
+
+/**
+ * Constant-time comparison of two strings to avoid timing attacks.
+ */
+function safeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a)
+  const bufB = Buffer.from(b)
+  if (bufA.length !== bufB.length) return false
+  return timingSafeEqual(bufA, bufB)
+}
+
+/**
+ * Verify an incoming webhook POST. We no longer trust a client-supplied
+ * X-User-ID header. Instead the caller must present the shared verification
+ * token (configured as EBAY_NOTIFICATION_VERIFICATION_TOKEN) via either:
+ *   - the `x-ebay-verification-token` header, or
+ *   - a `?token=` query-string parameter (used when registering the URL with eBay).
+ * Returns true only when a token is configured AND it matches.
+ */
+function isVerifiedRequest(request: NextRequest): boolean {
+  const expected = process.env.EBAY_NOTIFICATION_VERIFICATION_TOKEN
+  if (!expected) {
+    // Fail closed: if no token is configured, reject everything.
+    console.error('[v0] EBAY_NOTIFICATION_VERIFICATION_TOKEN is not configured; rejecting webhook')
+    return false
+  }
+  const headerToken = request.headers.get('x-ebay-verification-token')
+  const queryToken = request.nextUrl.searchParams.get('token')
+  const provided = headerToken || queryToken || ''
+  return provided.length > 0 && safeEqual(provided, expected)
+}
+
+/**
+ * Resolve the owning user for a notification on the server side, never from a
+ * client header. Maps the eBay seller id to a user when EBAY_SELLER_USER_MAP is
+ * configured (format: "sellerId1:userId1,sellerId2:userId2"); otherwise falls
+ * back to DEFAULT_USER_ID for single-owner setups.
+ */
+function resolveUserId(sellerId: string): string | null {
+  const map = process.env.EBAY_SELLER_USER_MAP
+  if (map && sellerId) {
+    for (const pair of map.split(',')) {
+      const [seller, user] = pair.split(':').map((s) => s.trim())
+      if (seller && user && seller.toLowerCase() === sellerId.toLowerCase()) {
+        return user
+      }
+    }
+  }
+  return process.env.DEFAULT_USER_ID || null
+}
 
 // eBay Platform Notifications endpoint
 // This handles incoming SOAP/XML notifications for Best Offers
@@ -132,7 +183,12 @@ async function respondToOffer(
 
 export async function POST(request: NextRequest) {
   const correlationId = crypto.randomUUID()
-  
+
+  // Reject any request that does not present the shared verification token.
+  if (!isVerifiedRequest(request)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
   try {
     const body = await request.text()
     
@@ -146,10 +202,9 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Look up the seller's configuration
-    // In production, you'd map the eBay seller ID to your user ID
-    // For now, we'll use a header or query param for testing
-    const userId = request.headers.get('X-User-ID') || process.env.DEFAULT_USER_ID
+    // Resolve the owning user server-side from the seller id in the payload.
+    // Never trust a client-supplied user id header.
+    const userId = resolveUserId(notification.sellerId)
 
     if (!userId) {
       return NextResponse.json(
@@ -306,7 +361,34 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// eBay sends a GET request to verify the endpoint
-export async function GET() {
+// eBay sends a GET request to validate the endpoint. For challenge-based
+// validation (used by eBay's notification subscriptions), it includes a
+// `challenge_code`; we must respond with
+// sha256(challengeCode + verificationToken + endpointUrl).
+export async function GET(request: NextRequest) {
+  const challengeCode = request.nextUrl.searchParams.get('challenge_code')
+  const verificationToken = process.env.EBAY_NOTIFICATION_VERIFICATION_TOKEN
+
+  if (challengeCode) {
+    if (!verificationToken) {
+      return NextResponse.json(
+        { error: 'EBAY_NOTIFICATION_VERIFICATION_TOKEN not configured' },
+        { status: 500 },
+      )
+    }
+    // The endpoint URL must match exactly what is registered with eBay.
+    const endpointUrl =
+      process.env.EBAY_NOTIFICATION_ENDPOINT_URL ||
+      `${request.nextUrl.origin}${request.nextUrl.pathname}`
+
+    const hash = createHash('sha256')
+    hash.update(challengeCode)
+    hash.update(verificationToken)
+    hash.update(endpointUrl)
+    const challengeResponse = hash.digest('hex')
+
+    return NextResponse.json({ challengeResponse })
+  }
+
   return NextResponse.json({ status: 'ok', service: 'ebay-offer-automation' })
 }

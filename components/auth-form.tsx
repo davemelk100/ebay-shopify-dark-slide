@@ -1,20 +1,23 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { authClient } from "@/lib/auth-client"
 
-export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
-  const [email, setEmail] = useState("")
+export function AuthForm({ mode, defaultEmail = "" }: { mode: "sign-in" | "sign-up"; defaultEmail?: string }) {
+  const [email, setEmail] = useState(defaultEmail)
   const [password, setPassword] = useState("")
   const [name, setName] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const redirectTo = searchParams.get("redirect") || "/"
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -42,7 +45,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           return
         }
       }
-      router.push("/")
+      router.push(redirectTo)
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred")
@@ -103,6 +106,16 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? "Loading..." : mode === "sign-in" ? "Sign In" : "Sign Up"}
           </Button>
+          {mode === "sign-in" && (
+            <div className="text-center">
+              <Link
+                href="/forgot-password"
+                className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
+          )}
         </form>
       </CardContent>
     </Card>
