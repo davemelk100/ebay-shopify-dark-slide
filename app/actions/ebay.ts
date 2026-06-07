@@ -420,7 +420,7 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
               message: getVal('BuyerMessage') || undefined,
             }
             
-            if (offer.offerId) {
+            if (offer.offerId && offer.offerStatus === 'Active') {
               allOffers.push(offer)
             }
           }
@@ -466,7 +466,7 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     
     if (!inventoryText.includes('<Ack>Failure</Ack>')) {
       const auctionBids = extractBidsFromInventory(inventoryText)
-      console.log('[v0] best offers parsed:', allOffers.map(o => ({ id: o.offerId, itemId: o.itemId, type: o.offerType })))
+      console.log('[v0] active best offers parsed:', allOffers.map(o => ({ id: o.offerId, itemId: o.itemId, sku: o.itemSku, price: o.offerPrice, status: o.offerStatus })))
       console.log('[v0] auction bids parsed:', auctionBids.map(o => ({ id: o.offerId, itemId: o.itemId, type: o.offerType })))
       allOffers.push(...auctionBids)
     }
