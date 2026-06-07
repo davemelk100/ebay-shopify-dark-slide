@@ -276,14 +276,14 @@ export function FeeProfilesList({ initialProfiles }: FeeProfilesListProps) {
                   profile.isActive ? 'border-primary bg-primary/5' : ''
                 }`}
               >
-                <div className="space-y-1">
+                <div className="space-y-1 flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{profile.name}</span>
                     {profile.isActive && (
                       <Badge variant="default">Active</Badge>
                     )}
                   </div>
-                  <div className="text-sm text-muted-foreground grid grid-cols-2 gap-x-6 gap-y-1">
+                  <div className="text-sm text-muted-foreground grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
                     <span>Fixed Fee: ${profile.fixedPerTransaction}</span>
                     <span>TRS Discount: {formatPercent(profile.trsFvfDiscount)}</span>
                     <span>

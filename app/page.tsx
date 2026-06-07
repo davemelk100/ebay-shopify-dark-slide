@@ -14,7 +14,8 @@ import { EbayAccordion } from '@/components/ebay-accordion'
 import { ShopifyInventory } from '@/components/shopify-inventory'
 import { SkuMatches } from '@/components/sku-matches'
 import { AllowlistManager } from '@/components/allowlist-manager'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { TabsContent } from '@/components/ui/tabs'
+import { DashboardTabs } from '@/components/dashboard-tabs'
 import { getAuditLogs, exportAuditLogs } from '@/app/actions/rules'
 import { getAllowedEmails } from '@/app/actions/allowlist'
 
@@ -45,19 +46,7 @@ export default async function DashboardPage() {
       <DashboardHeader user={session.user} />
       
       <main className="container mx-auto px-4 py-8 max-w-7xl">
-        <Tabs defaultValue="matches" className="space-y-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <TabsList className="flex flex-wrap h-auto">
-              <TabsTrigger value="matches">Active Bids</TabsTrigger>
-              <TabsTrigger value="ebay">eBay Inventory</TabsTrigger>
-              <TabsTrigger value="shopify">Shopify Inventory</TabsTrigger>
-              <TabsTrigger value="rules">Rules</TabsTrigger>
-              <TabsTrigger value="fees">Fee Profiles</TabsTrigger>
-              <TabsTrigger value="history">Audit History</TabsTrigger>
-              <TabsTrigger value="access">Access</TabsTrigger>
-            </TabsList>
-          </div>
-
+        <DashboardTabs>
           <TabsContent value="rules" className="space-y-6">
             <div className="grid lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2">
@@ -110,7 +99,7 @@ export default async function DashboardPage() {
               <AllowlistManager initialEntries={allowedEmails} />
             </div>
           </TabsContent>
-        </Tabs>
+        </DashboardTabs>
       </main>
     </div>
   )
