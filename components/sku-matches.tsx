@@ -128,7 +128,13 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     const checkForOffers = async () => {
       try {
         const allOffersResult = await getEbayOffers()
-        if (allOffersResult.success) {
+        // If the fetch failed (e.g. eBay rate-limited a poll), keep the last good
+        // data on screen instead of clearing it. Overwriting with an empty/failed
+        // result is what made bids appear only sporadically.
+        if (!allOffersResult.success) {
+          return
+        }
+        {
           // Check for new offers that weren't in the previous set
           const newOffers = allOffersResult.offers.filter(
             offer => !previousOfferIdsRef.current.has(offer.offerId)
