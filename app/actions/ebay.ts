@@ -385,11 +385,23 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     
     // Parse Best Offers from response
     if (!bestOffersText.includes('<Ack>Failure</Ack>')) {
-      const itemBestOffersRegex = /<ItemBestOffersArray>([\s\S]*?)<\/ItemBestOffersArray>/gi
-      const itemBestOffersMatch = bestOffersText.match(itemBestOffersRegex)
-      
-      if (itemBestOffersMatch) {
-        for (const itemSection of itemBestOffersMatch) {
+      // The response contains one <ItemBestOffers> block PER LISTING, each with its
+      // own <ItemID> and one or more <BestOffer> entries. Iterate per listing so each
+      // listing's offers are tagged with the correct itemId (matching the whole
+      // <ItemBestOffersArray> and reusing the first ItemID would merge every listing).
+      const perItemRegex = /<ItemBestOffers>([\s\S]*?)<\/ItemBestOffers>/gi
+      const itemSections: string[] = []
+      let itemSectionMatch
+      while ((itemSectionMatch = perItemRegex.exec(bestOffersText)) !== null) {
+        itemSections.push(itemSectionMatch[1])
+      }
+      // Fallback: if the per-item wrapper isn't present, treat the whole array as one section.
+      if (itemSections.length === 0) {
+        const arrMatch = bestOffersText.match(/<ItemBestOffersArray>([\s\S]*?)<\/ItemBestOffersArray>/i)
+        if (arrMatch) itemSections.push(arrMatch[1])
+      }
+
+      for (const itemSection of itemSections) {
           // Get item details
           const itemIdMatch = itemSection.match(/<ItemID>([^<]+)<\/ItemID>/i)
           const itemId = itemIdMatch ? itemIdMatch[1] : ''
@@ -441,7 +453,6 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
               allOffers.push(offer)
             }
           }
-        }
       }
     }
     
@@ -578,7 +589,7 @@ export async function getItemsWithActiveOffers(): Promise<{
     // Filter for active/pending offers only
     const activeStatuses = ['Active', 'Pending', 'active', 'pending', '']
     const activeOffers = result.offers.filter(offer => 
-      activeStatuses.includes(offer.offerStatus) || offer.offerType === 'auction_bid'
+      activeStatuses.includes(offer.offerStatus) || offer.offerType === 'bid'
     )
     
     // Get unique item IDs
