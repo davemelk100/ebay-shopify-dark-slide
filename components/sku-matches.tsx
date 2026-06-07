@@ -170,6 +170,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           try {
             const res = await findShopifyProductBySku(sku)
             const variant = res.product?.variants?.find(v => v.sku === sku) || res.product?.variants?.[0]
+            console.log('[v0] shopify match for sku', sku, '-> cost:', variant?.cost, 'price:', variant?.price, 'created:', res.product?.createdAt)
             if (res.success && res.product && variant) {
               return [sku, { createdAt: res.product.createdAt, cost: variant.cost ?? null, price: variant.price }] as const
             }
@@ -394,7 +395,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                         </p>
                       </div>
                       <div>
-                        <p className="text-muted-foreground">eBay Price</p>
+                        <p className="text-muted-foreground">{offer.offerType === 'bid' ? 'Bid Amount' : 'Offer Amount'}</p>
                         <p className="font-medium text-foreground">${offer.offerPrice.toFixed(2)}</p>
                       </div>
                     </div>
