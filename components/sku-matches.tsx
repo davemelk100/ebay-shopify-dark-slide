@@ -390,12 +390,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             <Badge variant="secondary" className="text-xs">{visibleOffers.length} bids</Badge>
           </div>
           
-          {visibleOffers.length === 0 ? (
-            <div className="text-center py-4 text-muted-foreground">
-              <p className="text-sm">No matching offers or bids found</p>
-              <p className="text-xs mt-1">Only pending items whose eBay SKU matches a Shopify SKU are shown here</p>
-            </div>
-          ) : (
+          {visibleOffers.length === 0 ? null : (
             <div className="space-y-3">
               {visibleOffers.map((offer, index) => {
                 const evaluation = ruleEvaluations.get(offer.offerId)
