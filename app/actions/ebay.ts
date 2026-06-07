@@ -430,7 +430,10 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
               message: getVal('BuyerMessage') || undefined,
             }
             
-            if (offer.offerId && offer.offerStatus === 'Active') {
+            // eBay returns a buyer's actionable Best Offer with status "Pending"
+            // (awaiting the seller's response). Accepted/Declined/Expired/Countered/
+            // Retracted offers are negotiation history, not live/actionable offers.
+            if (offer.offerId && offer.offerStatus.startsWith('Pending')) {
               allOffers.push(offer)
             }
           }

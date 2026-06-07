@@ -128,9 +128,15 @@ export function extractBidsFromInventory(xml: string, now: Date = new Date()): E
       return childMatch ? childMatch[1].trim() : ''
     }
 
-    // Check if this is an auction listing with bids
+    // Check if this is an auction listing with bids.
+    // BidCount/CurrentPrice live inside <SellingStatus>, but reading them directly
+    // from the item block is more robust across the various GetMyeBaySelling shapes
+    // (the nested-parent lookup can miss them depending on element ordering).
     const listingType = getVal('ListingType')
-    const bidCount = parseInt(getNestedVal('SellingStatus', 'BidCount') || '0', 10)
+    const bidCount = parseInt(
+      getVal('BidCount') || getNestedVal('SellingStatus', 'BidCount') || '0',
+      10,
+    )
 
     // Only include auction items that have at least 1 bid and haven't expired
     if ((listingType === 'Chinese' || listingType === 'Auction') && bidCount > 0) {
@@ -141,7 +147,9 @@ export function extractBidsFromInventory(xml: string, now: Date = new Date()): E
       const pictureMatch = itemXml.match(/<GalleryURL>([^<]+)<\/GalleryURL>/i) ||
                           itemXml.match(/<PictureURL>([^<]+)<\/PictureURL>/i)
       const pictureUrl = pictureMatch ? pictureMatch[1] : null
-      const currentPrice = parseFloat(getNestedVal('SellingStatus', 'CurrentPrice') || '0')
+      const currentPrice = parseFloat(
+        getNestedVal('SellingStatus', 'CurrentPrice') || getVal('CurrentPrice') || '0',
+      )
       // HighBidder contains a nested <UserID>, so match its full block (not text-only).
       const highBidderMatch = itemXml.match(/<HighBidder[^>]*>([\s\S]*?)<\/HighBidder>/i)
       const highBidder = highBidderMatch ? highBidderMatch[1] : ''
