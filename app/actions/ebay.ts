@@ -368,16 +368,6 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     
     const bestOffersText = await bestOffersResponse.text()
 
-    // Diagnostics: what does eBay actually return for best offers?
-    {
-      const ackMatch = bestOffersText.match(/<Ack>([^<]+)<\/Ack>/i)
-      const statuses = Array.from(bestOffersText.matchAll(/<BestOffer>[\s\S]*?<Status>([^<]+)<\/Status>[\s\S]*?<\/BestOffer>/gi)).map(m => m[1])
-      const bestOfferCount = (bestOffersText.match(/<BestOffer>/gi) || []).length
-      console.log('[v0] GetBestOffers Ack:', ackMatch?.[1], '| length:', bestOffersText.length, '| <BestOffer> blocks:', bestOfferCount, '| statuses:', statuses)
-      const errMatch = bestOffersText.match(/<LongMessage>([^<]+)<\/LongMessage>/i)
-      if (errMatch) console.log('[v0] GetBestOffers error:', errMatch[1])
-    }
-    
     const allOffers: EbayOffer[] = []
     
     // Parse Best Offers from response
@@ -478,25 +468,31 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     
     const inventoryText = await inventoryResponse.text()
 
-    // Diagnostics: what does GetMyeBaySelling return for auctions/bids?
-    {
-      const ackMatch = inventoryText.match(/<Ack>([^<]+)<\/Ack>/i)
-      const itemCount = (inventoryText.match(/<Item>/gi) || []).length
-      const listingTypes = Array.from(inventoryText.matchAll(/<ListingType>([^<]+)<\/ListingType>/gi)).map(m => m[1])
-      const typeCounts = listingTypes.reduce((acc, t) => { acc[t] = (acc[t] || 0) + 1; return acc }, {} as Record<string, number>)
-      const bidCounts = Array.from(inventoryText.matchAll(/<BidCount>([^<]+)<\/BidCount>/gi)).map(m => m[1]).filter(c => c !== '0')
-      console.log('[v0] GetMyeBaySelling Ack:', ackMatch?.[1], '| items:', itemCount, '| listingTypes:', JSON.stringify(typeCounts), '| nonzero BidCounts:', bidCounts)
-      const errMatch = inventoryText.match(/<LongMessage>([^<]+)<\/LongMessage>/i)
-      if (errMatch) console.log('[v0] GetMyeBaySelling error:', errMatch[1])
+    // eBay returns a buyer's ENTIRE active Best Offer negotiation thread on a listing
+    // (all their counter-offers, each a unique offerId, all "Pending"). Only the latest
+    // offer per buyer-per-listing is actionable, so collapse each thread to its most
+    // recent offer. Different buyers on the same item remain separate cards.
+    const latestByBuyer = new Map<string, EbayOffer>()
+    for (const offer of allOffers) {
+      const key = `${offer.itemId}::${offer.buyerUserId || offer.offerId}`
+      const existing = latestByBuyer.get(key)
+      if (!existing) {
+        latestByBuyer.set(key, offer)
+        continue
+      }
+      const offerTime = Date.parse(offer.createdTime || '') || 0
+      const existingTime = Date.parse(existing.createdTime || '') || 0
+      // Prefer the newer createdTime; fall back to higher offerId (eBay IDs increment).
+      const isNewer = offerTime !== existingTime
+        ? offerTime > existingTime
+        : Number(offer.offerId) > Number(existing.offerId)
+      if (isNewer) latestByBuyer.set(key, offer)
     }
-    
-    // Every Pending Best Offer returned by eBay is a distinct active offer (unique
-    // offerId) that the seller can act on. Show them all as separate cards — do NOT
-    // collapse them, even when they share the same listing or buyer.
+    allOffers.length = 0
+    allOffers.push(...latestByBuyer.values())
+
     if (!inventoryText.includes('<Ack>Failure</Ack>')) {
       const auctionBids = extractBidsFromInventory(inventoryText)
-      console.log('[v0] active best offers:', allOffers.map(o => ({ id: o.offerId, itemId: o.itemId, buyer: o.buyerUserId, sku: o.itemSku, price: o.offerPrice })))
-      console.log('[v0] auction bids parsed:', auctionBids.map(o => ({ id: o.offerId, itemId: o.itemId, type: o.offerType })))
       allOffers.push(...auctionBids)
     }
     
