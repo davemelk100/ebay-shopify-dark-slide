@@ -258,10 +258,13 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     setEvaluatingOfferId(offer.offerId)
     setError(null)
     try {
-      // For auction bids there is no BIN price, so use the offer price as the BIN baseline.
-      // For best offers, eBay does not expose BIN here, so we also fall back to offer price.
-      const binPrice = offer.offerPrice
-      const result = await simulateOffer(offer.offerPrice, binPrice, null)
+      // The BIN/sticker baseline is the eBay listing price. Percentage rules (e.g.
+      // "90% of eBay sticker price") compare offerPrice against this. Only fall back
+      // to the offer price if no listing price is available, so the percent stays valid.
+      const binPrice = offer.listingPrice && offer.listingPrice > 0 ? offer.listingPrice : offer.offerPrice
+      // Pass the matched Shopify cost so margin/min-profit rules can also evaluate.
+      const shopifyCost = (offer.itemSku ? shopifyMatches.get(offer.itemSku)?.cost : null) ?? null
+      const result = await simulateOffer(offer.offerPrice, binPrice, shopifyCost)
       if (result.success && result.result) {
         const evaluation: RuleEvaluation = {
           decision: result.result.decision,
