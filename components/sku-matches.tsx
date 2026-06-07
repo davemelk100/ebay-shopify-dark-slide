@@ -231,11 +231,13 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center gap-2 text-sm text-muted-foreground py-8">
-        <div className="flex items-center gap-2">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Fetching eBay data...
-        </div>
+      <div className="flex flex-col items-center justify-center gap-3 py-12">
+        <img
+          src="/loading-spinner.png"
+          alt="Loading"
+          className="h-12 w-12 animate-spin [animation-duration:1s]"
+        />
+        <p className="text-sm text-muted-foreground">Fetching eBay data...</p>
       </div>
     )
   }
