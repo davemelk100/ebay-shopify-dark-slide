@@ -317,6 +317,15 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     }
   }
 
+  // Only show a pending item when its eBay SKU has an EXACT matching Shopify SKU.
+  // The SKU is the join key between eBay and Shopify; without a match they are not
+  // the same item, so the card is hidden.
+  const visibleOffers = allOffers.filter(offer => {
+    if (!offer.itemSku) return false
+    const shopify = shopifyMatches.get(offer.itemSku)
+    return !!shopify?.sku && shopify.sku === offer.itemSku
+  })
+
   return (
     <div>
       {/* Active eBay Bids */}
@@ -325,17 +334,17 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           <div className="flex items-center gap-2 mb-3">
             <DollarSign className="h-4 w-4 text-purple-600" />
             <span className="text-sm font-semibold text-purple-700 dark:text-purple-400">Active eBay Bids</span>
-            <Badge variant="secondary" className="text-xs">{allOffers.length} bids</Badge>
+            <Badge variant="secondary" className="text-xs">{visibleOffers.length} bids</Badge>
           </div>
           
-          {allOffers.length === 0 ? (
+          {visibleOffers.length === 0 ? (
             <div className="text-center py-4 text-muted-foreground">
-              <p className="text-sm">No offers or bids found from eBay API</p>
-              <p className="text-xs mt-1">This could mean no active Best Offers or auction bids on your listings</p>
+              <p className="text-sm">No matching offers or bids found</p>
+              <p className="text-xs mt-1">Only pending items whose eBay SKU matches a Shopify SKU are shown here</p>
             </div>
           ) : (
             <div className="space-y-3">
-              {allOffers.map((offer, index) => {
+              {visibleOffers.map((offer, index) => {
                 const evaluation = ruleEvaluations.get(offer.offerId)
                 const shopify = offer.itemSku ? shopifyMatches.get(offer.itemSku) : undefined
                 return (
