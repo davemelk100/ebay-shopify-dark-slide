@@ -45,7 +45,7 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
       <div className="container mx-auto px-4 max-w-7xl">
         <div className="flex h-16 items-center justify-between">
           <div className="flex items-center gap-3">
-            <svg className="h-8 w-auto" viewBox="0 0 300 120" xmlns="http://www.w3.org/2000/svg">
+            <svg className="hidden sm:block h-8 w-auto" viewBox="0 0 300 120" xmlns="http://www.w3.org/2000/svg">
               <text x="0" y="85" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="90">
                 <tspan fill="#E53238">e</tspan>
                 <tspan fill="#0064D2">b</tspan>
