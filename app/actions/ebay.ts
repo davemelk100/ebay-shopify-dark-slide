@@ -1150,3 +1150,139 @@ export async function respondToOffer(
     }
   }
 }
+
+export interface EbayApiCallUsage {
+  callName: string
+  dailyLimit: number
+  dailyUsage: number
+  dailyRemaining: number
+}
+
+export interface EbayApiUsageResponse {
+  success: boolean
+  // Aggregate daily limit/usage across all Trading API calls (the "compatible
+  // application" tier shares one daily bucket; approved apps get much higher caps).
+  dailyLimit: number
+  dailyUsage: number
+  dailyRemaining: number
+  resetTime: string | null
+  // Per-call breakdown for the calls this app actually uses.
+  calls: EbayApiCallUsage[]
+  error?: string
+}
+
+// Fetch the app's real API call limits and current usage from eBay via
+// GetApiAccessRules. This reflects the actual approved tier (default 5,000/day,
+// or up to ~1.5M/day after the Application Growth Check) rather than a guess.
+export async function getEbayApiUsage(): Promise<EbayApiUsageResponse> {
+  await getUserId()
+
+  const empty: EbayApiUsageResponse = {
+    success: false,
+    dailyLimit: 0,
+    dailyUsage: 0,
+    dailyRemaining: 0,
+    resetTime: null,
+    calls: [],
+  }
+
+  const ebayToken = process.env.EBAY_AUTH_TOKEN
+  if (!ebayToken) {
+    return { ...empty, error: 'EBAY_AUTH_TOKEN not configured' }
+  }
+
+  const useOAuth = isOAuthToken(ebayToken)
+  let accessToken: string | undefined
+  if (useOAuth) {
+    const freshToken = await getValidAccessToken()
+    if (!freshToken) {
+      return { ...empty, error: 'Failed to refresh eBay access token.' }
+    }
+    accessToken = freshToken
+  }
+
+  const requestBody = useOAuth
+    ? `<?xml version="1.0" encoding="utf-8"?>
+<GetApiAccessRulesRequest xmlns="urn:ebay:apis:eBLBaseComponents" />`
+    : `<?xml version="1.0" encoding="utf-8"?>
+<GetApiAccessRulesRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <RequesterCredentials>
+    <eBayAuthToken>${ebayToken}</eBayAuthToken>
+  </RequesterCredentials>
+</GetApiAccessRulesRequest>`
+
+  // Calls this app relies on most. We surface these specifically since GetItem
+  // (the per-item enrichment) tends to be the tightest sub-limit.
+  const TRACKED_CALLS = ['GetBestOffers', 'GetMyeBaySelling', 'GetItem']
+
+  try {
+    const response = await fetch(getEbayEndpoint(), {
+      method: 'POST',
+      headers: buildEbayHeaders('GetApiAccessRules', accessToken),
+      body: requestBody,
+    })
+
+    const responseText = await response.text()
+
+    if (responseText.includes('<Ack>Failure</Ack>')) {
+      const longErrorMatch = responseText.match(/<LongMessage>([^<]+)<\/LongMessage>/)
+      const shortErrorMatch = responseText.match(/<ShortMessage>([^<]+)<\/ShortMessage>/)
+      return {
+        ...empty,
+        error: longErrorMatch?.[1] || shortErrorMatch?.[1] || 'Unknown eBay API error',
+      }
+    }
+
+    // Each rule block describes one call's daily limit + usage.
+    const ruleBlocks = responseText.match(/<ApiCallRule>[\s\S]*?<\/ApiCallRule>/g) || []
+    const calls: EbayApiCallUsage[] = []
+    let aggregateLimit = 0
+    let aggregateUsage = 0
+    let resetTime: string | null = null
+
+    for (const block of ruleBlocks) {
+      const callName = extractTagValue(block, 'CallName') || ''
+      const dailyLimit = parseInt(extractTagValue(block, 'DailyHardLimit') || '0', 10)
+      const dailyUsage = parseInt(extractTagValue(block, 'DailyUsage') || '0', 10)
+      const reset = extractTagValue(block, 'Period')
+
+      // An entry with an empty/aggregate CallName is the overall daily bucket.
+      if (!callName || callName === 'AggregateUsage') {
+        if (dailyLimit > 0) aggregateLimit = dailyLimit
+        aggregateUsage = Math.max(aggregateUsage, dailyUsage)
+        if (reset) resetTime = reset
+        continue
+      }
+
+      if (TRACKED_CALLS.includes(callName) && dailyLimit > 0) {
+        calls.push({
+          callName,
+          dailyLimit,
+          dailyUsage,
+          dailyRemaining: Math.max(0, dailyLimit - dailyUsage),
+        })
+      }
+    }
+
+    // Fall back to the largest tracked-call limit if no aggregate bucket exists.
+    if (aggregateLimit === 0 && calls.length > 0) {
+      const top = calls.reduce((a, b) => (b.dailyLimit > a.dailyLimit ? b : a))
+      aggregateLimit = top.dailyLimit
+      aggregateUsage = top.dailyUsage
+    }
+
+    return {
+      success: true,
+      dailyLimit: aggregateLimit,
+      dailyUsage: aggregateUsage,
+      dailyRemaining: Math.max(0, aggregateLimit - aggregateUsage),
+      resetTime,
+      calls: calls.sort((a, b) => a.callName.localeCompare(b.callName)),
+    }
+  } catch (error) {
+    return {
+      ...empty,
+      error: error instanceof Error ? error.message : 'Network error fetching API usage',
+    }
+  }
+}
