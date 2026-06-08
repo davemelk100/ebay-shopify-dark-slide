@@ -139,16 +139,16 @@ export function RulesList({ initialRules }: RulesListProps) {
     return `${label} ${op} ${value}`
   }
 
-  const formatAction = (rule: Rule) => {
-    if (rule.actionType === 'counter' && rule.counterFormula && rule.counterValue) {
-      const formula = rule.counterFormula === 'gross_percent'
-        ? `${rule.counterValue}% of BIN`
-        : rule.counterFormula === 'net_target'
-        ? `$${rule.counterValue} net target`
-        : `$${rule.counterValue}`
-      return `Counter at ${formula}`
-    }
-    return rule.actionType.charAt(0).toUpperCase() + rule.actionType.slice(1)
+  const formatActionType = (rule: Rule) =>
+    rule.actionType.charAt(0).toUpperCase() + rule.actionType.slice(1)
+
+  const formatCounterFormula = (rule: Rule) => {
+    if (!rule.counterFormula || !rule.counterValue) return null
+    return rule.counterFormula === 'gross_percent'
+      ? `${rule.counterValue}% of BIN Price`
+      : rule.counterFormula === 'net_target'
+      ? `Target net $${rule.counterValue}`
+      : `Fixed $${rule.counterValue}`
   }
 
   return (
@@ -205,44 +205,60 @@ export function RulesList({ initialRules }: RulesListProps) {
                     </Button>
                   </div>
 
-                  <div className="flex-1 min-w-0 flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                  <div className="flex-1 min-w-0 flex flex-col gap-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground">Rule Name</p>
                         <span className="font-medium break-words">{rule.name}</span>
+                      </div>
+
+                      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+                        <Switch
+                          checked={rule.isActive}
+                          onCheckedChange={() => handleToggleActive(rule)}
+                        />
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => {
+                            setEditingRule(rule)
+                            setDialogOpen(true)
+                          }}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDelete(rule.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground">Condition</p>
+                        <p className="text-sm break-words">If {formatCondition(rule)}</p>
+                      </div>
+
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground">Action</p>
                         <Badge
                           variant="outline"
                           className={ACTION_COLORS[rule.actionType]}
                         >
-                          {formatAction(rule)}
+                          {formatActionType(rule)}
                         </Badge>
                       </div>
-                      <p className="text-sm text-muted-foreground break-words">
-                        If {formatCondition(rule)}
-                      </p>
-                    </div>
 
-                    <div className="flex items-center gap-1 sm:gap-2 self-end sm:self-auto shrink-0">
-                      <Switch
-                        checked={rule.isActive}
-                        onCheckedChange={() => handleToggleActive(rule)}
-                      />
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => {
-                          setEditingRule(rule)
-                          setDialogOpen(true)
-                        }}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(rule.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {rule.actionType === 'counter' && formatCounterFormula(rule) && (
+                        <div className="space-y-1">
+                          <p className="text-xs font-medium text-muted-foreground">Counter Formula</p>
+                          <p className="text-sm break-words">{formatCounterFormula(rule)}</p>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
