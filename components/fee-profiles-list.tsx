@@ -313,31 +313,31 @@ export function FeeProfilesList({ initialProfiles }: FeeProfilesListProps) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <Label className="text-foreground">Fixed Fee per Transaction</Label>
-                    <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                    <div className="px-3 py-2 text-sm">
                       ${profile.fixedPerTransaction}
                     </div>
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-foreground">TRS FVF Discount</Label>
-                    <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                    <div className="px-3 py-2 text-sm">
                       {formatPercent(profile.trsFvfDiscount)}
                     </div>
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-foreground">Tier 1 Rate (up to cap)</Label>
-                    <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                    <div className="px-3 py-2 text-sm">
                       {formatPercent(profile.tier1Rate)}
                     </div>
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-foreground">Tier 1 Cap</Label>
-                    <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                    <div className="px-3 py-2 text-sm">
                       ${profile.tier1Cap}
                     </div>
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-foreground">Tier 2 Rate (above cap)</Label>
-                    <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                    <div className="px-3 py-2 text-sm">
                       {formatPercent(profile.tier2Rate)}
                     </div>
                   </div>
