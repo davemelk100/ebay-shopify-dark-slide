@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { getShopifyProducts, type ShopifyProduct } from '@/app/actions/shopify'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -9,19 +9,13 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ExternalLink, Package, AlertCircle, Search, X, Clock, LayoutGrid, Table2, Loader2 } from 'lucide-react'
+import { ExternalLink, Package, AlertCircle, Search, X, Clock, LayoutGrid, Table2 } from 'lucide-react'
 import { format } from 'date-fns'
 
 export function ShopifyInventory() {
   const [products, setProducts] = useState<ShopifyProduct[]>([])
   const [loading, setLoading] = useState(true)
-  const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [pageInfo, setPageInfo] = useState<{
-    hasNextPage: boolean
-    hasPreviousPage: boolean
-    endCursor?: string
-  } | null>(null)
 
   // Filter states
   const [searchQuery, setSearchQuery] = useState('')
@@ -29,34 +23,51 @@ export function ShopifyInventory() {
   const [stockFilter, setStockFilter] = useState<string>('all')
   const [viewMode, setViewMode] = useState<'card' | 'table'>('card')
 
-  async function fetchProducts(after?: string, append = false) {
-    if (append) {
-      setLoadingMore(true)
-    } else {
-      setLoading(true)
-    }
+  // Guard against React Strict Mode running the fetch effect twice (which would
+  // append every page of products to state twice and show duplicates).
+  const fetchingRef = useRef(false)
+
+  async function fetchProducts() {
+    if (fetchingRef.current) return
+    fetchingRef.current = true
+    setLoading(true)
     setError(null)
+    setProducts([])
 
     try {
-      const result = await getShopifyProducts(20, after)
+      // Fetch every page, but append each page to state as it arrives so the
+      // first products render immediately instead of waiting for the entire
+      // catalog (which can be hundreds of products) to load.
+      let cursor: string | undefined = undefined
+      let hasNextPage = true
+      let firstPage = true
 
-      if (result.success) {
-        if (append) {
-          setProducts(prev => [...prev, ...result.products])
-        } else {
-          setProducts(result.products)
+      while (hasNextPage) {
+        const result = await getShopifyProducts(100, cursor)
+
+        if (!result.success) {
+          // Only surface an error if we have nothing to show yet.
+          if (firstPage) {
+            setError(result.error || 'Failed to fetch products')
+          }
+          break
         }
-        setPageInfo(result.pageInfo || null)
-      } else {
-        setError(result.error || 'Failed to fetch products')
-        if (!append) setProducts([])
+
+        setProducts(prev => [...prev, ...result.products])
+
+        if (firstPage) {
+          setLoading(false)
+          firstPage = false
+        }
+
+        hasNextPage = result.pageInfo?.hasNextPage ?? false
+        cursor = result.pageInfo?.endCursor
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
-      if (!append) setProducts([])
     } finally {
       setLoading(false)
-      setLoadingMore(false)
+      fetchingRef.current = false
     }
   }
 
@@ -79,6 +90,9 @@ export function ShopifyInventory() {
   // Filter products based on search and filters
   const filteredProducts = useMemo(() => {
     return products.filter(product => {
+      // Never show archived products.
+      if (product.status.toLowerCase() === 'archived') return false
+
       if (searchQuery) {
         const query = searchQuery.toLowerCase()
         const matchesTitle = product.title.toLowerCase().includes(query)
@@ -146,7 +160,6 @@ export function ShopifyInventory() {
             <SelectItem value="all">All Statuses</SelectItem>
             <SelectItem value="active">Active</SelectItem>
             <SelectItem value="draft">Draft</SelectItem>
-            <SelectItem value="archived">Archived</SelectItem>
           </SelectContent>
         </Select>
 
@@ -292,16 +305,6 @@ export function ShopifyInventory() {
                           {product.productType}
                         </Badge>
                       )}
-                      <a
-                        href={getAdminUrl(product)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="ml-auto"
-                      >
-                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
-                          <ExternalLink className="h-4 w-4" />
-                        </Button>
-                      </a>
                     </div>
                   </div>
                 ))}
@@ -310,8 +313,10 @@ export function ShopifyInventory() {
 
             {/* Table View */}
             {viewMode === 'table' && (
-              <div className="border rounded-lg overflow-hidden">
-                <Table>
+              <>
+                {/* Table (desktop / tablet) */}
+                <div className="hidden md:block border rounded-lg overflow-hidden">
+                  <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead className="w-[50px]">Image</TableHead>
@@ -382,7 +387,86 @@ export function ShopifyInventory() {
                     ))}
                   </TableBody>
                 </Table>
-              </div>
+                </div>
+
+                {/* Card list (mobile) */}
+                <div className="md:hidden flex flex-col gap-3">
+                  {filteredProducts.map((product) => (
+                    <div key={product.id} className="border rounded-lg p-3">
+                      <div className="flex items-start gap-3 mb-2">
+                        {product.imageUrl ? (
+                          <img
+                            src={product.imageUrl}
+                            alt={product.imageAlt || product.title}
+                            loading="lazy"
+                            className="w-12 h-12 object-contain rounded shrink-0"
+                            onError={(e) => {
+                              e.currentTarget.src = ''
+                              e.currentTarget.className = 'hidden'
+                            }}
+                          />
+                        ) : (
+                          <div className="w-12 h-12 bg-muted rounded flex items-center justify-center shrink-0">
+                            <Package className="h-5 w-5 text-muted-foreground" />
+                          </div>
+                        )}
+                        <a
+                          href={getAdminUrl(product)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-sm line-clamp-2 hover:text-primary hover:underline flex-1 min-w-0"
+                          title={product.title}
+                        >
+                          {product.title}
+                        </a>
+                        <a
+                          href={getAdminUrl(product)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="shrink-0"
+                          aria-label="Open in Shopify admin"
+                        >
+                          <ExternalLink className="h-4 w-4 text-muted-foreground" />
+                        </a>
+                      </div>
+                      <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
+                        <div className="flex flex-col">
+                          <dt className="text-xs text-muted-foreground">SKU</dt>
+                          <dd className="font-mono text-xs break-all">{product.variants[0]?.sku || '-'}</dd>
+                        </div>
+                        <div className="flex flex-col">
+                          <dt className="text-xs text-muted-foreground">Price</dt>
+                          <dd className="font-bold text-green-600">{getPriceDisplay(product)}</dd>
+                        </div>
+                        <div className="flex flex-col">
+                          <dt className="text-xs text-muted-foreground">Inventory</dt>
+                          <dd className={product.totalInventory <= 0 ? 'text-destructive' : ''}>
+                            {product.totalInventory}
+                          </dd>
+                        </div>
+                        <div className="flex flex-col">
+                          <dt className="text-xs text-muted-foreground">Variants</dt>
+                          <dd>{product.variants.length}</dd>
+                        </div>
+                        <div className="flex flex-col">
+                          <dt className="text-xs text-muted-foreground">Status</dt>
+                          <dd>{getStatusBadge(product.status)}</dd>
+                        </div>
+                        <div className="flex flex-col">
+                          <dt className="text-xs text-muted-foreground">Type</dt>
+                          <dd className="break-words">{product.productType || '-'}</dd>
+                        </div>
+                        <div className="flex flex-col">
+                          <dt className="text-xs text-muted-foreground">Created</dt>
+                          <dd className="text-xs text-muted-foreground">
+                            {product.createdAt ? format(new Date(product.createdAt), 'MMM d, yyyy') : '-'}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
 
             {/* Pagination */}
@@ -390,23 +474,6 @@ export function ShopifyInventory() {
               <p className="text-sm text-muted-foreground">
                 Showing {products.length} products
               </p>
-              {pageInfo?.hasNextPage && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={loading || loadingMore}
-                  onClick={() => fetchProducts(pageInfo.endCursor, true)}
-                >
-                  {loadingMore ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Loading...
-                    </>
-                  ) : (
-                    'Load More'
-                  )}
-                </Button>
-              )}
             </div>
           </>
         )}

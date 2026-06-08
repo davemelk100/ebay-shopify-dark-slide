@@ -107,8 +107,8 @@ export function FeeProfilesList({ initialProfiles }: FeeProfilesListProps) {
 
   const ProfileForm = ({ id }: { id?: number }) => (
     <div className="space-y-4 p-4 border rounded-lg bg-muted/30">
-      <div className="grid grid-cols-2 gap-4">
-        <div className="col-span-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="sm:col-span-2">
           <Label>Profile Name</Label>
           <Input
             value={formData.name}
