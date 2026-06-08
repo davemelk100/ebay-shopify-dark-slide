@@ -9,15 +9,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  Handshake,
+  Tag,
+  ShoppingBag,
+  SlidersHorizontal,
+  Receipt,
+  History,
+  Users,
+} from 'lucide-react'
 
 const TABS = [
-  { value: 'matches', label: 'Active Bids' },
-  { value: 'ebay', label: 'eBay' },
-  { value: 'shopify', label: 'Shopify' },
-  { value: 'rules', label: 'Rules' },
-  { value: 'fees', label: 'Fee Profiles' },
-  { value: 'history', label: 'Audit History' },
-  { value: 'access', label: 'Access' },
+  { value: 'matches', label: 'Active Bids', icon: Handshake },
+  { value: 'ebay', label: 'eBay', icon: Tag },
+  { value: 'shopify', label: 'Shopify', icon: ShoppingBag },
+  { value: 'rules', label: 'Rules', icon: SlidersHorizontal },
+  { value: 'fees', label: 'Fee Profiles', icon: Receipt },
+  { value: 'history', label: 'Audit History', icon: History },
+  { value: 'access', label: 'Access', icon: Users },
 ] as const
 
 export function DashboardTabs({ children }: { children: React.ReactNode }) {
@@ -34,7 +43,10 @@ export function DashboardTabs({ children }: { children: React.ReactNode }) {
           <SelectContent>
             {TABS.map((tab) => (
               <SelectItem key={tab.value} value={tab.value}>
-                {tab.label}
+                <span className="flex items-center gap-2">
+                  <tab.icon className="h-4 w-4" />
+                  {tab.label}
+                </span>
               </SelectItem>
             ))}
           </SelectContent>
@@ -45,7 +57,8 @@ export function DashboardTabs({ children }: { children: React.ReactNode }) {
       <div className="hidden md:flex flex-wrap items-center gap-2">
         <TabsList className="flex flex-wrap h-auto">
           {TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value}>
+            <TabsTrigger key={tab.value} value={tab.value} className="gap-1.5">
+              <tab.icon className="h-4 w-4" />
               {tab.label}
             </TabsTrigger>
           ))}
