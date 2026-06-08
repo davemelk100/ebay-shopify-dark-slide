@@ -272,52 +272,75 @@ export function FeeProfilesList({ initialProfiles }: FeeProfilesListProps) {
             ) : (
               <div
                 key={profile.id}
-                className={`flex items-start justify-between p-4 border rounded-lg ${
+                className={`p-4 border rounded-lg space-y-4 ${
                   profile.isActive ? 'border-primary bg-primary/5' : ''
                 }`}
               >
-                <div className="space-y-1 flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">{profile.name}</span>
-                    {profile.isActive && (
-                      <Badge variant="default">Active</Badge>
-                    )}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-medium truncate">{profile.name}</span>
+                    {profile.isActive && <Badge variant="default">Active</Badge>}
                   </div>
-                  <div className="text-sm text-muted-foreground grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
-                    <span>Fixed Fee: ${profile.fixedPerTransaction}</span>
-                    <span>TRS Discount: {formatPercent(profile.trsFvfDiscount)}</span>
-                    <span>
-                      Tier 1: {formatPercent(profile.tier1Rate)} up to $
-                      {profile.tier1Cap}
-                    </span>
-                    <span>Tier 2: {formatPercent(profile.tier2Rate)}</span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {!profile.isActive && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleSetActive(profile.id)}
+                      >
+                        Set Active
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Edit profile"
+                      onClick={() => startEdit(profile)}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Delete profile"
+                      onClick={() => handleDelete(profile.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1">
-                  {!profile.isActive && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleSetActive(profile.id)}
-                    >
-                      Set Active
-                    </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => startEdit(profile)}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => handleDelete(profile.id)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-foreground">Fixed Fee per Transaction</Label>
+                    <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                      ${profile.fixedPerTransaction}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-foreground">TRS FVF Discount</Label>
+                    <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                      {formatPercent(profile.trsFvfDiscount)}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-foreground">Tier 1 Rate (up to cap)</Label>
+                    <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                      {formatPercent(profile.tier1Rate)}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-foreground">Tier 1 Cap</Label>
+                    <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                      ${profile.tier1Cap}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-foreground">Tier 2 Rate (above cap)</Label>
+                    <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                      {formatPercent(profile.tier2Rate)}
+                    </div>
+                  </div>
                 </div>
               </div>
             )
