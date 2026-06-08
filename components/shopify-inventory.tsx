@@ -9,19 +9,13 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ExternalLink, Package, AlertCircle, Search, X, Clock, LayoutGrid, Table2, Loader2 } from 'lucide-react'
+import { ExternalLink, Package, AlertCircle, Search, X, Clock, LayoutGrid, Table2 } from 'lucide-react'
 import { format } from 'date-fns'
 
 export function ShopifyInventory() {
   const [products, setProducts] = useState<ShopifyProduct[]>([])
   const [loading, setLoading] = useState(true)
-  const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [pageInfo, setPageInfo] = useState<{
-    hasNextPage: boolean
-    hasPreviousPage: boolean
-    endCursor?: string
-  } | null>(null)
 
   // Filter states
   const [searchQuery, setSearchQuery] = useState('')
@@ -29,34 +23,36 @@ export function ShopifyInventory() {
   const [stockFilter, setStockFilter] = useState<string>('all')
   const [viewMode, setViewMode] = useState<'card' | 'table'>('card')
 
-  async function fetchProducts(after?: string, append = false) {
-    if (append) {
-      setLoadingMore(true)
-    } else {
-      setLoading(true)
-    }
+  async function fetchProducts() {
+    setLoading(true)
     setError(null)
 
     try {
-      const result = await getShopifyProducts(20, after)
+      // Fetch every page so all products are shown (no manual "Load More").
+      const allProducts: ShopifyProduct[] = []
+      let cursor: string | undefined = undefined
+      let hasNextPage = true
 
-      if (result.success) {
-        if (append) {
-          setProducts(prev => [...prev, ...result.products])
-        } else {
-          setProducts(result.products)
+      while (hasNextPage) {
+        const result = await getShopifyProducts(100, cursor)
+
+        if (!result.success) {
+          setError(result.error || 'Failed to fetch products')
+          setProducts([])
+          return
         }
-        setPageInfo(result.pageInfo || null)
-      } else {
-        setError(result.error || 'Failed to fetch products')
-        if (!append) setProducts([])
+
+        allProducts.push(...result.products)
+        hasNextPage = result.pageInfo?.hasNextPage ?? false
+        cursor = result.pageInfo?.endCursor
       }
+
+      setProducts(allProducts)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
-      if (!append) setProducts([])
+      setProducts([])
     } finally {
       setLoading(false)
-      setLoadingMore(false)
     }
   }
 
@@ -463,23 +459,6 @@ export function ShopifyInventory() {
               <p className="text-sm text-muted-foreground">
                 Showing {products.length} products
               </p>
-              {pageInfo?.hasNextPage && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={loading || loadingMore}
-                  onClick={() => fetchProducts(pageInfo.endCursor, true)}
-                >
-                  {loadingMore ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Loading...
-                    </>
-                  ) : (
-                    'Load More'
-                  )}
-                </Button>
-              )}
             </div>
           </>
         )}
