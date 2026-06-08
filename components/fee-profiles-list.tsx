@@ -272,8 +272,8 @@ export function FeeProfilesList({ initialProfiles }: FeeProfilesListProps) {
             ) : (
               <div
                 key={profile.id}
-                className={`p-4 border rounded-lg space-y-4 ${
-                  profile.isActive ? 'border-primary bg-primary/5' : ''
+                className={`p-4 border rounded-lg space-y-4 bg-white ${
+                  profile.isActive ? 'border-primary' : ''
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
