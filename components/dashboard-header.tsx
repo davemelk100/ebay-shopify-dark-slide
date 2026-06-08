@@ -62,9 +62,9 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="relative h-10 w-10 rounded-full">
-                <Avatar className="h-10 w-10">
-                  <AvatarFallback className="bg-primary/10 text-primary">
+              <Button variant="ghost" className="relative h-8 w-8 sm:h-10 sm:w-10 rounded-full">
+                <Avatar className="h-8 w-8 sm:h-10 sm:w-10">
+                  <AvatarFallback className="bg-primary/10 text-primary text-xs sm:text-sm">
                     {getInitials(user.name)}
                   </AvatarFallback>
                 </Avatar>
