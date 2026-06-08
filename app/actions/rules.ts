@@ -212,6 +212,22 @@ export async function setActiveFeeProfile(id: number): Promise<{ success: boolea
   }
 }
 
+export async function deactivateFeeProfile(id: number): Promise<{ success: boolean; error?: string }> {
+  try {
+    const userId = await getUserId()
+
+    await db
+      .update(feeProfiles)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(and(eq(feeProfiles.id, id), eq(feeProfiles.userId, userId)))
+
+    revalidatePath('/')
+    return { success: true }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+  }
+}
+
 // Audit log actions
 export async function getAuditLogs(): Promise<AuditLogEntry[]> {
   const userId = await getUserId()
