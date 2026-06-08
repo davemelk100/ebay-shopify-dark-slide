@@ -90,9 +90,6 @@ export function ShopifyInventory() {
   // Filter products based on search and filters
   const filteredProducts = useMemo(() => {
     return products.filter(product => {
-      // Never show archived products.
-      if (product.status.toLowerCase() === 'archived') return false
-
       if (searchQuery) {
         const query = searchQuery.toLowerCase()
         const matchesTitle = product.title.toLowerCase().includes(query)
@@ -160,6 +157,7 @@ export function ShopifyInventory() {
             <SelectItem value="all">All Statuses</SelectItem>
             <SelectItem value="active">Active</SelectItem>
             <SelectItem value="draft">Draft</SelectItem>
+            <SelectItem value="archived">Archived</SelectItem>
           </SelectContent>
         </Select>
 
