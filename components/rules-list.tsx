@@ -156,14 +156,15 @@ export function RulesList({ initialRules }: RulesListProps) {
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-lg">Automation Rules</CardTitle>
         <Button
-          size="sm"
+          size="icon"
+          aria-label="Add Rule"
           onClick={() => {
             setEditingRule(null)
             setDialogOpen(true)
           }}
         >
-          <Plus className="mr-2 h-4 w-4" />
-          Add Rule
+          <Plus className="h-4 w-4" />
+          <span className="sr-only">Add Rule</span>
         </Button>
       </CardHeader>
       <CardContent>

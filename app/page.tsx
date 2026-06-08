@@ -11,6 +11,7 @@ import { AuditHistory } from '@/components/audit-history'
 import { PublishControl } from '@/components/publish-control'
 import { DashboardHeader } from '@/components/dashboard-header'
 import { EbayAccordion } from '@/components/ebay-accordion'
+import { EbayApiUsage } from '@/components/ebay-api-usage'
 import { ShopifyInventory } from '@/components/shopify-inventory'
 import { SkuMatches } from '@/components/sku-matches'
 import { AllowlistManager } from '@/components/allowlist-manager'
@@ -74,7 +75,8 @@ export default async function DashboardPage() {
             </div>
           </TabsContent>
 
-          <TabsContent value="ebay">
+          <TabsContent value="ebay" className="space-y-6">
+            <EbayApiUsage />
             <EbayAccordion />
           </TabsContent>
 

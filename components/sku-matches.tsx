@@ -11,7 +11,7 @@ import { Loader2, RefreshCw, Check, X, DollarSign, Gavel, Zap, Undo2, ExternalLi
 import { Button } from '@/components/ui/button'
 import { format } from 'date-fns'
 
-const POLL_INTERVAL = 15 * 1000 // Poll every 15 seconds
+const POLL_INTERVAL = 60 * 1000 // Poll every 60 seconds (reduces eBay API rate-limit usage)
 
 // Show browser notification for new bids
 function showBidNotification(offer: EbayOffer) {
@@ -127,6 +127,10 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   // Poll for new offers every 15 seconds
   useEffect(() => {
     const checkForOffers = async () => {
+      // Don't burn eBay API calls while the tab is hidden/backgrounded.
+      if (typeof document !== 'undefined' && document.hidden) {
+        return
+      }
       try {
         const allOffersResult = await getEbayOffers()
         // If the fetch failed (e.g. eBay rate-limited a poll), keep the last good
@@ -175,10 +179,18 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     
     const initialTimeout = setTimeout(checkForOffers, 3000)
     pollIntervalRef.current = setInterval(checkForOffers, POLL_INTERVAL)
-    
+
+    // When the tab becomes visible again, refresh immediately so the user sees
+    // up-to-date data without waiting for the next interval tick.
+    const handleVisibility = () => {
+      if (!document.hidden) checkForOffers()
+    }
+    document.addEventListener('visibilitychange', handleVisibility)
+
     return () => {
       clearTimeout(initialTimeout)
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current)
+      document.removeEventListener('visibilitychange', handleVisibility)
     }
   }, [])
 
