@@ -292,16 +292,6 @@ export function ShopifyInventory() {
                           {product.productType}
                         </Badge>
                       )}
-                      <a
-                        href={getAdminUrl(product)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="ml-auto"
-                      >
-                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
-                          <ExternalLink className="h-4 w-4" />
-                        </Button>
-                      </a>
                     </div>
                   </div>
                 ))}
