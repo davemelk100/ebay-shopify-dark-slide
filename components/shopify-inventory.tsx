@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { getShopifyProducts, type ShopifyProduct } from '@/app/actions/shopify'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -23,36 +23,51 @@ export function ShopifyInventory() {
   const [stockFilter, setStockFilter] = useState<string>('all')
   const [viewMode, setViewMode] = useState<'card' | 'table'>('card')
 
+  // Guard against React Strict Mode running the fetch effect twice (which would
+  // append every page of products to state twice and show duplicates).
+  const fetchingRef = useRef(false)
+
   async function fetchProducts() {
+    if (fetchingRef.current) return
+    fetchingRef.current = true
     setLoading(true)
     setError(null)
+    setProducts([])
 
     try {
-      // Fetch every page so all products are shown (no manual "Load More").
-      const allProducts: ShopifyProduct[] = []
+      // Fetch every page, but append each page to state as it arrives so the
+      // first products render immediately instead of waiting for the entire
+      // catalog (which can be hundreds of products) to load.
       let cursor: string | undefined = undefined
       let hasNextPage = true
+      let firstPage = true
 
       while (hasNextPage) {
         const result = await getShopifyProducts(100, cursor)
 
         if (!result.success) {
-          setError(result.error || 'Failed to fetch products')
-          setProducts([])
-          return
+          // Only surface an error if we have nothing to show yet.
+          if (firstPage) {
+            setError(result.error || 'Failed to fetch products')
+          }
+          break
         }
 
-        allProducts.push(...result.products)
+        setProducts(prev => [...prev, ...result.products])
+
+        if (firstPage) {
+          setLoading(false)
+          firstPage = false
+        }
+
         hasNextPage = result.pageInfo?.hasNextPage ?? false
         cursor = result.pageInfo?.endCursor
       }
-
-      setProducts(allProducts)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
-      setProducts([])
     } finally {
       setLoading(false)
+      fetchingRef.current = false
     }
   }
 
