@@ -12,6 +12,7 @@ import {
   updateFeeProfile,
   deleteFeeProfile,
   setActiveFeeProfile,
+  deactivateFeeProfile,
 } from '@/app/actions/rules'
 import type { FeeProfile } from '@/lib/db/schema'
 
@@ -97,6 +98,15 @@ export function FeeProfilesList({ initialProfiles }: FeeProfilesListProps) {
     if (result.success) {
       setProfiles((prev) =>
         prev.map((p) => ({ ...p, isActive: p.id === id }))
+      )
+    }
+  }
+
+  const handleDeactivate = async (id: number) => {
+    const result = await deactivateFeeProfile(id)
+    if (result.success) {
+      setProfiles((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, isActive: false } : p))
       )
     }
   }
@@ -280,7 +290,15 @@ export function FeeProfilesList({ initialProfiles }: FeeProfilesListProps) {
                     {profile.isActive && <Badge variant="default">Active</Badge>}
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    {!profile.isActive && (
+                    {profile.isActive ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDeactivate(profile.id)}
+                      >
+                        Deactivate
+                      </Button>
+                    ) : (
                       <Button
                         variant="ghost"
                         size="sm"
