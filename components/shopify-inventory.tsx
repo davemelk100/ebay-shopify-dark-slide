@@ -310,8 +310,10 @@ export function ShopifyInventory() {
 
             {/* Table View */}
             {viewMode === 'table' && (
-              <div className="border rounded-lg overflow-hidden">
-                <Table>
+              <>
+                {/* Table (desktop / tablet) */}
+                <div className="hidden md:block border rounded-lg overflow-hidden">
+                  <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead className="w-[50px]">Image</TableHead>
@@ -382,7 +384,86 @@ export function ShopifyInventory() {
                     ))}
                   </TableBody>
                 </Table>
-              </div>
+                </div>
+
+                {/* Card list (mobile) */}
+                <div className="md:hidden flex flex-col gap-3">
+                  {filteredProducts.map((product) => (
+                    <div key={product.id} className="border rounded-lg p-3">
+                      <div className="flex items-start gap-3 mb-2">
+                        {product.imageUrl ? (
+                          <img
+                            src={product.imageUrl}
+                            alt={product.imageAlt || product.title}
+                            loading="lazy"
+                            className="w-12 h-12 object-contain rounded shrink-0"
+                            onError={(e) => {
+                              e.currentTarget.src = ''
+                              e.currentTarget.className = 'hidden'
+                            }}
+                          />
+                        ) : (
+                          <div className="w-12 h-12 bg-muted rounded flex items-center justify-center shrink-0">
+                            <Package className="h-5 w-5 text-muted-foreground" />
+                          </div>
+                        )}
+                        <a
+                          href={getAdminUrl(product)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-sm line-clamp-2 hover:text-primary hover:underline flex-1 min-w-0"
+                          title={product.title}
+                        >
+                          {product.title}
+                        </a>
+                        <a
+                          href={getAdminUrl(product)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="shrink-0"
+                          aria-label="Open in Shopify admin"
+                        >
+                          <ExternalLink className="h-4 w-4 text-muted-foreground" />
+                        </a>
+                      </div>
+                      <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
+                        <div className="flex flex-col">
+                          <dt className="text-xs text-muted-foreground">SKU</dt>
+                          <dd className="font-mono text-xs break-all">{product.variants[0]?.sku || '-'}</dd>
+                        </div>
+                        <div className="flex flex-col">
+                          <dt className="text-xs text-muted-foreground">Price</dt>
+                          <dd className="font-bold text-green-600">{getPriceDisplay(product)}</dd>
+                        </div>
+                        <div className="flex flex-col">
+                          <dt className="text-xs text-muted-foreground">Inventory</dt>
+                          <dd className={product.totalInventory <= 0 ? 'text-destructive' : ''}>
+                            {product.totalInventory}
+                          </dd>
+                        </div>
+                        <div className="flex flex-col">
+                          <dt className="text-xs text-muted-foreground">Variants</dt>
+                          <dd>{product.variants.length}</dd>
+                        </div>
+                        <div className="flex flex-col">
+                          <dt className="text-xs text-muted-foreground">Status</dt>
+                          <dd>{getStatusBadge(product.status)}</dd>
+                        </div>
+                        <div className="flex flex-col">
+                          <dt className="text-xs text-muted-foreground">Type</dt>
+                          <dd className="break-words">{product.productType || '-'}</dd>
+                        </div>
+                        <div className="flex flex-col">
+                          <dt className="text-xs text-muted-foreground">Created</dt>
+                          <dd className="text-xs text-muted-foreground">
+                            {product.createdAt ? format(new Date(product.createdAt), 'MMM d, yyyy') : '-'}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
 
             {/* Pagination */}
