@@ -54,10 +54,10 @@ export function DashboardTabs({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Tablet & desktop: tab list */}
-      <div className="hidden md:flex flex-wrap items-center gap-2">
-        <TabsList className="flex flex-wrap h-auto">
+      <div className="hidden md:block">
+        <TabsList className="flex w-full h-auto">
           {TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value} className="gap-1.5">
+            <TabsTrigger key={tab.value} value={tab.value} className="flex-1 gap-1.5">
               <tab.icon className="h-4 w-4" />
               {tab.label}
             </TabsTrigger>
