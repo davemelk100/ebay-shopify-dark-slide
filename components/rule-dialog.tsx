@@ -123,7 +123,7 @@ export function RuleDialog({
             <Label>Condition</Label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <Select value={conditionType} onValueChange={setConditionType}>
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -137,7 +137,7 @@ export function RuleDialog({
               </Select>
 
               <Select value={conditionOperator} onValueChange={setConditionOperator}>
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -172,7 +172,7 @@ export function RuleDialog({
           <div className="space-y-2">
             <Label>Action</Label>
             <Select value={actionType} onValueChange={setActionType}>
-              <SelectTrigger>
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

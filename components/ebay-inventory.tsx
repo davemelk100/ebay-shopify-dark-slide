@@ -149,7 +149,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
       
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3 mb-4 pb-4 border-b">
-        <div className="relative flex-1 min-w-[200px] max-w-sm">
+        <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search by title, SKU, or item ID..."
@@ -160,7 +160,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
         </div>
         
         <Select value={listingTypeFilter} onValueChange={setListingTypeFilter}>
-          <SelectTrigger className="w-[140px] h-9">
+          <SelectTrigger className="w-full sm:w-[140px] h-9">
             <SelectValue placeholder="Listing Type" />
           </SelectTrigger>
           <SelectContent>
@@ -171,7 +171,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
         </Select>
         
         <Select value={bestOfferFilter} onValueChange={setBestOfferFilter}>
-          <SelectTrigger className="w-[140px] h-9">
+          <SelectTrigger className="w-full sm:w-[140px] h-9">
             <SelectValue placeholder="Best Offer" />
           </SelectTrigger>
           <SelectContent>
