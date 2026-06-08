@@ -89,12 +89,12 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
     <Card>
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle className="text-lg">Audit History</CardTitle>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={loading}>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={loading} className="w-full sm:w-auto justify-center">
             <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
-          <Button variant="outline" size="sm" onClick={handleExport} disabled={loading}>
+          <Button variant="outline" size="sm" onClick={handleExport} disabled={loading} className="w-full sm:w-auto justify-center">
             <Download className="mr-2 h-4 w-4" />
             Export CSV
           </Button>
