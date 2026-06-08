@@ -75,6 +75,10 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
   // Filter items based on search and filters
   const filteredItems = useMemo(() => {
     return items.filter(item => {
+      // Only show active/pending listings (exclude ended, completed, archived, etc.)
+      const status = (item.listingStatus || 'Active').toLowerCase()
+      if (status !== 'active' && status !== 'pending') return false
+
       // Search filter
       if (searchQuery) {
         const query = searchQuery.toLowerCase()
