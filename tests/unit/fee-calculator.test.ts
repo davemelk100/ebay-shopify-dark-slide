@@ -93,7 +93,7 @@ describe('evaluateOffer', () => {
   it('declines when only some rules match (1 of 2)', () => {
     const a = makeRule({ id: 1, conditionType: 'gross_floor', conditionOperator: 'gte', conditionValue: '50', actionType: 'accept' })
     const b = makeRule({ id: 2, conditionType: 'gross_percent', conditionOperator: 'gte', conditionValue: '95', actionType: 'accept' })
-    // 90 >= 50 passes, but 90% >= 95 fails -> decline
+    // 90 >= 50 passes, but 90% >= 95 fails -> not all matched -> decline
     const result = evaluateOffer(90, 100, [a, b], feeProfile)
     expect(result.decision).toBe('decline')
   })

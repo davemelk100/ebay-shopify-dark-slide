@@ -628,8 +628,11 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           )}
                         </div>
                         <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-muted-foreground">
-                          {evaluation.ruleName && (
+                          {evaluation.ruleName && (evaluation.decision === 'accept' || evaluation.decision === 'counter') && (
                             <span>Matched: <span className="font-medium text-foreground">{evaluation.ruleName}</span></span>
+                          )}
+                          {evaluation.ruleName && evaluation.decision === 'decline' && (
+                            <span>Failed: <span className="font-medium text-foreground">{evaluation.ruleName}</span></span>
                           )}
                           <span>Est. Net: <span className="font-medium text-foreground">${evaluation.estimatedNet.toFixed(2)}</span></span>
                           {evaluation.profit !== undefined && (
