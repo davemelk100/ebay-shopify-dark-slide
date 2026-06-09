@@ -281,28 +281,161 @@ export async function findShopifyProductBySku(sku: string): Promise<{ success: b
     return { success: false, error: 'Failed to obtain Shopify access token' }
   }
   
-  // Query for active products with matching SKU, sorted by created date descending
+  // Look up the SKU via the productVariants index. Shopify's product-level
+  // `products(query:"sku:...")` search index is eventually-consistent and often
+  // returns NOTHING for a SKU that clearly exists, which was hiding valid bids.
+  // Querying productVariants hits the variant index directly and is the
+  // documented way to find a product by SKU.
   const graphqlQuery = String.raw`
-    query findProductBySku($searchQuery: String!) {
-      products(first: 10, query: $searchQuery, sortKey: CREATED_AT, reverse: true) {
+    query findVariantBySku($searchQuery: String!) {
+      productVariants(first: 50, query: $searchQuery) {
         edges {
           node {
             id
             title
-            handle
-            status
-            vendor
-            productType
-            createdAt
-            updatedAt
-            publishedAt
-            totalInventory
-            images(first: 1) {
-              edges {
-                node {
-                  src
-                  altText
+            price
+            compareAtPrice
+            sku
+            inventoryQuantity
+            inventoryPolicy
+            inventoryItem {
+              unitCost {
+                amount
+              }
+            }
+            product {
+              id
+              title
+              handle
+              status
+              vendor
+              productType
+              createdAt
+              updatedAt
+              publishedAt
+              totalInventory
+              images(first: 1) {
+                edges {
+                  node {
+                    src
+                    altText
+                  }
                 }
+              }
+            }
+          }
+        }
+      }
+    }
+  `
+  
+  try {
+    const response = await fetch(`https://${shopDomain}/admin/api/2024-01/graphql.json`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Shopify-Access-Token': accessToken,
+      },
+      body: JSON.stringify({
+        query: graphqlQuery,
+        variables: { searchQuery: `sku:${sku}` },
+      }),
+    })
+    
+    if (!response.ok) {
+      const errorText = await response.text()
+      console.log('[v0] Shopify SKU search error:', response.status, errorText)
+      return { success: false, error: `Shopify API error: ${response.status}` }
+    }
+    
+    const data = await response.json()
+    
+    if (data.errors) {
+      return { success: false, error: data.errors[0]?.message || 'GraphQL error' }
+    }
+
+    type VariantNode = {
+      id: string
+      title: string
+      price: string
+      compareAtPrice: string | null
+      sku: string | null
+      inventoryQuantity: number
+      inventoryPolicy: string
+      inventoryItem?: { unitCost?: { amount?: string } }
+      product: {
+        id: string
+        title: string
+        handle: string
+        status: string
+        vendor: string
+        productType: string
+        createdAt: string
+        updatedAt: string
+        publishedAt: string | null
+        totalInventory: number
+        images: { edges: { node: { src: string | null; altText: string | null } }[] }
+      }
+    }
+
+    const variantEdges: { node: VariantNode }[] = data.data?.productVariants?.edges || []
+
+    // The `sku:` search can fuzzy/partial match, so enforce an EXACT SKU equality
+    // (normalized: trim + case-insensitive) per the matching rule.
+    const normalizedQuery = sku.trim().toLowerCase()
+    const exactMatches = variantEdges.filter(
+      (e) => (e.node.sku ?? '').trim().toLowerCase() === normalizedQuery
+    )
+
+    console.log(`[v0] SKU search "${sku}": productVariants returned ${variantEdges.length} variant(s), ${exactMatches.length} exact match(es).`)
+
+    if (exactMatches.length === 0) {
+      return { success: true, product: undefined } // No matching product found
+    }
+
+    // Prefer the most recently created parent product when several variants match.
+    exactMatches.sort(
+      (a, b) =>
+        new Date(b.node.product.createdAt).getTime() - new Date(a.node.product.createdAt).getTime()
+    )
+
+    const matched = exactMatches[0].node
+    const node = matched.product
+    const product: ShopifyProduct = {
+      id: node.id,
+      title: node.title,
+      handle: node.handle,
+      status: node.status,
+      vendor: node.vendor,
+      productType: node.productType,
+      createdAt: node.createdAt,
+      updatedAt: node.updatedAt,
+      publishedAt: node.publishedAt,
+      totalInventory: node.totalInventory,
+      imageUrl: node.images.edges[0]?.node.src || null,
+      imageAlt: node.images.edges[0]?.node.altText || null,
+      variants: [
+        {
+          id: matched.id,
+          title: matched.title,
+          price: parseFloat(matched.price),
+          compareAtPrice: matched.compareAtPrice ? parseFloat(matched.compareAtPrice) : null,
+          sku: matched.sku,
+          inventoryQuantity: matched.inventoryQuantity,
+          inventoryPolicy: matched.inventoryPolicy,
+          cost: matched.inventoryItem?.unitCost?.amount
+            ? parseFloat(matched.inventoryItem.unitCost.amount)
+            : null,
+        },
+      ],
+    }
+
+    return { success: true, product }
+  } catch (error) {
+    console.log('[v0] Shopify SKU search failed:', error)
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+  }
+}
               }
             }
             variants(first: 100) {
@@ -355,7 +488,11 @@ export async function findShopifyProductBySku(sku: string): Promise<{ success: b
     }
     
     const products = data.data?.products?.edges || []
-    
+
+    console.log(`[v0] SKU search "${sku}": Shopify returned ${products.length} product(s). Variant SKUs:`,
+      products.flatMap((e: { node: { variants: { edges: { node: { sku: string | null } }[] } } }) =>
+        e.node.variants.edges.map(v => v.node.sku)))
+
     // Find the first product that actually has a variant matching the SKU.
     // Compare normalized (trimmed + case-insensitive) so trivial formatting
     // differences between eBay and Shopify SKUs don't break the join.
@@ -396,7 +533,6 @@ export async function findShopifyProductBySku(sku: string): Promise<{ success: b
         return { success: true, product }
       }
     }
-    
     return { success: true, product: undefined } // No matching product found
   } catch (error) {
     console.log('[v0] Shopify SKU search failed:', error)

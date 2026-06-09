@@ -205,10 +205,11 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     const missing = skus.filter(sku => !checkedSkusRef.current.has(sku))
     if (missing.length === 0) return
 
-    // Mark as checked immediately so concurrent re-runs don't re-fetch the same SKUs.
+    // Mark as in-flight immediately so concurrent re-runs (the 15s poll creates a
+    // new allOffers array reference every tick, which re-runs this effect) don't
+    // fire duplicate lookups for the same SKU.
     missing.forEach(sku => checkedSkusRef.current.add(sku))
 
-    let cancelled = false
     ;(async () => {
       const results = await Promise.all(
         missing.map(async (sku) => {
@@ -222,6 +223,9 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             if (res.success && res.product && variant) {
               return [sku, { createdAt: res.product.createdAt, cost: variant.cost ?? null, price: variant.price, sku: variant.sku ?? null }] as const
             }
+            // Definitive "no match" from a successful query — leave the SKU marked
+            // as checked so we don't loop. (A real network/API error falls through
+            // to the catch below and is un-marked for retry.)
           } catch {
             // On failure, allow a retry by un-marking this SKU as checked.
             checkedSkusRef.current.delete(sku)
@@ -229,7 +233,10 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           return null
         })
       )
-      if (cancelled) return
+      // IMPORTANT: always write completed results into the map. Previously a poll
+      // firing mid-lookup set `cancelled = true` and discarded the result, while
+      // the SKU stayed permanently marked as checked — so a valid match was lost
+      // and never retried, leaving the bid hidden forever.
       setShopifyMatches(prev => {
         const next = new Map(prev)
         for (const r of results) {
@@ -238,10 +245,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         return next
       })
     })()
-
-    return () => {
-      cancelled = true
-    }
   }, [allOffers])
 
   if (loading) {
@@ -392,10 +395,20 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   // case-insensitive) so trivial formatting differences don't hide a real match.
   const normSku = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
   const visibleOffers = allOffers.filter(offer => {
-    if (!offer.itemSku) return false
+    if (!offer.itemSku) {
+      console.log('[v0] Offer hidden — no itemSku:', offer.offerId, offer.itemTitle)
+      return false
+    }
     const shopify = shopifyMatches.get(offer.itemSku)
-    return !!shopify?.sku && normSku(shopify.sku) === normSku(offer.itemSku)
+    const matched = !!shopify?.sku && normSku(shopify.sku) === normSku(offer.itemSku)
+    if (!matched) {
+      console.log('[v0] Offer hidden — no Shopify SKU match. eBay SKU:', JSON.stringify(offer.itemSku),
+        'Shopify match entry:', shopify ? JSON.stringify(shopify.sku) : '(no lookup result yet)')
+    }
+    return matched
   })
+
+  console.log(`[v0] allOffers=${allOffers.length}, shopifyMatches=${shopifyMatches.size}, visibleOffers=${visibleOffers.length}`)
 
   return (
     <div>
