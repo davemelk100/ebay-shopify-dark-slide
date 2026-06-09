@@ -135,7 +135,8 @@ export function evaluateOffer(
   let marginInfo: EvaluationResult['marginInfo'] | undefined
   if (shopifyCost && shopifyCost > 0) {
     const profit = feeBreakdown.estimatedNet - shopifyCost
-    const marginPercent = (profit / shopifyCost) * 100
+    // Margin % = Profit / Offer Amount (the buyer's offer gross), not markup on cost.
+    const marginPercent = offerGross > 0 ? (profit / offerGross) * 100 : 0
     marginInfo = {
       cost: shopifyCost,
       profit: Math.round(profit * 100) / 100,
