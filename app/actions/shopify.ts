@@ -356,11 +356,15 @@ export async function findShopifyProductBySku(sku: string): Promise<{ success: b
     
     const products = data.data?.products?.edges || []
     
-    // Find the first product that actually has a variant with the exact SKU match
+    // Find the first product that actually has a variant matching the SKU.
+    // Compare normalized (trimmed + case-insensitive) so trivial formatting
+    // differences between eBay and Shopify SKUs don't break the join.
+    const normalizedQuery = sku.trim().toLowerCase()
     for (const edge of products) {
       const node = edge.node
       const matchingVariant = node.variants.edges.find(
-        (v: { node: { sku: string | null } }) => v.node.sku === sku
+        (v: { node: { sku: string | null } }) =>
+          (v.node.sku ?? '').trim().toLowerCase() === normalizedQuery
       )
       
       if (matchingVariant) {

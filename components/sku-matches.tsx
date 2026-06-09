@@ -214,9 +214,11 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         missing.map(async (sku) => {
           try {
             const res = await findShopifyProductBySku(sku)
-            // Only an EXACT SKU match counts (per the matching rule). findShopifyProductBySku
-            // already returns a product only when a variant's SKU equals the query.
-            const variant = res.product?.variants?.find(v => v.sku === sku)
+            // Only an EXACT SKU match counts (per the matching rule), compared
+            // normalized (trim + case-insensitive) so formatting differences
+            // between eBay and Shopify SKUs don't break the join.
+            const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
+            const variant = res.product?.variants?.find(v => norm(v.sku) === norm(sku))
             if (res.success && res.product && variant) {
               return [sku, { createdAt: res.product.createdAt, cost: variant.cost ?? null, price: variant.price, sku: variant.sku ?? null }] as const
             }
@@ -384,13 +386,15 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     }
   }
 
-  // Only show a pending item when its eBay SKU has an EXACT matching Shopify SKU.
+  // Only show a pending item when its eBay SKU has a matching Shopify SKU.
   // The SKU is the join key between eBay and Shopify; without a match they are not
-  // the same item, so the card is hidden.
+  // the same item, so the card is hidden. Compare normalized (trim +
+  // case-insensitive) so trivial formatting differences don't hide a real match.
+  const normSku = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
   const visibleOffers = allOffers.filter(offer => {
     if (!offer.itemSku) return false
     const shopify = shopifyMatches.get(offer.itemSku)
-    return !!shopify?.sku && shopify.sku === offer.itemSku
+    return !!shopify?.sku && normSku(shopify.sku) === normSku(offer.itemSku)
   })
 
   return (
