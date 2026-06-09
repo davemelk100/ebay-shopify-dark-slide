@@ -632,7 +632,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             <span>Matched: <span className="font-medium text-foreground">{evaluation.ruleName}</span></span>
                           )}
                           {evaluation.ruleName && evaluation.decision === 'decline' && (
-                            <span>Failed: <span className="font-medium text-foreground">{evaluation.ruleName}</span></span>
+                            <span>Did not meet criteria of <span className="font-medium text-foreground">{evaluation.ruleName}</span></span>
                           )}
                           <span>Est. Net: <span className="font-medium text-foreground">${evaluation.estimatedNet.toFixed(2)}</span></span>
                           {evaluation.profit !== undefined && (
