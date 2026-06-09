@@ -321,13 +321,13 @@ export function evaluateOffer(
     recordEvaluation(rule, false, failMsg)
   }
 
-  // Aggregate decision: ALL active rules must match.
-  // - If every rule matches: prefer the highest counter price when any matched
-  //   rule is a counter; otherwise accept.
-  // - If any rule fails (or cannot be confirmed): decline.
-  const allMatched = failedRules.length === 0 && matchedRules.length === sortedRules.length
-
-  if (allMatched) {
+  // Aggregate decision: "highest counter price wins".
+  // - A single matched rule is enough to act on the offer (rules are NOT ANDed).
+  // - Among all matched counter rules, the one producing the highest counter
+  //   price is applied.
+  // - If matched rules exist but none are counters, accept.
+  // - If no rule matched at all, decline.
+  if (matchedRules.length > 0) {
     if (counterCandidates.length > 0) {
       // Highest counter price wins.
       const best = counterCandidates.reduce((a, b) => (b.price > a.price ? b : a))
@@ -342,7 +342,7 @@ export function evaluateOffer(
     }
 
     return {
-      matchedRule: matchedRules[0] ?? null,
+      matchedRule: matchedRules[0],
       decision: 'accept',
       feeBreakdown,
       marginInfo,
@@ -350,7 +350,7 @@ export function evaluateOffer(
     }
   }
 
-  // One or more criteria failed → decline.
+  // No rule matched → decline.
   return {
     matchedRule: failedRules[0] ?? null,
     decision: 'decline',

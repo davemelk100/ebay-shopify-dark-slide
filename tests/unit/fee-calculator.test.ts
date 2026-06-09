@@ -82,7 +82,7 @@ describe('evaluateOffer', () => {
     expect(result.decision).toBe('decline')
   })
 
-  it('accepts only when ALL active rules match', () => {
+  it('acts when any rule matches (rules are not ANDed)', () => {
     const a = makeRule({ id: 1, conditionType: 'gross_floor', conditionOperator: 'gte', conditionValue: '50', actionType: 'accept' })
     const b = makeRule({ id: 2, conditionType: 'gross_percent', conditionOperator: 'gte', conditionValue: '80', actionType: 'accept' })
     // 90 >= 50 and 90% >= 80 -> both match -> accept
@@ -90,15 +90,16 @@ describe('evaluateOffer', () => {
     expect(result.decision).toBe('accept')
   })
 
-  it('declines when only some rules match (1 of 2)', () => {
+  it('accepts when at least one rule matches even if another fails', () => {
     const a = makeRule({ id: 1, conditionType: 'gross_floor', conditionOperator: 'gte', conditionValue: '50', actionType: 'accept' })
     const b = makeRule({ id: 2, conditionType: 'gross_percent', conditionOperator: 'gte', conditionValue: '95', actionType: 'accept' })
-    // 90 >= 50 passes, but 90% >= 95 fails -> decline
+    // 90 >= 50 passes, 90% >= 95 fails -> at least one matched -> accept
     const result = evaluateOffer(90, 100, [a, b], feeProfile)
-    expect(result.decision).toBe('decline')
+    expect(result.decision).toBe('accept')
+    expect(result.matchedRule?.id).toBe(1)
   })
 
-  it('counters at the highest counter price when all rules match', () => {
+  it('counters at the highest counter price among matched rules', () => {
     const a = makeRule({
       id: 1, conditionType: 'gross_floor', conditionOperator: 'gte', conditionValue: '0',
       actionType: 'counter', counterFormula: 'gross_percent', counterValue: '80',
