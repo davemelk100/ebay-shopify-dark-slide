@@ -116,7 +116,14 @@ export const auth = betterAuth({
   advanced: {
     ...(process.env.NODE_ENV === "development"
       ? {
-          // Required for the v0 preview iframe (cross-site) to retain the session cookie.
+          // The v0 preview iframe is cross-site AND served over https, so the
+          // session cookie must be SameSite=None; Secure to be sent back. We
+          // also enable useSecureCookies so the cookie NAME gets the
+          // `__Secure-` prefix — this must match what the middleware's
+          // getSessionCookie() looks for on https requests, otherwise the
+          // session cookie is "not found" on refresh and the user is bounced
+          // to /sign-in even though their session is valid.
+          useSecureCookies: true,
           defaultCookieAttributes: {
             sameSite: "none",
             secure: true,
