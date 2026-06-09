@@ -127,6 +127,12 @@ export const auth = betterAuth({
           defaultCookieAttributes: {
             sameSite: "none",
             secure: true,
+            // The v0 preview renders the app in a cross-site iframe. Chrome's
+            // CHIPS / third-party cookie rules drop a SameSite=None cookie that
+            // isn't partitioned on the next navigation, which presents as
+            // "refresh logs me out". Partitioning keeps the session cookie
+            // scoped to this top-level site and persistent across refreshes.
+            partitioned: true,
           },
         }
       : {
