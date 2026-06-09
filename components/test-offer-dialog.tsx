@@ -71,6 +71,13 @@ export function TestOfferDialog({ open, onOpenChange, item }: TestOfferDialogPro
       profit: number
       marginPercent: number
     }
+    evaluations?: {
+      ruleId: number
+      ruleName: string
+      priority: number
+      matched: boolean
+      description: string
+    }[]
   } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -235,6 +242,27 @@ export function TestOfferDialog({ open, onOpenChange, item }: TestOfferDialogPro
                 <p className="text-xs text-muted-foreground text-center">
                   No Shopify cost data available for margin analysis
                 </p>
+              )}
+
+              {/* All rules evaluated */}
+              {result.evaluations && result.evaluations.length > 0 && (
+                <div className="bg-muted/30 rounded-lg p-3">
+                  <p className="text-xs font-medium text-muted-foreground mb-2">
+                    All Rules Evaluated ({result.evaluations.filter(e => e.matched).length}/{result.evaluations.length} matched)
+                  </p>
+                  <ul className="space-y-1.5">
+                    {result.evaluations.map((ev) => (
+                      <li key={ev.ruleId} className="flex items-start gap-2 text-xs">
+                        {ev.matched ? (
+                          <CheckCircle className="h-4 w-4 text-emerald-600 mt-0.5 flex-shrink-0" />
+                        ) : (
+                          <XCircle className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+                        )}
+                        <span className="text-muted-foreground">{ev.description}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </div>
           )}

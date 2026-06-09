@@ -47,6 +47,14 @@ interface RuleEvaluation {
   marginPercent?: number
   profit?: number
   noMatchReasons?: string[]
+  // Full trace of every active rule that was evaluated, in priority order.
+  evaluations?: {
+    ruleId: number
+    ruleName: string
+    priority: number
+    matched: boolean
+    description: string
+  }[]
 }
 
 // Records the outcome of an action taken on a bid (Accept/Decline/Counter),
@@ -341,6 +349,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           marginPercent: result.result.marginInfo?.marginPercent,
           profit: result.result.marginInfo?.profit,
           noMatchReasons: result.result.noMatchReasons,
+          evaluations: result.result.evaluations,
         }
         setRuleEvaluations(prev => new Map(prev).set(offer.offerId, evaluation))
         // Pre-fill the counter input if the rule recommends a counter
@@ -648,9 +657,27 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             </ul>
                           </div>
                         )}
+                        {evaluation.evaluations && evaluation.evaluations.length > 0 && (
+                          <div className="mt-2 pt-2 border-t border-purple-200 dark:border-purple-800">
+                            <p className="text-xs font-medium text-muted-foreground mb-1">
+                              All rules evaluated ({evaluation.evaluations.filter(e => e.matched).length}/{evaluation.evaluations.length} matched):
+                            </p>
+                            <ul className="space-y-1">
+                              {evaluation.evaluations.map((ev) => (
+                                <li key={ev.ruleId} className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                                  {ev.matched ? (
+                                    <Check className="h-3.5 w-3.5 text-green-600 mt-0.5 flex-shrink-0" />
+                                  ) : (
+                                    <X className="h-3.5 w-3.5 text-red-500 mt-0.5 flex-shrink-0" />
+                                  )}
+                                  <span>{ev.description}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
                       </div>
                     )}
-
                     {/* Action Result: shows the action taken, which rule (if any) drove it, and outcome */}
                     {actionResult && (
                       <div
