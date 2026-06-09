@@ -22,6 +22,15 @@ const getTrustedOrigins = () => {
     origins.push(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`)
   if (process.env.VERCEL_URL) origins.push(`https://${process.env.VERCEL_URL}`)
   if (process.env.V0_RUNTIME_URL) origins.push(process.env.V0_RUNTIME_URL)
+  // The v0 preview renders the app inside an iframe whose Origin is a v0/Vercel
+  // preview domain that differs from the VM runtime URL. Allow those via
+  // wildcard patterns so login works in the preview as well as on Vercel.
+  origins.push(
+    "https://*.vusercontent.net",
+    "https://*.v0.app",
+    "https://*.v0.dev",
+    "https://*.vercel.app",
+  )
   return origins
 }
 
