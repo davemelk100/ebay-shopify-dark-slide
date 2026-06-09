@@ -623,9 +623,14 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             <span>Margin: <span className="font-medium text-foreground">{evaluation.marginPercent.toFixed(1)}%</span></span>
                           )}
                         </div>
-                        {evaluation.decision === 'no_match' && evaluation.noMatchReasons && evaluation.noMatchReasons.length > 0 && (
+                        {(evaluation.decision === 'no_match' || evaluation.decision === 'decline') &&
+                          evaluation.noMatchReasons && evaluation.noMatchReasons.length > 0 && (
                           <div className="mt-2 pt-2 border-t border-purple-200 dark:border-purple-800">
-                            <p className="text-xs font-medium text-muted-foreground mb-1">Why no rule applied:</p>
+                            <p className="text-xs font-medium text-muted-foreground mb-1">
+                              {evaluation.decision === 'decline'
+                                ? 'Why declined (criteria not met):'
+                                : 'Why no rule applied:'}
+                            </p>
                             <ul className="space-y-1">
                               {evaluation.noMatchReasons.map((reason, i) => (
                                 <li key={i} className="flex items-start gap-1.5 text-xs text-muted-foreground">

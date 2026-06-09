@@ -75,19 +75,43 @@ describe('evaluateOffer', () => {
     expect(result.matchedRule?.id).toBe(1)
   })
 
-  it('declines when the offer is below a gross_percent threshold', () => {
-    const rule = makeRule({ conditionType: 'gross_percent', conditionOperator: 'lt', conditionValue: '70', actionType: 'decline' })
-    // 60/100 = 60% < 70 -> decline
+  it('declines when a criterion fails (offer below a gross_percent threshold)', () => {
+    // Requires offer >= 70% of BIN; 60/100 = 60% fails -> decline
+    const rule = makeRule({ conditionType: 'gross_percent', conditionOperator: 'gte', conditionValue: '70', actionType: 'accept' })
     const result = evaluateOffer(60, 100, [rule], feeProfile)
     expect(result.decision).toBe('decline')
   })
 
-  it('respects rule priority (lower number wins)', () => {
-    const high = makeRule({ id: 1, priority: 1, conditionValue: '0', conditionOperator: 'gte', actionType: 'accept' })
-    const low = makeRule({ id: 2, priority: 5, conditionValue: '0', conditionOperator: 'gte', actionType: 'decline' })
-    const result = evaluateOffer(90, 100, [low, high], feeProfile)
-    expect(result.matchedRule?.id).toBe(1)
+  it('accepts only when ALL active rules match', () => {
+    const a = makeRule({ id: 1, conditionType: 'gross_floor', conditionOperator: 'gte', conditionValue: '50', actionType: 'accept' })
+    const b = makeRule({ id: 2, conditionType: 'gross_percent', conditionOperator: 'gte', conditionValue: '80', actionType: 'accept' })
+    // 90 >= 50 and 90% >= 80 -> both match -> accept
+    const result = evaluateOffer(90, 100, [a, b], feeProfile)
     expect(result.decision).toBe('accept')
+  })
+
+  it('declines when only some rules match (1 of 2)', () => {
+    const a = makeRule({ id: 1, conditionType: 'gross_floor', conditionOperator: 'gte', conditionValue: '50', actionType: 'accept' })
+    const b = makeRule({ id: 2, conditionType: 'gross_percent', conditionOperator: 'gte', conditionValue: '95', actionType: 'accept' })
+    // 90 >= 50 passes, but 90% >= 95 fails -> decline
+    const result = evaluateOffer(90, 100, [a, b], feeProfile)
+    expect(result.decision).toBe('decline')
+  })
+
+  it('counters at the highest counter price when all rules match', () => {
+    const a = makeRule({
+      id: 1, conditionType: 'gross_floor', conditionOperator: 'gte', conditionValue: '0',
+      actionType: 'counter', counterFormula: 'gross_percent', counterValue: '80',
+    })
+    const b = makeRule({
+      id: 2, conditionType: 'gross_floor', conditionOperator: 'gte', conditionValue: '0',
+      actionType: 'counter', counterFormula: 'gross_percent', counterValue: '90',
+    })
+    // both match; highest counter (90% of 100 = 90) wins
+    const result = evaluateOffer(60, 100, [a, b], feeProfile)
+    expect(result.decision).toBe('counter')
+    expect(result.counterPrice).toBe(90)
+    expect(result.matchedRule?.id).toBe(2)
   })
 
   it('skips inactive rules', () => {
@@ -110,10 +134,10 @@ describe('evaluateOffer', () => {
     expect(result.counterPrice).toBe(85) // 100 * 0.85
   })
 
-  it('skips margin rules when no Shopify cost is available', () => {
+  it('declines margin rules when no Shopify cost is available (criterion cannot be confirmed)', () => {
     const marginRule = makeRule({ conditionType: 'margin_percent', conditionOperator: 'gte', conditionValue: '20', actionType: 'accept' })
     const result = evaluateOffer(90, 100, [marginRule], feeProfile)
-    expect(result.decision).toBe('no_match')
+    expect(result.decision).toBe('decline')
   })
 
   it('evaluates margin rules and reports margin info when cost is provided', () => {
