@@ -47,6 +47,14 @@ interface RuleEvaluation {
   marginPercent?: number
   profit?: number
   noMatchReasons?: string[]
+  // Full trace of every active rule that was evaluated, in priority order.
+  evaluations?: {
+    ruleId: number
+    ruleName: string
+    priority: number
+    matched: boolean
+    description: string
+  }[]
 }
 
 // Records the outcome of an action taken on a bid (Accept/Decline/Counter),
@@ -205,21 +213,27 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     const missing = skus.filter(sku => !checkedSkusRef.current.has(sku))
     if (missing.length === 0) return
 
-    // Mark as checked immediately so concurrent re-runs don't re-fetch the same SKUs.
+    // Mark as in-flight immediately so concurrent re-runs (the 15s poll creates a
+    // new allOffers array reference every tick, which re-runs this effect) don't
+    // fire duplicate lookups for the same SKU.
     missing.forEach(sku => checkedSkusRef.current.add(sku))
 
-    let cancelled = false
     ;(async () => {
       const results = await Promise.all(
         missing.map(async (sku) => {
           try {
             const res = await findShopifyProductBySku(sku)
-            // Only an EXACT SKU match counts (per the matching rule). findShopifyProductBySku
-            // already returns a product only when a variant's SKU equals the query.
-            const variant = res.product?.variants?.find(v => v.sku === sku)
+            // Only an EXACT SKU match counts (per the matching rule), compared
+            // normalized (trim + case-insensitive) so formatting differences
+            // between eBay and Shopify SKUs don't break the join.
+            const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
+            const variant = res.product?.variants?.find(v => norm(v.sku) === norm(sku))
             if (res.success && res.product && variant) {
               return [sku, { createdAt: res.product.createdAt, cost: variant.cost ?? null, price: variant.price, sku: variant.sku ?? null }] as const
             }
+            // Definitive "no match" from a successful query — leave the SKU marked
+            // as checked so we don't loop. (A real network/API error falls through
+            // to the catch below and is un-marked for retry.)
           } catch {
             // On failure, allow a retry by un-marking this SKU as checked.
             checkedSkusRef.current.delete(sku)
@@ -227,7 +241,10 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           return null
         })
       )
-      if (cancelled) return
+      // IMPORTANT: always write completed results into the map. Previously a poll
+      // firing mid-lookup set `cancelled = true` and discarded the result, while
+      // the SKU stayed permanently marked as checked — so a valid match was lost
+      // and never retried, leaving the bid hidden forever.
       setShopifyMatches(prev => {
         const next = new Map(prev)
         for (const r of results) {
@@ -236,10 +253,6 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         return next
       })
     })()
-
-    return () => {
-      cancelled = true
-    }
   }, [allOffers])
 
   if (loading) {
@@ -336,6 +349,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           marginPercent: result.result.marginInfo?.marginPercent,
           profit: result.result.marginInfo?.profit,
           noMatchReasons: result.result.noMatchReasons,
+          evaluations: result.result.evaluations,
         }
         setRuleEvaluations(prev => new Map(prev).set(offer.offerId, evaluation))
         // Pre-fill the counter input if the rule recommends a counter
@@ -384,13 +398,15 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     }
   }
 
-  // Only show a pending item when its eBay SKU has an EXACT matching Shopify SKU.
+  // Only show a pending item when its eBay SKU has a matching Shopify SKU.
   // The SKU is the join key between eBay and Shopify; without a match they are not
-  // the same item, so the card is hidden.
+  // the same item, so the card is hidden. Compare normalized (trim +
+  // case-insensitive) so trivial formatting differences don't hide a real match.
+  const normSku = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
   const visibleOffers = allOffers.filter(offer => {
     if (!offer.itemSku) return false
     const shopify = shopifyMatches.get(offer.itemSku)
-    return !!shopify?.sku && shopify.sku === offer.itemSku
+    return !!shopify?.sku && normSku(shopify.sku) === normSku(offer.itemSku)
   })
 
   return (
@@ -623,9 +639,14 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             <span>Margin: <span className="font-medium text-foreground">{evaluation.marginPercent.toFixed(1)}%</span></span>
                           )}
                         </div>
-                        {evaluation.decision === 'no_match' && evaluation.noMatchReasons && evaluation.noMatchReasons.length > 0 && (
+                        {(evaluation.decision === 'no_match' || evaluation.decision === 'decline') &&
+                          evaluation.noMatchReasons && evaluation.noMatchReasons.length > 0 && (
                           <div className="mt-2 pt-2 border-t border-purple-200 dark:border-purple-800">
-                            <p className="text-xs font-medium text-muted-foreground mb-1">Why no rule applied:</p>
+                            <p className="text-xs font-medium text-muted-foreground mb-1">
+                              {evaluation.decision === 'decline'
+                                ? 'Why declined (criteria not met):'
+                                : 'Why no rule applied:'}
+                            </p>
                             <ul className="space-y-1">
                               {evaluation.noMatchReasons.map((reason, i) => (
                                 <li key={i} className="flex items-start gap-1.5 text-xs text-muted-foreground">
@@ -636,9 +657,27 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             </ul>
                           </div>
                         )}
+                        {evaluation.evaluations && evaluation.evaluations.length > 0 && (
+                          <div className="mt-2 pt-2 border-t border-purple-200 dark:border-purple-800">
+                            <p className="text-xs font-medium text-muted-foreground mb-1">
+                              All rules evaluated ({evaluation.evaluations.filter(e => e.matched).length}/{evaluation.evaluations.length} matched):
+                            </p>
+                            <ul className="space-y-1">
+                              {evaluation.evaluations.map((ev) => (
+                                <li key={ev.ruleId} className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                                  {ev.matched ? (
+                                    <Check className="h-3.5 w-3.5 text-green-600 mt-0.5 flex-shrink-0" />
+                                  ) : (
+                                    <X className="h-3.5 w-3.5 text-red-500 mt-0.5 flex-shrink-0" />
+                                  )}
+                                  <span>{ev.description}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
                       </div>
                     )}
-
                     {/* Action Result: shows the action taken, which rule (if any) drove it, and outcome */}
                     {actionResult && (
                       <div

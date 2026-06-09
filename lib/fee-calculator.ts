@@ -75,6 +75,21 @@ export interface Rule {
   counterValue: string | null
 }
 
+// A per-rule record of how each active rule was evaluated, so the UI can show
+// every rule that was considered — not just the final/winning one.
+export interface RuleEvaluation {
+  ruleId: number
+  ruleName: string
+  priority: number
+  conditionType: string
+  conditionOperator: string
+  conditionValue: string
+  actionType: string
+  matched: boolean
+  // Human-readable description of the criterion and its outcome.
+  description: string
+}
+
 export interface EvaluationResult {
   matchedRule: Rule | null
   decision: 'accept' | 'decline' | 'counter' | 'no_match'
@@ -87,6 +102,8 @@ export interface EvaluationResult {
   }
   // When decision is 'no_match', explains why each active rule failed to apply.
   noMatchReasons?: string[]
+  // Trace of every active rule that was evaluated, in priority order.
+  evaluations: RuleEvaluation[]
 }
 
 // Human-readable labels for rule condition types and operators.
@@ -135,7 +152,8 @@ export function evaluateOffer(
   let marginInfo: EvaluationResult['marginInfo'] | undefined
   if (shopifyCost && shopifyCost > 0) {
     const profit = feeBreakdown.estimatedNet - shopifyCost
-    const marginPercent = (profit / shopifyCost) * 100
+    // Margin % = Profit / Offer Amount (the buyer's offer gross), not markup on cost.
+    const marginPercent = offerGross > 0 ? (profit / offerGross) * 100 : 0
     marginInfo = {
       cost: shopifyCost,
       profit: Math.round(profit * 100) / 100,
@@ -148,11 +166,38 @@ export function evaluateOffer(
     .filter((r) => r.isActive)
     .sort((a, b) => a.priority - b.priority)
 
-  // Track why each rule failed so we can explain a no_match outcome.
+  // Track why each rule failed so we can explain the outcome.
   const noMatchReasons: string[] = []
+  // Aggregate model: every active rule is a criterion that must be satisfied.
+  const matchedRules: Rule[] = []
+  const failedRules: Rule[] = []
+  const counterCandidates: { rule: Rule; price: number }[] = []
+  // Full trace of every active rule evaluated, in priority order.
+  const evaluations: RuleEvaluation[] = []
+
+  const recordEvaluation = (rule: Rule, matched: boolean, description: string) => {
+    evaluations.push({
+      ruleId: rule.id,
+      ruleName: rule.name,
+      priority: rule.priority,
+      conditionType: rule.conditionType,
+      conditionOperator: rule.conditionOperator,
+      conditionValue: rule.conditionValue,
+      actionType: rule.actionType,
+      matched,
+      description,
+    })
+  }
 
   if (sortedRules.length === 0) {
-    noMatchReasons.push('No active rules are configured.')
+    return {
+      matchedRule: null,
+      decision: 'no_match',
+      feeBreakdown,
+      marginInfo,
+      noMatchReasons: ['No active rules are configured.'],
+      evaluations,
+    }
   }
 
   for (const rule of sortedRules) {
@@ -178,27 +223,34 @@ export function evaluateOffer(
         testValue = feeBreakdown.estimatedNet
         break
       case 'margin_percent':
-        // Skip this rule if no cost data available
+        // Cannot confirm this criterion without cost data — counts as a fail.
         if (!marginInfo) {
-          noMatchReasons.push(
-            `"${rule.name}" skipped: needs Shopify cost data to evaluate margin, but none is available.`
-          )
+          failedRules.push(rule)
+          const msg = `"${rule.name}" could not be confirmed: needs Shopify cost data to evaluate margin, but none is available.`
+          noMatchReasons.push(msg)
+          recordEvaluation(rule, false, msg)
           continue
         }
         testValue = marginInfo.marginPercent
         break
       case 'min_profit':
-        // Skip this rule if no cost data available
+        // Cannot confirm this criterion without cost data — counts as a fail.
         if (!marginInfo) {
-          noMatchReasons.push(
-            `"${rule.name}" skipped: needs Shopify cost data to evaluate profit, but none is available.`
-          )
+          failedRules.push(rule)
+          const msg = `"${rule.name}" could not be confirmed: needs Shopify cost data to evaluate profit, but none is available.`
+          noMatchReasons.push(msg)
+          recordEvaluation(rule, false, msg)
           continue
         }
         testValue = marginInfo.profit
         break
       default:
-        noMatchReasons.push(`"${rule.name}" skipped: unknown condition type "${rule.conditionType}".`)
+        failedRules.push(rule)
+        {
+          const msg = `"${rule.name}" could not be confirmed: unknown condition type "${rule.conditionType}".`
+          noMatchReasons.push(msg)
+          recordEvaluation(rule, false, msg)
+        }
         continue
     }
 
@@ -223,50 +275,88 @@ export function evaluateOffer(
     }
 
     if (matches) {
-      const result: EvaluationResult = {
-        matchedRule: rule,
-        decision: rule.actionType as 'accept' | 'decline' | 'counter',
-        feeBreakdown,
-        marginInfo,
-      }
+      matchedRules.push(rule)
+      const opLabel = OPERATOR_LABELS[rule.conditionOperator] || rule.conditionOperator
+      recordEvaluation(
+        rule,
+        true,
+        `"${rule.name}" matched: ${typeLabel} is ${formatTestValue(rule.conditionType, testValue)}, ` +
+          `meeting the requirement ${opLabel} ${formatConditionValue(rule.conditionType, conditionValue)}.`
+      )
 
-      // Calculate counter price if action is counter
+      // If this matched rule is a counter, compute its counter price so we can
+      // pick the highest one later.
       if (rule.actionType === 'counter' && rule.counterFormula && rule.counterValue) {
         const counterVal = parseFloat(rule.counterValue)
+        let price: number | undefined
         switch (rule.counterFormula) {
           case 'gross_percent':
-            result.counterPrice = Math.round(binGross * (counterVal / 100) * 100) / 100
+            price = Math.round(binGross * (counterVal / 100) * 100) / 100
             break
-          case 'net_target':
+          case 'net_target': {
             // Work backwards from target net to find gross
-            // net = gross - fees, fees = gross * effectiveRate + fixed
-            // Approximate by iterating
             let targetGross = counterVal / (1 - parseFloat(feeProfile.tier1Rate) * (1 - parseFloat(feeProfile.trsFvfDiscount)))
             targetGross += parseFloat(feeProfile.fixedPerTransaction)
-            result.counterPrice = Math.round(targetGross * 100) / 100
+            price = Math.round(targetGross * 100) / 100
             break
+          }
           case 'fixed':
-            result.counterPrice = counterVal
+            price = counterVal
             break
         }
+        if (price !== undefined) {
+          counterCandidates.push({ rule, price })
+        }
       }
-
-      return result
+      continue
     }
 
     // Condition did not match — record a human-readable explanation.
+    failedRules.push(rule)
     const opLabel = OPERATOR_LABELS[rule.conditionOperator] || rule.conditionOperator
-    noMatchReasons.push(
+    const failMsg =
       `"${rule.name}" did not match: ${typeLabel} is ${formatTestValue(rule.conditionType, testValue)}, ` +
-        `but the rule requires ${opLabel} ${formatConditionValue(rule.conditionType, conditionValue)}.`
-    )
+      `but the rule requires ${opLabel} ${formatConditionValue(rule.conditionType, conditionValue)}.`
+    noMatchReasons.push(failMsg)
+    recordEvaluation(rule, false, failMsg)
   }
 
+  // Aggregate decision: ALL active rules must match.
+  // - If every rule matches: prefer the highest counter price when any matched
+  //   rule is a counter; otherwise accept.
+  // - If any rule fails (or cannot be confirmed): decline.
+  const allMatched = failedRules.length === 0 && matchedRules.length === sortedRules.length
+
+  if (allMatched) {
+    if (counterCandidates.length > 0) {
+      // Highest counter price wins.
+      const best = counterCandidates.reduce((a, b) => (b.price > a.price ? b : a))
+      return {
+        matchedRule: best.rule,
+        decision: 'counter',
+        counterPrice: best.price,
+        feeBreakdown,
+        marginInfo,
+        evaluations,
+      }
+    }
+
+    return {
+      matchedRule: matchedRules[0] ?? null,
+      decision: 'accept',
+      feeBreakdown,
+      marginInfo,
+      evaluations,
+    }
+  }
+
+  // One or more criteria failed → decline.
   return {
-    matchedRule: null,
-    decision: 'no_match',
+    matchedRule: failedRules[0] ?? null,
+    decision: 'decline',
     feeBreakdown,
     marginInfo,
     noMatchReasons,
+    evaluations,
   }
 }

@@ -377,6 +377,17 @@ export async function simulateOffer(
       marginPercent: number
     }
     noMatchReasons?: string[]
+    evaluations: {
+      ruleId: number
+      ruleName: string
+      priority: number
+      conditionType: string
+      conditionOperator: string
+      conditionValue: string
+      actionType: string
+      matched: boolean
+      description: string
+    }[]
   }
   error?: string
 }> {
@@ -419,6 +430,7 @@ export async function simulateOffer(
         feeBreakdown: evaluation.feeBreakdown,
         marginInfo: evaluation.marginInfo,
         noMatchReasons: evaluation.noMatchReasons,
+        evaluations: evaluation.evaluations,
       },
     }
   } catch (error) {
