@@ -395,20 +395,10 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   // case-insensitive) so trivial formatting differences don't hide a real match.
   const normSku = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
   const visibleOffers = allOffers.filter(offer => {
-    if (!offer.itemSku) {
-      console.log('[v0] Offer hidden — no itemSku:', offer.offerId, offer.itemTitle)
-      return false
-    }
+    if (!offer.itemSku) return false
     const shopify = shopifyMatches.get(offer.itemSku)
-    const matched = !!shopify?.sku && normSku(shopify.sku) === normSku(offer.itemSku)
-    if (!matched) {
-      console.log('[v0] Offer hidden — no Shopify SKU match. eBay SKU:', JSON.stringify(offer.itemSku),
-        'Shopify match entry:', shopify ? JSON.stringify(shopify.sku) : '(no lookup result yet)')
-    }
-    return matched
+    return !!shopify?.sku && normSku(shopify.sku) === normSku(offer.itemSku)
   })
-
-  console.log(`[v0] allOffers=${allOffers.length}, shopifyMatches=${shopifyMatches.size}, visibleOffers=${visibleOffers.length}`)
 
   return (
     <div>
