@@ -642,6 +642,25 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             <span>Margin: <span className="font-medium text-foreground">{evaluation.marginPercent.toFixed(1)}%</span></span>
                           )}
                         </div>
+                        {evaluation.evaluations && evaluation.evaluations.length > 0 && (
+                          <div className="mt-2 pt-2 border-t border-purple-200 dark:border-purple-800">
+                            <p className="text-xs font-medium text-muted-foreground mb-1">
+                              Rules processed ({evaluation.evaluations.filter(e => e.matched).length}/{evaluation.evaluations.length} matched):
+                            </p>
+                            <ul className="space-y-1">
+                              {evaluation.evaluations.map((ev) => (
+                                <li key={ev.ruleId} className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                                  {ev.matched ? (
+                                    <Check className="h-3.5 w-3.5 text-green-600 mt-0.5 flex-shrink-0" />
+                                  ) : (
+                                    <X className="h-3.5 w-3.5 text-red-500 mt-0.5 flex-shrink-0" />
+                                  )}
+                                  <span>{ev.description}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
                       </div>
                     )}
                     {/* Action Result: shows the action taken, which rule (if any) drove it, and outcome */}
