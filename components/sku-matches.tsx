@@ -339,7 +339,9 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       const binPrice = offer.listingPrice && offer.listingPrice > 0 ? offer.listingPrice : offer.offerPrice
       // Pass the matched Shopify cost so margin/min-profit rules can also evaluate.
       const shopifyCost = (offer.itemSku ? shopifyMatches.get(offer.itemSku)?.cost : null) ?? null
-      const result = await simulateOffer(offer.offerPrice, binPrice, shopifyCost)
+      // Pass the Shopify sticker (selling) price so net-% rules divide net by it.
+      const shopifyPrice = (offer.itemSku ? shopifyMatches.get(offer.itemSku)?.price : null) ?? null
+      const result = await simulateOffer(offer.offerPrice, binPrice, shopifyCost, shopifyPrice)
       if (result.success && result.result) {
         const evaluation: RuleEvaluation = {
           decision: result.result.decision,
