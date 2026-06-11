@@ -114,34 +114,23 @@ export const auth = betterAuth({
     },
   },
   advanced: {
-    ...(process.env.NODE_ENV === "development"
-      ? {
-          // The v0 preview iframe is cross-site AND served over https, so the
-          // session cookie must be SameSite=None; Secure to be sent back. We
-          // also enable useSecureCookies so the cookie NAME gets the
-          // `__Secure-` prefix — this must match what the middleware's
-          // getSessionCookie() looks for on https requests, otherwise the
-          // session cookie is "not found" on refresh and the user is bounced
-          // to /sign-in even though their session is valid.
-          useSecureCookies: true,
-          defaultCookieAttributes: {
-            sameSite: "none",
-            secure: true,
-            // The v0 preview renders the app in a cross-site iframe. Chrome's
-            // CHIPS / third-party cookie rules drop a SameSite=None cookie that
-            // isn't partitioned on the next navigation, which presents as
-            // "refresh logs me out". Partitioning keeps the session cookie
-            // scoped to this top-level site and persistent across refreshes.
-            partitioned: true,
-          },
-        }
-      : {
-          useSecureCookies: true,
-          defaultCookieAttributes: {
-            httpOnly: true,
-            secure: true,
-            sameSite: "lax",
-          },
-        }),
+    // The app is always rendered inside the v0 preview, which is a cross-site
+    // iframe served over HTTPS — in BOTH development and production. A
+    // SameSite=Lax cookie is NOT sent on a cross-site iframe navigation, so
+    // gating these settings on NODE_ENV caused refreshes to drop the session
+    // and bounce the user to /sign-in. We therefore always use:
+    //   - useSecureCookies: cookie NAME gets the `__Secure-` prefix (matches
+    //     what the middleware's getSessionCookie() looks for on https).
+    //   - sameSite "none" + secure: cookie is sent on cross-site iframe requests.
+    //   - partitioned: satisfies Chrome's CHIPS / third-party cookie rules so
+    //     the cookie survives a refresh inside the iframe.
+    //   - httpOnly: keep the session token inaccessible to client JS.
+    useSecureCookies: true,
+    defaultCookieAttributes: {
+      httpOnly: true,
+      sameSite: "none",
+      secure: true,
+      partitioned: true,
+    },
   },
 })

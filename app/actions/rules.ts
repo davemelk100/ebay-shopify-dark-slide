@@ -354,7 +354,8 @@ export async function toggleDryRun(enable: boolean): Promise<{ success: boolean;
 export async function simulateOffer(
   offerPrice: number,
   binPrice: number,
-  shopifyCost: number | null
+  shopifyCost: number | null,
+  shopifyPrice?: number | null
 ): Promise<{
   success: boolean
   result?: {
@@ -418,7 +419,8 @@ export async function simulateOffer(
       binPrice,
       activeRules,
       activeFeeProfile,
-      shopifyCost
+      shopifyCost,
+      shopifyPrice
     )
     
     return {
