@@ -290,6 +290,7 @@ export function RulesList({ initialRules }: RulesListProps) {
         <RulesTestDialog
           open={testDialogOpen}
           onOpenChange={setTestDialogOpen}
+          rules={rules}
         />
       </CardContent>
     </Card>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -18,13 +18,24 @@ import {
   XCircle,
   MessageSquare,
   HelpCircle,
+  CheckSquare,
+  Square,
 } from 'lucide-react'
 import { simulateOffer } from '@/app/actions/rules'
 import { SAMPLE_CARDS, type SampleCard } from '@/lib/sample-cards'
+import type { Rule } from '@/lib/db/schema'
 
 interface RulesTestDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  rules: Rule[]
+}
+
+const CONDITION_LABELS: Record<string, string> = {
+  gross_percent: 'Offer % of BIN (Gross)',
+  net_percent: 'Net % of Shopify Sticker',
+  gross_floor: 'Gross Floor',
+  net_floor: 'Net Floor',
 }
 
 interface SimulationResult {
@@ -80,14 +91,45 @@ const DECISION_CONFIG: Record<
   },
 }
 
-export function RulesTestDialog({ open, onOpenChange }: RulesTestDialogProps) {
+export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogProps) {
+  const activeRules = rules.filter((r) => r.isActive)
   const [selectedCard, setSelectedCard] = useState<SampleCard>(SAMPLE_CARDS[0])
   const [offerPrice, setOfferPrice] = useState(
     Math.round(SAMPLE_CARDS[0].ebayPrice * 0.9 * 100) / 100
   )
+  // Which active rules to evaluate. Defaults to all active rules selected.
+  const [selectedRuleIds, setSelectedRuleIds] = useState<number[]>(() =>
+    activeRules.map((r) => r.id)
+  )
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<SimulationResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  // When the dialog opens, default to testing all currently active rules and
+  // clear any prior result so the user starts from a clean state.
+  useEffect(() => {
+    if (open) {
+      setSelectedRuleIds(activeRules.map((r) => r.id))
+      setResult(null)
+      setError(null)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
+  const toggleRule = (id: number) => {
+    setResult(null)
+    setSelectedRuleIds((prev) =>
+      prev.includes(id) ? prev.filter((r) => r !== id) : [...prev, id]
+    )
+  }
+
+  const allSelected =
+    activeRules.length > 0 && selectedRuleIds.length === activeRules.length
+
+  const toggleAll = () => {
+    setResult(null)
+    setSelectedRuleIds(allSelected ? [] : activeRules.map((r) => r.id))
+  }
 
   const handleSelectCard = (card: SampleCard) => {
     setSelectedCard(card)
@@ -97,6 +139,10 @@ export function RulesTestDialog({ open, onOpenChange }: RulesTestDialogProps) {
   }
 
   const handleTest = async () => {
+    if (selectedRuleIds.length === 0) {
+      setError('Select at least one rule to test.')
+      return
+    }
     setLoading(true)
     setError(null)
     setResult(null)
@@ -105,7 +151,8 @@ export function RulesTestDialog({ open, onOpenChange }: RulesTestDialogProps) {
       offerPrice,
       selectedCard.ebayPrice,
       selectedCard.shopifyCost,
-      selectedCard.shopifyPrice
+      selectedCard.shopifyPrice,
+      selectedRuleIds
     )
 
     if (response.success && response.result) {
@@ -172,6 +219,64 @@ export function RulesTestDialog({ open, onOpenChange }: RulesTestDialogProps) {
             </div>
           </div>
 
+          {/* Rule selector */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label>Rules to Test</Label>
+              {activeRules.length > 0 && (
+                <button
+                  type="button"
+                  onClick={toggleAll}
+                  className="text-xs text-primary hover:underline"
+                >
+                  {allSelected ? 'Deselect all' : 'Select all'}
+                </button>
+              )}
+            </div>
+            {activeRules.length === 0 ? (
+              <p className="text-xs text-muted-foreground rounded-lg border border-dashed p-3 text-center">
+                No active rules. Add and activate a rule to test it.
+              </p>
+            ) : (
+              <div className="grid gap-2">
+                {activeRules.map((rule) => {
+                  const checked = selectedRuleIds.includes(rule.id)
+                  return (
+                    <button
+                      key={rule.id}
+                      type="button"
+                      onClick={() => toggleRule(rule.id)}
+                      className={`flex items-start gap-2 text-left rounded-lg border p-3 transition-colors ${
+                        checked
+                          ? 'border-primary bg-primary/5'
+                          : 'border-border hover:bg-muted/50'
+                      }`}
+                    >
+                      {checked ? (
+                        <CheckSquare className="h-4 w-4 text-primary mt-0.5 flex-shrink-0" />
+                      ) : (
+                        <Square className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="font-medium text-sm">{rule.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          Priority {rule.priority + 1} &middot;{' '}
+                          {CONDITION_LABELS[rule.conditionType] ?? rule.conditionType}{' '}
+                          {rule.conditionOperator} {rule.conditionValue} &rarr;{' '}
+                          <span className="capitalize">{rule.actionType}</span>
+                        </p>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {selectedRuleIds.length} of {activeRules.length} rule
+              {activeRules.length === 1 ? '' : 's'} selected
+            </p>
+          </div>
+
           {/* Offer input */}
           <div className="space-y-2">
             <Label htmlFor="rules-test-offer">Simulated Offer Price</Label>
@@ -190,7 +295,7 @@ export function RulesTestDialog({ open, onOpenChange }: RulesTestDialogProps) {
                   className="pl-7"
                 />
               </div>
-              <Button onClick={handleTest} disabled={loading}>
+              <Button onClick={handleTest} disabled={loading || selectedRuleIds.length === 0}>
                 {loading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
@@ -345,7 +450,7 @@ export function RulesTestDialog({ open, onOpenChange }: RulesTestDialogProps) {
               {result.evaluations && result.evaluations.length > 0 ? (
                 <div className="bg-muted/30 rounded-lg p-3">
                   <p className="text-xs font-medium text-muted-foreground mb-2">
-                    Rules Processed (
+                    Rules Tested (
                     {result.evaluations.filter((e) => e.matched).length}/
                     {result.evaluations.length} matched)
                   </p>

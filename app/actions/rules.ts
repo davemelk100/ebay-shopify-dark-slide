@@ -355,7 +355,8 @@ export async function simulateOffer(
   offerPrice: number,
   binPrice: number,
   shopifyCost: number | null,
-  shopifyPrice?: number | null
+  shopifyPrice?: number | null,
+  ruleIds?: number[]
 ): Promise<{
   success: boolean
   result?: {
@@ -400,6 +401,14 @@ export async function simulateOffer(
       .from(rules)
       .where(and(eq(rules.userId, userId), eq(rules.isActive, true)))
       .orderBy(rules.priority)
+
+    // If specific rule IDs were requested, scope the evaluation to just those
+    // (still honoring priority order). This powers testing one or multiple
+    // selected rules from the Test Rules dialog.
+    const rulesToEvaluate =
+      ruleIds && ruleIds.length > 0
+        ? activeRules.filter((r) => ruleIds.includes(r.id))
+        : activeRules
     
     // Get active fee profile
     const [activeFeeProfile] = await db
@@ -416,7 +425,7 @@ export async function simulateOffer(
     const evaluation = evaluateOffer(
       offerPrice,
       binPrice,
-      activeRules,
+      rulesToEvaluate,
       activeFeeProfile,
       shopifyCost,
       shopifyPrice
