@@ -5,6 +5,11 @@ import { getEbayOffers, respondToOffer, type EbayOffer } from '@/app/actions/eba
 import { findShopifyProductBySku } from '@/app/actions/shopify'
 import { sendBidNotificationIfMatched } from '@/app/actions/email'
 import { simulateOffer } from '@/app/actions/rules'
+import {
+  isStaleServerActionError,
+  reloadForStaleDeployment,
+  clearStaleDeploymentGuard,
+} from '@/lib/stale-deployment'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader2, RefreshCw, Check, X, DollarSign, Gavel, Zap, Undo2, ExternalLink, CheckCircle2, AlertCircle } from 'lucide-react'
@@ -119,8 +124,17 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       setLastUpdated(new Date())
       setLoading(false)
       onMatchCountChange?.(allOffersResult.offers.length)
+      // A successful server-action round-trip means the bundle is in sync, so
+      // reset the reload guard — a future (genuinely new) deployment can reload.
+      clearStaleDeploymentGuard()
       
     } catch (err) {
+      // If a new deployment invalidated this page's server-action IDs, reload
+      // to pull the new bundle instead of stranding the user on an error.
+      if (isStaleServerActionError(err)) {
+        reloadForStaleDeployment()
+        return
+      }
       setError(err instanceof Error ? err.message : 'Failed to fetch data')
       setLoading(false)
     }
@@ -327,6 +341,12 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         setError(result.error || 'Failed to respond to offer')
       }
     } catch (err) {
+      // A new deployment invalidates the loaded bundle's server-action IDs;
+      // reload to fetch the new build rather than showing an unrecoverable error.
+      if (isStaleServerActionError(err)) {
+        reloadForStaleDeployment()
+        return
+      }
       const message = err instanceof Error ? err.message : 'Failed to respond to offer'
       setActionResults(prev => new Map(prev).set(offerId, {
         action,
@@ -377,6 +397,14 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         setError(result.error || 'Failed to evaluate rule. Make sure you have an active fee profile.')
       }
     } catch (err) {
+      // A new deployment can invalidate the server-action IDs baked into the
+      // currently-loaded page bundle, producing "Server Action ... was not found
+      // on the server". Re-fetching data won't fix that — only loading the new
+      // bundle will — so detect it and force a one-time full page reload.
+      if (isStaleServerActionError(err)) {
+        reloadForStaleDeployment()
+        return
+      }
       setError(err instanceof Error ? err.message : 'Failed to evaluate rule')
     } finally {
       setEvaluatingOfferId(null)
