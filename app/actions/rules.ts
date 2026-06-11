@@ -364,13 +364,12 @@ export async function simulateOffer(
     counterPrice?: number
     feeBreakdown: {
       grossPrice: number
+      fvfRaw: number
+      fvfAfterTrs: number
       fixedFee: number
-      tier1Fvf: number
-      tier2Fvf: number
-      totalFvf: number
-      trsFvfDiscount: number
-      promotedListingFee: number
+      totalFees: number
       estimatedNet: number
+      netPercent: number
     }
     marginInfo?: {
       cost: number

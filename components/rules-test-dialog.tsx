@@ -33,10 +33,12 @@ interface SimulationResult {
   counterPrice?: number
   feeBreakdown: {
     grossPrice: number
+    fvfRaw: number
+    fvfAfterTrs: number
     fixedFee: number
-    totalFvf: number
-    trsFvfDiscount: number
+    totalFees: number
     estimatedNet: number
+    netPercent: number
   }
   marginInfo?: {
     cost: number
@@ -107,7 +109,7 @@ export function RulesTestDialog({ open, onOpenChange }: RulesTestDialogProps) {
     )
 
     if (response.success && response.result) {
-      setResult(response.result as SimulationResult)
+      setResult(response.result)
     } else {
       setError(response.error || 'Failed to run the rule test')
     }
@@ -268,17 +270,26 @@ export function RulesTestDialog({ open, onOpenChange }: RulesTestDialogProps) {
 
                   <span className="text-muted-foreground">FVF:</span>
                   <span className="text-right text-red-600">
-                    -${result.feeBreakdown.totalFvf.toFixed(2)}
+                    -${result.feeBreakdown.fvfRaw.toFixed(2)}
                   </span>
 
-                  {result.feeBreakdown.trsFvfDiscount > 0 && (
+                  {result.feeBreakdown.fvfRaw - result.feeBreakdown.fvfAfterTrs > 0 && (
                     <>
                       <span className="text-muted-foreground">TRS Discount:</span>
                       <span className="text-right text-emerald-600">
-                        +${result.feeBreakdown.trsFvfDiscount.toFixed(2)}
+                        +$
+                        {(
+                          result.feeBreakdown.fvfRaw -
+                          result.feeBreakdown.fvfAfterTrs
+                        ).toFixed(2)}
                       </span>
                     </>
                   )}
+
+                  <span className="text-muted-foreground">Total Fees:</span>
+                  <span className="text-right text-red-600">
+                    -${result.feeBreakdown.totalFees.toFixed(2)}
+                  </span>
 
                   <span className="font-medium pt-1 border-t">Est. Net:</span>
                   <span className="text-right font-semibold pt-1 border-t">
