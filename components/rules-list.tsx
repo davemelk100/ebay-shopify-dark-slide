@@ -12,8 +12,10 @@ import {
   Plus,
   ChevronUp,
   ChevronDown,
+  FlaskConical,
 } from 'lucide-react'
 import { RuleDialog } from './rule-dialog'
+import { RulesTestDialog } from './rules-test-dialog'
 import {
   updateRule,
   deleteRule,
@@ -49,6 +51,7 @@ const ACTION_COLORS: Record<string, string> = {
 export function RulesList({ initialRules }: RulesListProps) {
   const [rules, setRules] = useState<Rule[]>(initialRules)
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [testDialogOpen, setTestDialogOpen] = useState(false)
   const [editingRule, setEditingRule] = useState<Rule | null>(null)
   const [isReordering, setIsReordering] = useState(false)
 
@@ -155,17 +158,27 @@ export function RulesList({ initialRules }: RulesListProps) {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-lg">Automation Rules</CardTitle>
-        <Button
-          size="icon"
-          aria-label="Add Rule"
-          onClick={() => {
-            setEditingRule(null)
-            setDialogOpen(true)
-          }}
-        >
-          <Plus className="h-4 w-4" />
-          <span className="sr-only">Add Rule</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setTestDialogOpen(true)}
+          >
+            <FlaskConical className="h-4 w-4 mr-2" />
+            Test Rules
+          </Button>
+          <Button
+            size="icon"
+            aria-label="Add Rule"
+            onClick={() => {
+              setEditingRule(null)
+              setDialogOpen(true)
+            }}
+          >
+            <Plus className="h-4 w-4" />
+            <span className="sr-only">Add Rule</span>
+          </Button>
+        </div>
       </CardHeader>
       <CardContent>
         {rules.length === 0 ? (
@@ -272,6 +285,11 @@ export function RulesList({ initialRules }: RulesListProps) {
           rule={editingRule}
           onSave={handleSaveRule}
           nextPriority={rules.length}
+        />
+
+        <RulesTestDialog
+          open={testDialogOpen}
+          onOpenChange={setTestDialogOpen}
         />
       </CardContent>
     </Card>
