@@ -58,12 +58,13 @@ export function TestOfferDialog({ open, onOpenChange, item }: TestOfferDialogPro
     counterPrice?: number
     feeBreakdown: {
       grossPrice: number
-      fvfRaw: number
-      fvfAfterTrs: number
       fixedFee: number
-      totalFees: number
+      tier1Fvf: number
+      tier2Fvf: number
+      totalFvf: number
+      trsFvfDiscount: number
+      promotedListingFee: number
       estimatedNet: number
-      netPercent: number
     }
     marginInfo?: {
       cost: number
@@ -202,17 +203,14 @@ export function TestOfferDialog({ open, onOpenChange, item }: TestOfferDialogPro
                   <span className="text-right text-red-600">-${result.feeBreakdown.fixedFee.toFixed(2)}</span>
                   
                   <span className="text-muted-foreground">FVF:</span>
-                  <span className="text-right text-red-600">-${result.feeBreakdown.fvfRaw.toFixed(2)}</span>
+                  <span className="text-right text-red-600">-${result.feeBreakdown.totalFvf.toFixed(2)}</span>
                   
-                  {result.feeBreakdown.fvfRaw - result.feeBreakdown.fvfAfterTrs > 0 && (
+                  {result.feeBreakdown.trsFvfDiscount > 0 && (
                     <>
                       <span className="text-muted-foreground">TRS Discount:</span>
-                      <span className="text-right text-green-600">+${(result.feeBreakdown.fvfRaw - result.feeBreakdown.fvfAfterTrs).toFixed(2)}</span>
+                      <span className="text-right text-green-600">+${result.feeBreakdown.trsFvfDiscount.toFixed(2)}</span>
                     </>
                   )}
-                  
-                  <span className="text-muted-foreground">Total Fees:</span>
-                  <span className="text-right text-red-600">-${result.feeBreakdown.totalFees.toFixed(2)}</span>
                   
                   <span className="font-medium pt-1 border-t">Est. Net:</span>
                   <span className="text-right font-semibold pt-1 border-t">${result.feeBreakdown.estimatedNet.toFixed(2)}</span>
