@@ -5,6 +5,11 @@ import { getEbayOffers, respondToOffer, type EbayOffer } from '@/app/actions/eba
 import { findShopifyProductBySku } from '@/app/actions/shopify'
 import { sendBidNotificationIfMatched } from '@/app/actions/email'
 import { simulateOffer } from '@/app/actions/rules'
+import {
+  isStaleServerActionError,
+  reloadForStaleDeployment,
+  clearStaleDeploymentGuard,
+} from '@/lib/stale-deployment'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader2, RefreshCw, Check, X, DollarSign, Gavel, Zap, Undo2, ExternalLink, CheckCircle2, AlertCircle } from 'lucide-react'
@@ -90,6 +95,10 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   // the action succeeded.
   const [actionResults, setActionResults] = useState<Map<string, ActionResult>>(new Map())
   const [shopifyMatches, setShopifyMatches] = useState<Map<string, ShopifyMatch>>(new Map())
+  // True while we're still resolving Shopify SKU matches for the current offers.
+  // visibleOffers requires a confirmed Shopify match, so without this the UI would
+  // briefly render "0 bids" between the eBay fetch finishing and matching completing.
+  const [matching, setMatching] = useState(false)
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const previousOfferIdsRef = useRef<Set<string>>(new Set())
   // Tracks SKUs we've already looked up in Shopify (matched OR unmatched) so we don't
@@ -115,8 +124,17 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       setLastUpdated(new Date())
       setLoading(false)
       onMatchCountChange?.(allOffersResult.offers.length)
+      // A successful server-action round-trip means the bundle is in sync, so
+      // reset the reload guard — a future (genuinely new) deployment can reload.
+      clearStaleDeploymentGuard()
       
     } catch (err) {
+      // If a new deployment invalidated this page's server-action IDs, reload
+      // to pull the new bundle instead of stranding the user on an error.
+      if (isStaleServerActionError(err)) {
+        reloadForStaleDeployment()
+        return
+      }
       setError(err instanceof Error ? err.message : 'Failed to fetch data')
       setLoading(false)
     }
@@ -213,48 +231,59 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     const missing = skus.filter(sku => !checkedSkusRef.current.has(sku))
     if (missing.length === 0) return
 
+    // We have SKUs to resolve — mark matching in progress so the UI shows a
+    // spinner instead of a premature "0 bids" while lookups are in flight.
+    setMatching(true)
+
     // Mark as in-flight immediately so concurrent re-runs (the 15s poll creates a
     // new allOffers array reference every tick, which re-runs this effect) don't
     // fire duplicate lookups for the same SKU.
     missing.forEach(sku => checkedSkusRef.current.add(sku))
 
     ;(async () => {
-      const results = await Promise.all(
-        missing.map(async (sku) => {
-          try {
-            const res = await findShopifyProductBySku(sku)
-            // Only an EXACT SKU match counts (per the matching rule), compared
-            // normalized (trim + case-insensitive) so formatting differences
-            // between eBay and Shopify SKUs don't break the join.
-            const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
-            const variant = res.product?.variants?.find(v => norm(v.sku) === norm(sku))
-            if (res.success && res.product && variant) {
-              return [sku, { createdAt: res.product.createdAt, cost: variant.cost ?? null, price: variant.price, sku: variant.sku ?? null }] as const
+      try {
+        const results = await Promise.all(
+          missing.map(async (sku) => {
+            try {
+              const res = await findShopifyProductBySku(sku)
+              // Only an EXACT SKU match counts (per the matching rule), compared
+              // normalized (trim + case-insensitive) so formatting differences
+              // between eBay and Shopify SKUs don't break the join.
+              const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
+              const variant = res.product?.variants?.find(v => norm(v.sku) === norm(sku))
+              if (res.success && res.product && variant) {
+                return [sku, { createdAt: res.product.createdAt, cost: variant.cost ?? null, price: variant.price, sku: variant.sku ?? null }] as const
+              }
+              // Definitive "no match" from a successful query — leave the SKU marked
+              // as checked so we don't loop. (A real network/API error falls through
+              // to the catch below and is un-marked for retry.)
+            } catch {
+              // On failure, allow a retry by un-marking this SKU as checked.
+              checkedSkusRef.current.delete(sku)
             }
-            // Definitive "no match" from a successful query — leave the SKU marked
-            // as checked so we don't loop. (A real network/API error falls through
-            // to the catch below and is un-marked for retry.)
-          } catch {
-            // On failure, allow a retry by un-marking this SKU as checked.
-            checkedSkusRef.current.delete(sku)
+            return null
+          })
+        )
+        // IMPORTANT: always write completed results into the map. Previously a poll
+        // firing mid-lookup set `cancelled = true` and discarded the result, while
+        // the SKU stayed permanently marked as checked — so a valid match was lost
+        // and never retried, leaving the bid hidden forever.
+        setShopifyMatches(prev => {
+          const next = new Map(prev)
+          for (const r of results) {
+            if (r) next.set(r[0], r[1])
           }
-          return null
+          return next
         })
-      )
-      // IMPORTANT: always write completed results into the map. Previously a poll
-      // firing mid-lookup set `cancelled = true` and discarded the result, while
-      // the SKU stayed permanently marked as checked — so a valid match was lost
-      // and never retried, leaving the bid hidden forever.
-      setShopifyMatches(prev => {
-        const next = new Map(prev)
-        for (const r of results) {
-          if (r) next.set(r[0], r[1])
-        }
-        return next
-      })
+      } finally {
+        setMatching(false)
+      }
     })()
   }, [allOffers])
 
+  // Spinner while the eBay fetch is in progress. The Shopify-matching window is
+  // handled by a second guard below (which also checks visibleOffers) so a
+  // background poll can't blank already-displayed bids.
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 py-12">
@@ -312,6 +341,12 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         setError(result.error || 'Failed to respond to offer')
       }
     } catch (err) {
+      // A new deployment invalidates the loaded bundle's server-action IDs;
+      // reload to fetch the new build rather than showing an unrecoverable error.
+      if (isStaleServerActionError(err)) {
+        reloadForStaleDeployment()
+        return
+      }
       const message = err instanceof Error ? err.message : 'Failed to respond to offer'
       setActionResults(prev => new Map(prev).set(offerId, {
         action,
@@ -339,7 +374,9 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       const binPrice = offer.listingPrice && offer.listingPrice > 0 ? offer.listingPrice : offer.offerPrice
       // Pass the matched Shopify cost so margin/min-profit rules can also evaluate.
       const shopifyCost = (offer.itemSku ? shopifyMatches.get(offer.itemSku)?.cost : null) ?? null
-      const result = await simulateOffer(offer.offerPrice, binPrice, shopifyCost)
+      // Pass the Shopify sticker (selling) price so net-% rules divide net by it.
+      const shopifyPrice = (offer.itemSku ? shopifyMatches.get(offer.itemSku)?.price : null) ?? null
+      const result = await simulateOffer(offer.offerPrice, binPrice, shopifyCost, shopifyPrice)
       if (result.success && result.result) {
         const evaluation: RuleEvaluation = {
           decision: result.result.decision,
@@ -360,6 +397,14 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         setError(result.error || 'Failed to evaluate rule. Make sure you have an active fee profile.')
       }
     } catch (err) {
+      // A new deployment can invalidate the server-action IDs baked into the
+      // currently-loaded page bundle, producing "Server Action ... was not found
+      // on the server". Re-fetching data won't fix that — only loading the new
+      // bundle will — so detect it and force a one-time full page reload.
+      if (isStaleServerActionError(err)) {
+        reloadForStaleDeployment()
+        return
+      }
       setError(err instanceof Error ? err.message : 'Failed to evaluate rule')
     } finally {
       setEvaluatingOfferId(null)
@@ -408,6 +453,25 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     const shopify = shopifyMatches.get(offer.itemSku)
     return !!shopify?.sku && normSku(shopify.sku) === normSku(offer.itemSku)
   })
+
+  // Show the spinner while the eBay fetch is in progress, or while Shopify SKU
+  // matching is still resolving AND we have nothing to show yet. visibleOffers
+  // requires a confirmed Shopify match, so rendering before matching finishes
+  // would briefly flash "0 bids". We only block on `matching` when there are no
+  // visible offers (initial load) so a background poll resolving a new SKU never
+  // blanks already-displayed bids back into a spinner.
+  if (loading || (matching && visibleOffers.length === 0)) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 py-12">
+        <img
+          src="/loading-spinner.png"
+          alt="Loading"
+          className="h-12 w-12 animate-spin [animation-duration:1s]"
+        />
+        <p className="text-sm text-muted-foreground">Fetching eBay data...</p>
+      </div>
+    )
+  }
 
   return (
     <div>

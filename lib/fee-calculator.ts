@@ -109,7 +109,7 @@ export interface EvaluationResult {
 // Human-readable labels for rule condition types and operators.
 const CONDITION_TYPE_LABELS: Record<string, string> = {
   gross_percent: 'offer as % of BIN price',
-  net_percent: 'net as % of BIN net',
+  net_percent: 'net as % of Shopify sticker',
   gross_floor: 'offer price',
   net_floor: 'estimated net',
   margin_percent: 'margin %',
@@ -143,10 +143,10 @@ export function evaluateOffer(
   binGross: number,
   rules: Rule[],
   feeProfile: FeeProfile,
-  shopifyCost?: number | null
+  shopifyCost?: number | null,
+  shopifyPrice?: number | null
 ): EvaluationResult {
   const feeBreakdown = calculateFees(offerGross, feeProfile)
-  const binFeeBreakdown = calculateFees(binGross, feeProfile)
 
   // Calculate margin info if cost is available
   let marginInfo: EvaluationResult['marginInfo'] | undefined
@@ -211,10 +211,16 @@ export function evaluateOffer(
         testValue = binGross > 0 ? (offerGross / binGross) * 100 : 0
         break
       case 'net_percent':
-        testValue =
-          binFeeBreakdown.estimatedNet > 0
-            ? (feeBreakdown.estimatedNet / binFeeBreakdown.estimatedNet) * 100
-            : 0
+        // Net as a percent of the Shopify sticker (selling) price, e.g.
+        // estimatedNet / shopifyPrice. Requires Shopify price data.
+        if (!shopifyPrice || shopifyPrice <= 0) {
+          failedRules.push(rule)
+          const msg = `"${rule.name}" could not be confirmed: needs Shopify sticker price to evaluate net %, but none is available.`
+          noMatchReasons.push(msg)
+          recordEvaluation(rule, false, msg)
+          continue
+        }
+        testValue = (feeBreakdown.estimatedNet / shopifyPrice) * 100
         break
       case 'gross_floor':
         testValue = offerGross
