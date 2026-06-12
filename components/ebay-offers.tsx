@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, type EbayOffer } from '@/app/actions/ebay'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { User, AlertCircle, Bell, Gavel, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { format } from 'date-fns'

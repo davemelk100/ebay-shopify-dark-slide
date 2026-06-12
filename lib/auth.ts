@@ -2,7 +2,25 @@ import { betterAuth } from "better-auth"
 import { Pool } from "pg"
 import { Resend } from "resend"
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL })
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  // Neon computes autosuspend and the control plane can briefly stall while a
+  // compute wakes. Without an explicit timeout, pg waits the full ~60s OS TCP
+  // timeout before erroring, which makes login appear to "hang". Fail fast and
+  // let Better Auth surface a retryable error instead.
+  connectionTimeoutMillis: 10_000,
+  // Recycle idle/stale sockets so we don't hand Better Auth a dead connection
+  // left over from a prior autosuspend.
+  idleTimeoutMillis: 30_000,
+  max: 10,
+  allowExitOnIdle: true,
+})
+
+// A pool-level error listener prevents an unhandled 'error' event (e.g. when
+// Neon drops an idle connection) from crashing the process.
+pool.on("error", (err) => {
+  console.log("[v0] auth pg pool error:", err.message)
+})
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null
 

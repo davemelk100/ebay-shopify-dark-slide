@@ -206,7 +206,7 @@ export async function loadEbayInventory(force = false): Promise<{ items: EbayIte
       }
       
       // Calculate total pages
-      const totalItems = firstPage.totalItems || firstPage.items.length
+      const totalItems = firstPage.totalCount || firstPage.items.length
       const totalPages = Math.ceil(totalItems / 100)
       
       // Fetch remaining pages in parallel batches
