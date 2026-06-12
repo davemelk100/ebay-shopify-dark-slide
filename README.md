@@ -12,8 +12,11 @@ This tool connects your eBay seller account to your Shopify catalog and helps yo
 
 - **Active Bids dashboard** — Polls eBay for pending Best Offers and auction bids and displays only items whose eBay SKU matches a Shopify product SKU.
 - **Rule engine** — Priority-ordered rules evaluate each offer against gross price, net, margin %, or profit thresholds and recommend accept / decline / counter.
+- **Smart counters** — When an offer fails the rules, the engine solves for the **minimum counter amount** (≥ the buyer's offer, ≤ the BIN price) that would satisfy every active rule and recommends Counter at that price. If no amount can satisfy all rules, it falls back to Decline.
+- **Rule testing** — A test dialog lets you simulate an offer against one or multiple selected rules using sample cards, with a full breakdown of which rules matched and why.
 - **Rule explanations** — When no rule applies, the UI explains why each active rule was skipped or failed to match.
 - **Action results** — When an action is taken on a bid, the app shows which rule was applied and whether it succeeded.
+- **Deployment resilience** — Server-action calls detect stale bundles after a new deploy and transparently reload into the new build instead of erroring.
 - **Fee & margin calculator** — Estimates eBay final-value fees (including tiered rates and Top-Rated-Seller discount) and net proceeds; computes margin against Shopify cost.
 - **Fee profiles** — Reusable fee configurations applied during evaluation.
 - **Audit history** — Every evaluation and action is logged and exportable.
@@ -40,9 +43,10 @@ app/
   api/auth/[...all]/           # Better Auth handler
   api/ebay/notifications/      # Secured eBay notification webhook
 lib/
-  auth.ts auth-client.ts       # Better Auth config + client
+  auth.ts auth-client.ts       # Better Auth config + client (hardened pg pools)
   db/                          # Drizzle schema + connection
-  fee-calculator.ts            # Fee/margin math + rule evaluation
+  fee-calculator.ts            # Fee/margin math, rule evaluation + minimum-counter solver
+  stale-deployment.ts          # Detects/recovers from stale server-action bundles
   ebay/ inventory-store.ts     # eBay helpers
 middleware.ts                  # Session route guard
 tests/unit/                    # Vitest tests (fee calculator + rule engine)
