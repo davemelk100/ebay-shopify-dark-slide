@@ -138,6 +138,190 @@ function formatConditionValue(conditionType: string, value: number): string {
   return `$${value.toFixed(2)}`
 }
 
+// Computes the metric a rule tests, as a function of the gross offer/counter
+// amount `g`. Returns null when the metric can't be evaluated for lack of data
+// (e.g. net %/margin without Shopify price/cost) or an unknown condition type.
+// Every metric here is non-decreasing in `g`, which the counter solver relies on.
+function computeRuleTestValue(
+  conditionType: string,
+  g: number,
+  binGross: number,
+  feeProfile: FeeProfile,
+  shopifyCost?: number | null,
+  shopifyPrice?: number | null
+): number | null {
+  const net = calculateFees(g, feeProfile).estimatedNet
+  switch (conditionType) {
+    case 'gross_percent':
+      return binGross > 0 ? (g / binGross) * 100 : 0
+    case 'net_percent':
+      if (!shopifyPrice || shopifyPrice <= 0) return null
+      return (net / shopifyPrice) * 100
+    case 'gross_floor':
+      return g
+    case 'net_floor':
+      return net
+    case 'margin_percent':
+      if (!shopifyCost || shopifyCost <= 0) return null
+      return g > 0 ? ((net - shopifyCost) / g) * 100 : 0
+    case 'min_profit':
+      if (!shopifyCost || shopifyCost <= 0) return null
+      return net - shopifyCost
+    default:
+      return null
+  }
+}
+
+function ruleSatisfiedAt(
+  rule: Rule,
+  g: number,
+  binGross: number,
+  feeProfile: FeeProfile,
+  shopifyCost?: number | null,
+  shopifyPrice?: number | null
+): boolean | null {
+  const tv = computeRuleTestValue(rule.conditionType, g, binGross, feeProfile, shopifyCost, shopifyPrice)
+  if (tv === null) return null
+  const cv = parseFloat(rule.conditionValue)
+  switch (rule.conditionOperator) {
+    case 'gte':
+      return tv >= cv
+    case 'lte':
+      return tv <= cv
+    case 'gt':
+      return tv > cv
+    case 'lt':
+      return tv < cv
+    case 'eq':
+      return Math.abs(tv - cv) < 0.01
+    default:
+      return false
+  }
+}
+
+// Finds the smallest cent value in [loCents, hiCents] where `predicate` is true,
+// assuming the predicate is monotonic false→true over the range.
+function smallestSatisfyingCents(
+  predicate: (cents: number) => boolean,
+  loCents: number,
+  hiCents: number
+): number | null {
+  let lo = loCents
+  let hi = hiCents
+  let ans: number | null = null
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2)
+    if (predicate(mid)) {
+      ans = mid
+      hi = mid - 1
+    } else {
+      lo = mid + 1
+    }
+  }
+  return ans
+}
+
+// Finds the largest cent value in [loCents, hiCents] where `predicate` is true,
+// assuming the predicate is monotonic true→false over the range.
+function largestSatisfyingCents(
+  predicate: (cents: number) => boolean,
+  loCents: number,
+  hiCents: number
+): number | null {
+  let lo = loCents
+  let hi = hiCents
+  let ans: number | null = null
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2)
+    if (predicate(mid)) {
+      ans = mid
+      lo = mid + 1
+    } else {
+      hi = mid - 1
+    }
+  }
+  return ans
+}
+
+// When an offer fails the rules, find the minimum counter amount (in dollars)
+// that would satisfy ALL active rules. The counter must be at least the buyer's
+// offer and no more than the Buy-It-Now price. Returns null when no amount in
+// that range can satisfy every rule (in which case the decision stays Decline).
+//
+// All rule metrics are non-decreasing in the gross amount, so each rule maps to
+// either a lower bound (gte/gt), an upper bound (lte/lt), or a point (eq). The
+// feasible region is the intersection of those bounds; the minimum counter is
+// the bottom of that region.
+export function findMinimumViableCounter(
+  activeRules: Rule[],
+  binGross: number,
+  offerGross: number,
+  feeProfile: FeeProfile,
+  shopifyCost?: number | null,
+  shopifyPrice?: number | null
+): number | null {
+  if (activeRules.length === 0) return null
+
+  const binCents = Math.round(binGross * 100)
+  if (binCents <= 0) return null
+
+  // If any rule can't be confirmed at any price (missing data / unknown type),
+  // no counter can ever satisfy it.
+  for (const rule of activeRules) {
+    if (
+      computeRuleTestValue(rule.conditionType, binGross, binGross, feeProfile, shopifyCost, shopifyPrice) === null
+    ) {
+      return null
+    }
+  }
+
+  // Counter floor is the buyer's offer; ceiling is the BIN price.
+  let gMinCents = Math.max(0, Math.round(offerGross * 100))
+  let gMaxCents = binCents
+
+  for (const rule of activeRules) {
+    const pred = (cents: number) =>
+      ruleSatisfiedAt(rule, cents / 100, binGross, feeProfile, shopifyCost, shopifyPrice) === true
+
+    switch (rule.conditionOperator) {
+      case 'gte':
+      case 'gt': {
+        // Lower bound: smallest amount that satisfies it.
+        const s = smallestSatisfyingCents(pred, 0, binCents)
+        if (s === null) return null // unsatisfiable even at BIN
+        gMinCents = Math.max(gMinCents, s)
+        break
+      }
+      case 'lte':
+      case 'lt': {
+        // Upper bound: largest amount that still satisfies it.
+        const l = largestSatisfyingCents(pred, 0, binCents)
+        if (l === null) return null // unsatisfiable even at $0
+        gMaxCents = Math.min(gMaxCents, l)
+        break
+      }
+      case 'eq': {
+        const s = smallestSatisfyingCents(pred, 0, binCents)
+        if (s === null) return null
+        gMinCents = Math.max(gMinCents, s)
+        gMaxCents = Math.min(gMaxCents, s)
+        break
+      }
+      default:
+        return null
+    }
+  }
+
+  if (gMinCents > gMaxCents) return null
+
+  const candidate = gMinCents / 100
+  // Final safety check that the chosen amount satisfies every rule.
+  const ok = activeRules.every(
+    (rule) => ruleSatisfiedAt(rule, candidate, binGross, feeProfile, shopifyCost, shopifyPrice) === true
+  )
+  return ok ? candidate : null
+}
+
 export function evaluateOffer(
   offerGross: number,
   binGross: number,
@@ -356,7 +540,30 @@ export function evaluateOffer(
     }
   }
 
-  // One or more rules failed → decline.
+  // One or more rules failed. Before declining, see if there's a minimum
+  // counter amount (≥ the buyer's offer, ≤ BIN) that would satisfy every active
+  // rule. If so, recommend Counter at that amount; otherwise Decline.
+  const minCounter = findMinimumViableCounter(
+    sortedRules,
+    binGross,
+    offerGross,
+    feeProfile,
+    shopifyCost,
+    shopifyPrice
+  )
+
+  if (minCounter !== null) {
+    return {
+      matchedRule: null,
+      decision: 'counter',
+      counterPrice: minCounter,
+      feeBreakdown,
+      marginInfo,
+      noMatchReasons,
+      evaluations,
+    }
+  }
+
   return {
     matchedRule: failedRules[0] ?? null,
     decision: 'decline',
