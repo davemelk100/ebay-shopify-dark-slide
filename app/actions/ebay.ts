@@ -1083,7 +1083,8 @@ export async function respondToOffer(
   bestOfferId: string,
   itemId: string,
   action: 'Accept' | 'Decline' | 'Counter',
-  counterPrice?: number
+  counterPrice?: number,
+  sellerMessage?: string
 ): Promise<{ success: boolean; error?: string }> {
   await getUserId()
   
@@ -1106,6 +1107,17 @@ export async function respondToOffer(
 
   const actionValue = action === 'Accept' ? 'Accept' : action === 'Decline' ? 'Decline' : 'Counter'
 
+  // eBay's SellerResponse carries a free-text message to the buyer. It's only
+  // meaningful on a counter; escape XML-special characters so the request stays
+  // well-formed.
+  const escapeXml = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
+  const trimmedMessage = sellerMessage?.trim()
+  const sellerResponseXml =
+    action === 'Counter' && trimmedMessage
+      ? `<SellerResponse>${escapeXml(trimmedMessage)}</SellerResponse>`
+      : ''
+
   const requestBody = useOAuth
     ? `<?xml version="1.0" encoding="utf-8"?>
 <RespondToBestOfferRequest xmlns="urn:ebay:apis:eBLBaseComponents">
@@ -1113,6 +1125,7 @@ export async function respondToOffer(
   <BestOfferID>${bestOfferId}</BestOfferID>
   <Action>${actionValue}</Action>
   ${counterPrice ? `<CounterOfferPrice currencyID="USD">${counterPrice.toFixed(2)}</CounterOfferPrice>` : ''}
+  ${sellerResponseXml}
 </RespondToBestOfferRequest>`
     : `<?xml version="1.0" encoding="utf-8"?>
 <RespondToBestOfferRequest xmlns="urn:ebay:apis:eBLBaseComponents">
@@ -1123,6 +1136,7 @@ export async function respondToOffer(
   <BestOfferID>${bestOfferId}</BestOfferID>
   <Action>${actionValue}</Action>
   ${counterPrice ? `<CounterOfferPrice currencyID="USD">${counterPrice.toFixed(2)}</CounterOfferPrice>` : ''}
+  ${sellerResponseXml}
 </RespondToBestOfferRequest>`
 
   try {
