@@ -66,6 +66,7 @@ interface ParsedNotification {
   itemId: string
   buyerUserId: string
   buyerMessage: string
+  threadId: string
   offerPrice: number
   quantity: number
   binPrice: number
@@ -106,6 +107,9 @@ function parseEbayNotification(xml: string): ParsedNotification | null {
       itemId: getTagValue('ItemID'),
       buyerUserId: getNestedValue('Buyer', 'UserID'),
       buyerMessage: getNestedValue('BestOffer', 'BuyerMessage'),
+      // Opportunistic: eBay doesn't document this on Trading API notifications,
+      // but capture it if a payload ever includes it.
+      threadId: getTagValue('ThreadID') || getTagValue('ThreadId'),
       offerPrice: parseFloat(getNestedValue('BestOffer', 'Price') || '0'),
       quantity: parseInt(getNestedValue('BestOffer', 'Quantity') || '1', 10),
       binPrice: parseFloat(getNestedValue('Item', 'BuyItNowPrice') || getNestedValue('Item', 'CurrentPrice') || '0'),
@@ -230,6 +234,7 @@ export async function POST(request: NextRequest) {
         itemId: notification.itemId,
         buyerHandle: notification.buyerUserId,
         buyerMessage: notification.buyerMessage || null,
+        threadId: notification.threadId || null,
         quantity: notification.quantity,
         offerGross: notification.offerPrice.toString(),
         binGross: notification.binPrice.toString(),
@@ -326,6 +331,7 @@ export async function POST(request: NextRequest) {
       itemId: notification.itemId,
       buyerHandle: notification.buyerUserId,
       buyerMessage: notification.buyerMessage || null,
+      threadId: notification.threadId || null,
       quantity: notification.quantity,
       offerGross: notification.offerPrice.toString(),
       binGross: notification.binPrice.toString(),

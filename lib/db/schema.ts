@@ -115,6 +115,10 @@ export const auditLog = pgTable("audit_log", {
   // their offer, and the seller's reply sent with a counter.
   buyerMessage: text("buyer_message"),
   sellerMessage: text("seller_message"),
+  // eBay's web-layer offer-conversation id (threadId). Not exposed by the
+  // Trading API today, so this is captured opportunistically when present and
+  // left null otherwise. Useful as a stable per-negotiation key / deep link.
+  threadId: text("thread_id"),
   apiResponse: jsonb("api_response"),
   apiError: text("api_error"),
   correlationId: text("correlation_id"),
