@@ -104,6 +104,11 @@ export interface EvaluationResult {
   noMatchReasons?: string[]
   // Trace of every active rule that was evaluated, in priority order.
   evaluations: RuleEvaluation[]
+  // Set on a counter/decline recommendation when the buyer's offer fails the
+  // rules on eBay (because of marketplace fees) but WOULD satisfy every active
+  // rule if the deal were done directly off eBay with no fees. Surfaced as a
+  // suggestion to take the deal off-platform.
+  recommendOffEbay?: boolean
 }
 
 // Human-readable labels for rule condition types and operators.
@@ -320,6 +325,34 @@ export function findMinimumViableCounter(
     (rule) => ruleSatisfiedAt(rule, candidate, binGross, feeProfile, shopifyCost, shopifyPrice) === true
   )
   return ok ? candidate : null
+}
+
+// Builds a zero-fee version of a fee profile, representing a direct off-eBay
+// deal where the seller pays no marketplace fees (so estimated net == gross).
+function zeroFeeProfile(base: FeeProfile): FeeProfile {
+  return {
+    ...base,
+    fixedPerTransaction: '0',
+    tier1Rate: '0',
+    tier2Rate: '0',
+    trsFvfDiscount: '0',
+  }
+}
+
+// Returns true only when every active rule can be confirmed (no missing data)
+// AND is satisfied at gross amount `g` under the given fee profile.
+function allRulesSatisfiedAt(
+  activeRules: Rule[],
+  g: number,
+  binGross: number,
+  feeProfile: FeeProfile,
+  shopifyCost?: number | null,
+  shopifyPrice?: number | null
+): boolean {
+  if (activeRules.length === 0) return false
+  return activeRules.every(
+    (rule) => ruleSatisfiedAt(rule, g, binGross, feeProfile, shopifyCost, shopifyPrice) === true
+  )
 }
 
 export function evaluateOffer(
@@ -540,6 +573,19 @@ export function evaluateOffer(
     }
   }
 
+  // The buyer's offer failed the rules on eBay (because of fees). Check whether
+  // that same offer would satisfy every active rule if the deal were done
+  // directly off eBay with no marketplace fees — if so, recommend taking it
+  // off-platform alongside the counter/decline recommendation.
+  const recommendOffEbay = allRulesSatisfiedAt(
+    sortedRules,
+    offerGross,
+    binGross,
+    zeroFeeProfile(feeProfile),
+    shopifyCost,
+    shopifyPrice
+  )
+
   // One or more rules failed. Before declining, see if there's a minimum
   // counter amount (≥ the buyer's offer, ≤ BIN) that would satisfy every active
   // rule. If so, recommend Counter at that amount; otherwise Decline.
@@ -561,6 +607,7 @@ export function evaluateOffer(
       marginInfo,
       noMatchReasons,
       evaluations,
+      recommendOffEbay,
     }
   }
 
@@ -571,5 +618,6 @@ export function evaluateOffer(
     marginInfo,
     noMatchReasons,
     evaluations,
+    recommendOffEbay,
   }
 }

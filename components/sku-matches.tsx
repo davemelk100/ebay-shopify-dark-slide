@@ -54,6 +54,9 @@ interface RuleEvaluation {
   marginPercent?: number
   profit?: number
   noMatchReasons?: string[]
+  // True when the offer fails on eBay (fees) but would satisfy all rules if
+  // done directly off eBay with no fees.
+  recommendOffEbay?: boolean
   // Full trace of every active rule that was evaluated, in priority order.
   evaluations?: {
     ruleId: number
@@ -453,6 +456,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           profit: result.result.marginInfo?.profit,
           noMatchReasons: result.result.noMatchReasons,
           evaluations: result.result.evaluations,
+          recommendOffEbay: result.result.recommendOffEbay,
         }
         setRuleEvaluations(prev => new Map(prev).set(offer.offerId, evaluation))
         // Pre-fill the counter input if the rule recommends a counter
@@ -954,6 +958,18 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             </Button>
                           )}
                         </div>
+                        {evaluation.recommendOffEbay &&
+                          (evaluation.decision === 'counter' || evaluation.decision === 'decline') && (
+                            <div className="mt-2 flex items-start gap-2 rounded-md bg-amber-100/70 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-800 p-2">
+                              <ExternalLink className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400 mt-0.5 flex-shrink-0" />
+                              <p className="text-xs text-amber-900 dark:text-amber-200">
+                                <span className="font-medium">Consider moving this deal off eBay.</span>{' '}
+                                This offer of ${offer.offerPrice.toFixed(2)} fails your rules on eBay
+                                because of marketplace fees, but it would meet all of them if completed
+                                directly with no fees.
+                              </p>
+                            </div>
+                          )}
                         <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-muted-foreground">
                           {evaluation.ruleName && (evaluation.decision === 'accept' || evaluation.decision === 'counter') && (
                             <span>Matched: <span className="font-medium text-foreground">{evaluation.ruleName}</span></span>
