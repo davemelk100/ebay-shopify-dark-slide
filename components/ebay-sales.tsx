@@ -82,8 +82,12 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
     }
   }
 
-  // Renders the lazily-loaded bid/offer history timeline for a sold item.
-  const renderHistory = (itemId: string) => {
+  // Renders the bid/offer history timeline for a sold item. When this app has
+  // recorded audit entries for the item they're shown; otherwise (e.g. sales
+  // eBay completed outside this app) we synthesize the completed-sale event from
+  // the sale record so a thread of activity is always available.
+  const renderHistory = (sale: EbaySale) => {
+    const itemId = sale.itemId
     if (historyLoadingId === itemId) {
       return (
         <div className="flex items-center gap-2 text-xs text-muted-foreground py-2">
@@ -97,10 +101,50 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
     }
     const entries = historyByItem.get(itemId) ?? []
     if (entries.length === 0) {
+      // Fallback timeline built from the sale record itself.
       return (
-        <p className="text-xs text-muted-foreground py-2">
-          No recorded bids or offers were handled by this app for this item.
-        </p>
+        <ol className="relative border-l border-muted-foreground/20 pl-4 space-y-3">
+          <li className="relative">
+            <span
+              className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-background bg-green-500"
+              aria-hidden="true"
+            />
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs font-medium text-foreground">Sale completed on eBay</p>
+              {sale.saleTime && (
+                <p className="text-[11px] text-muted-foreground whitespace-nowrap">
+                  {format(new Date(sale.saleTime), 'MMM d, yyyy h:mm a')}
+                </p>
+              )}
+            </div>
+            <div className="mt-1 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
+              {sale.buyerUserId && (
+                <span>
+                  Buyer: <span className="font-medium text-foreground">{sale.buyerUserId}</span>
+                </span>
+              )}
+              <span>
+                Sale price:{' '}
+                <span className="font-medium text-foreground">${sale.salePrice.toFixed(2)}</span>{' '}
+                ({sale.quantity} × ${sale.salePrice.toFixed(2)})
+              </span>
+              {sale.sku && (
+                <span>
+                  SKU: <span className="font-medium text-foreground">{sale.sku}</span>
+                </span>
+              )}
+              {sale.orderStatus && (
+                <span>
+                  Status: <span className="font-medium text-foreground">{sale.orderStatus}</span>
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-[11px] text-muted-foreground italic">
+              Bid &amp; offer details aren&apos;t available from eBay for completed listings, so only
+              the final sale is shown.
+            </p>
+          </li>
+        </ol>
       )
     }
     return (
@@ -564,7 +608,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                         />
                       </button>
                       {openHistoryId === sale.itemId && (
-                        <div className="mt-2">{renderHistory(sale.itemId)}</div>
+                        <div className="mt-2">{renderHistory(sale)}</div>
                       )}
                     </div>
                   </div>
@@ -645,7 +689,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                       {openHistoryId === sale.itemId && (
                         <TableRow className="hover:bg-transparent">
                           <TableCell colSpan={8} className="bg-muted/20">
-                            <div className="py-2">{renderHistory(sale.itemId)}</div>
+                            <div className="py-2">{renderHistory(sale)}</div>
                           </TableCell>
                         </TableRow>
                       )}
