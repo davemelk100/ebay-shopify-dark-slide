@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import {
   Loader2,
   PlayCircle,
@@ -105,6 +106,15 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
   const [result, setResult] = useState<SimulationResult | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  // Counter offer test: simulate a specific counter amount (and optional buyer
+  // comment, mirroring the live Active Bids counter flow) against the same card
+  // and selected rules to confirm it would satisfy them.
+  const [counterAmount, setCounterAmount] = useState('')
+  const [counterComment, setCounterComment] = useState('')
+  const [counterResult, setCounterResult] = useState<SimulationResult | null>(null)
+  const [counterLoading, setCounterLoading] = useState(false)
+  const [counterError, setCounterError] = useState<string | null>(null)
+
   // When the dialog opens, default to testing all currently active rules and
   // clear any prior result so the user starts from a clean state.
   useEffect(() => {
@@ -112,12 +122,21 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
       setSelectedRuleIds(activeRules.map((r) => r.id))
       setResult(null)
       setError(null)
+      resetCounterTest()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
+  const resetCounterTest = () => {
+    setCounterAmount('')
+    setCounterComment('')
+    setCounterResult(null)
+    setCounterError(null)
+  }
+
   const toggleRule = (id: number) => {
     setResult(null)
+    resetCounterTest()
     setSelectedRuleIds((prev) =>
       prev.includes(id) ? prev.filter((r) => r !== id) : [...prev, id]
     )
@@ -128,6 +147,7 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
 
   const toggleAll = () => {
     setResult(null)
+    resetCounterTest()
     setSelectedRuleIds(allSelected ? [] : activeRules.map((r) => r.id))
   }
 
@@ -136,6 +156,7 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
     setOfferPrice(Math.round(card.ebayPrice * 0.9 * 100) / 100)
     setResult(null)
     setError(null)
+    resetCounterTest()
   }
 
   const handleTest = async () => {
@@ -146,6 +167,7 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
     setLoading(true)
     setError(null)
     setResult(null)
+    resetCounterTest()
 
     const response = await simulateOffer(
       offerPrice,
@@ -157,11 +179,47 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
 
     if (response.success && response.result) {
       setResult(response.result)
+      // Pre-fill the counter test with the recommended minimum counter so the
+      // user can immediately verify (or tweak) it.
+      if (response.result.decision === 'counter' && response.result.counterPrice) {
+        setCounterAmount(response.result.counterPrice.toFixed(2))
+      }
     } else {
       setError(response.error || 'Failed to run the rule test')
     }
 
     setLoading(false)
+  }
+
+  const handleTestCounter = async () => {
+    const amount = parseFloat(counterAmount)
+    if (!counterAmount || isNaN(amount) || amount <= 0) {
+      setCounterError('Enter a valid counter offer amount.')
+      return
+    }
+    if (selectedRuleIds.length === 0) {
+      setCounterError('Select at least one rule to test.')
+      return
+    }
+    setCounterLoading(true)
+    setCounterError(null)
+    setCounterResult(null)
+
+    const response = await simulateOffer(
+      amount,
+      selectedCard.ebayPrice,
+      selectedCard.shopifyCost,
+      selectedCard.shopifyPrice,
+      selectedRuleIds
+    )
+
+    if (response.success && response.result) {
+      setCounterResult(response.result)
+    } else {
+      setCounterError(response.error || 'Failed to test the counter offer')
+    }
+
+    setCounterLoading(false)
   }
 
   const decisionConfig = result
@@ -475,6 +533,133 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
                   No active rules to evaluate. Add and activate a rule first.
                 </p>
               )}
+
+              {/* Counter offer test */}
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+                <div className="flex items-center gap-2 mb-1">
+                  <MessageSquare className="h-4 w-4 text-amber-600" />
+                  <p className="text-sm font-medium text-foreground">Test a Counter Offer</p>
+                </div>
+                <p className="text-xs text-muted-foreground mb-3">
+                  Simulate countering at a specific price to confirm it satisfies the
+                  selected rules before sending it to a buyer.
+                </p>
+
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="rules-test-counter" className="text-xs">
+                      Counter Amount
+                    </Label>
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                          $
+                        </span>
+                        <Input
+                          id="rules-test-counter"
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          value={counterAmount}
+                          onChange={(e) => setCounterAmount(e.target.value)}
+                          className="pl-7"
+                        />
+                      </div>
+                      <Button
+                        variant="outline"
+                        onClick={handleTestCounter}
+                        disabled={counterLoading}
+                      >
+                        {counterLoading ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          'Test Counter'
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="rules-test-counter-comment" className="text-xs">
+                      Comment to Buyer{' '}
+                      <span className="text-muted-foreground font-normal">(optional)</span>
+                    </Label>
+                    <Textarea
+                      id="rules-test-counter-comment"
+                      rows={2}
+                      maxLength={250}
+                      placeholder="Add a short message that would accompany this counter..."
+                      value={counterComment}
+                      onChange={(e) => setCounterComment(e.target.value)}
+                      className="resize-none text-sm"
+                    />
+                  </div>
+
+                  {counterError && (
+                    <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-2.5 text-xs text-red-600">
+                      {counterError}
+                    </div>
+                  )}
+
+                  {counterResult && (
+                    <div className="rounded-lg border bg-background p-3 space-y-2">
+                      {(() => {
+                        const cfg =
+                          DECISION_CONFIG[counterResult.decision] || DECISION_CONFIG.no_match
+                        const allPass =
+                          counterResult.evaluations.length > 0 &&
+                          counterResult.evaluations.every((e) => e.matched)
+                        return (
+                          <>
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium ${cfg.color}`}
+                              >
+                                {cfg.icon}
+                                {cfg.label}
+                              </span>
+                              <span
+                                className={`text-xs font-medium ${
+                                  allPass ? 'text-emerald-600' : 'text-red-600'
+                                }`}
+                              >
+                                {allPass
+                                  ? 'Satisfies all selected rules'
+                                  : `${counterResult.evaluations.filter((e) => e.matched).length}/${counterResult.evaluations.length} rules pass`}
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                              <span className="text-muted-foreground">Counter:</span>
+                              <span className="text-right">
+                                ${counterResult.feeBreakdown.grossPrice.toFixed(2)}
+                              </span>
+                              <span className="text-muted-foreground">Est. Net:</span>
+                              <span className="text-right font-medium">
+                                ${counterResult.feeBreakdown.estimatedNet.toFixed(2)}
+                              </span>
+                              {counterResult.marginInfo && (
+                                <>
+                                  <span className="text-muted-foreground">Margin:</span>
+                                  <span
+                                    className={`text-right font-medium ${
+                                      counterResult.marginInfo.marginPercent >= 0
+                                        ? 'text-emerald-600'
+                                        : 'text-red-600'
+                                    }`}
+                                  >
+                                    {counterResult.marginInfo.marginPercent.toFixed(1)}%
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </>
+                        )
+                      })()}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           )}
         </div>
