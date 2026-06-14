@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, Fragment } from 'react'
 import { getEbaySales, type EbaySale } from '@/app/actions/ebay'
+import { getAuditLogsForItems, type AuditLog } from '@/app/actions/rules'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { User, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock, LayoutGrid, Table2 } from 'lucide-react'
+import { User, Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock, LayoutGrid, Table2, History, ChevronDown, Loader2 } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { format } from 'date-fns'
@@ -29,6 +30,153 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
   const [viewMode, setViewMode] = useState<'card' | 'table'>('card')
   const previousSaleIds = useRef<Set<string>>(new Set())
   const isFirstLoad = useRef(true)
+
+  // Bid & offer history (eBay-style timeline) per sold item, lazily loaded from
+  // the audit log when a sale row is expanded. Keyed by the sale's itemId.
+  const [openHistoryId, setOpenHistoryId] = useState<string | null>(null)
+  const [historyByItem, setHistoryByItem] = useState<Map<string, AuditLog[]>>(new Map())
+  const [historyLoadingId, setHistoryLoadingId] = useState<string | null>(null)
+  const [historyErrorId, setHistoryErrorId] = useState<string | null>(null)
+
+  // Toggle the bid/offer history thread for a sold item. Lazily loads audit-log
+  // entries for the item the first time it's opened.
+  const toggleHistory = async (itemId: string) => {
+    if (openHistoryId === itemId) {
+      setOpenHistoryId(null)
+      return
+    }
+    setOpenHistoryId(itemId)
+    setHistoryErrorId(null)
+    if (historyByItem.has(itemId)) return
+
+    setHistoryLoadingId(itemId)
+    try {
+      const res = await getAuditLogsForItems([itemId])
+      if (res.success && res.logs) {
+        setHistoryByItem(prev => new Map(prev).set(itemId, res.logs!))
+      } else {
+        setHistoryErrorId(itemId)
+      }
+    } catch {
+      setHistoryErrorId(itemId)
+    } finally {
+      setHistoryLoadingId(null)
+    }
+  }
+
+  // eBay-style label describing each event in the thread (seller's perspective).
+  const describeHistoryEntry = (entry: AuditLog): string => {
+    const dry = entry.isDryRun ? ' (dry run)' : ''
+    if (entry.apiError) return `Action failed${dry}`
+    switch (entry.decision) {
+      case 'accept':
+        return `You accepted the offer${dry}`
+      case 'decline':
+        return `You declined the offer${dry}`
+      case 'counter':
+        return `You responded with a counteroffer${dry}`
+      case 'no_match':
+        return `Evaluated — no matching rule${dry}`
+      default:
+        return `${entry.decision.charAt(0).toUpperCase() + entry.decision.slice(1)}${dry}`
+    }
+  }
+
+  // Renders the lazily-loaded bid/offer history timeline for a sold item.
+  const renderHistory = (itemId: string) => {
+    if (historyLoadingId === itemId) {
+      return (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground py-2">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          Loading history...
+        </div>
+      )
+    }
+    if (historyErrorId === itemId) {
+      return <p className="text-xs text-red-600 py-2">Couldn&apos;t load bid history.</p>
+    }
+    const entries = historyByItem.get(itemId) ?? []
+    if (entries.length === 0) {
+      return (
+        <p className="text-xs text-muted-foreground py-2">
+          No recorded bids or offers were handled by this app for this item.
+        </p>
+      )
+    }
+    return (
+      <ol className="relative border-l border-muted-foreground/20 pl-4 space-y-3">
+        {entries.map((entry) => {
+          const counter =
+            entry.counterPrice != null
+              ? Number(entry.counterPrice)
+              : entry.counterGross != null
+              ? Number(entry.counterGross)
+              : null
+          const failed = !!entry.apiError
+          return (
+            <li key={entry.id} className="relative">
+              <span
+                className={`absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-background ${
+                  failed
+                    ? 'bg-red-500'
+                    : entry.decision === 'accept'
+                    ? 'bg-green-500'
+                    : entry.decision === 'decline'
+                    ? 'bg-red-500'
+                    : entry.decision === 'counter'
+                    ? 'bg-blue-500'
+                    : 'bg-muted-foreground/40'
+                }`}
+                aria-hidden="true"
+              />
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-xs font-medium text-foreground">{describeHistoryEntry(entry)}</p>
+                {entry.createdAt && (
+                  <p className="text-[11px] text-muted-foreground whitespace-nowrap">
+                    {format(new Date(entry.createdAt), 'MMM d, yyyy h:mm a')}
+                  </p>
+                )}
+              </div>
+              <div className="mt-1 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
+                {entry.buyerHandle && (
+                  <span>
+                    Buyer: <span className="font-medium text-foreground">{entry.buyerHandle}</span>
+                  </span>
+                )}
+                <span>
+                  Buyer offer:{' '}
+                  <span className="font-medium text-foreground">
+                    ${Number(entry.offerGross).toFixed(2)}
+                  </span>{' '}
+                  ({entry.quantity} × ${Number(entry.offerGross).toFixed(2)})
+                </span>
+                {counter != null && (
+                  <span>
+                    Counter price:{' '}
+                    <span className="font-medium text-foreground">${counter.toFixed(2)}</span>
+                  </span>
+                )}
+                {entry.ruleName && (
+                  <span>
+                    Rule: <span className="font-medium text-foreground">{entry.ruleName}</span>
+                  </span>
+                )}
+                {entry.estimatedNet != null && (
+                  <span>
+                    Est. net:{' '}
+                    <span className="font-medium text-foreground">
+                      ${Number(entry.estimatedNet).toFixed(2)}
+                    </span>
+                  </span>
+                )}
+              </div>
+              {failed && <p className="mt-0.5 text-[11px] text-red-600">Failed: {entry.apiError}</p>}
+            </li>
+          )
+        })}
+      </ol>
+    )
+  }
 
   const fetchSales = useCallback(async () => {
     try {
@@ -398,6 +546,27 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                         </span>
                       )}
                     </div>
+
+                    {/* Bid & offer history */}
+                    <div className="mt-3 pt-3 border-t">
+                      <button
+                        type="button"
+                        onClick={() => toggleHistory(sale.itemId)}
+                        className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                        aria-expanded={openHistoryId === sale.itemId}
+                      >
+                        <History className="h-3.5 w-3.5" />
+                        Bid &amp; offer history
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 transition-transform ${
+                            openHistoryId === sale.itemId ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                      {openHistoryId === sale.itemId && (
+                        <div className="mt-2">{renderHistory(sale.itemId)}</div>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -416,12 +585,13 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                       <TableHead className="text-center">Qty</TableHead>
                       <TableHead>Buyer</TableHead>
                       <TableHead>Sale Time</TableHead>
+                      <TableHead className="w-[120px] text-right">History</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {paginatedSales.map((sale) => (
+                      <Fragment key={sale.transactionId}>
                       <TableRow 
-                        key={sale.transactionId}
                         className={newSaleIds.has(sale.transactionId) ? 'bg-green-50' : ''}
                       >
                         <TableCell>
@@ -455,7 +625,31 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                         <TableCell className="text-xs text-muted-foreground">
                           {sale.saleTime ? format(new Date(sale.saleTime), 'MMM d, yyyy') : '-'}
                         </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => toggleHistory(sale.itemId)}
+                            aria-expanded={openHistoryId === sale.itemId}
+                          >
+                            <History className="h-3.5 w-3.5 mr-1" />
+                            <ChevronDown
+                              className={`h-3.5 w-3.5 transition-transform ${
+                                openHistoryId === sale.itemId ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </Button>
+                        </TableCell>
                       </TableRow>
+                      {openHistoryId === sale.itemId && (
+                        <TableRow className="hover:bg-transparent">
+                          <TableCell colSpan={8} className="bg-muted/20">
+                            <div className="py-2">{renderHistory(sale.itemId)}</div>
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      </Fragment>
                     ))}
                   </TableBody>
                 </Table>
