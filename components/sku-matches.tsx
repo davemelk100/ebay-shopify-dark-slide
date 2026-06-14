@@ -322,11 +322,12 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     action: 'Accept' | 'Decline' | 'Counter',
     counterPrice?: number,
     ruleContext?: { ruleName: string | null; decision: string },
-    sellerMessage?: string
+    sellerMessage?: string,
+    counterQuantity?: number
   ) => {
     setActionInProgress(offerId)
     try {
-      const result = await respondToOffer(offerId, itemId, action, counterPrice, sellerMessage)
+      const result = await respondToOffer(offerId, itemId, action, counterPrice, sellerMessage, counterQuantity)
       // Record the outcome (and which rule drove it, if any) so the user can see
       // what was applied and whether it succeeded.
       setActionResults(prev => new Map(prev).set(offerId, {
@@ -379,7 +380,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       return
     }
     const message = counterMessages.get(offer.offerId)
-    await handleOfferAction(offer.itemId, offer.offerId, 'Counter', price, undefined, message)
+    await handleOfferAction(offer.itemId, offer.offerId, 'Counter', price, undefined, message, offer.quantity)
     // Collapse the panel after submitting.
     setOpenCounterId(null)
   }
@@ -440,7 +441,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     } else if (evaluation.decision === 'decline') {
       await handleOfferAction(offer.itemId, offer.offerId, 'Decline', undefined, ruleContext)
     } else if (evaluation.decision === 'counter' && evaluation.counterPrice) {
-      await handleOfferAction(offer.itemId, offer.offerId, 'Counter', evaluation.counterPrice, ruleContext)
+      await handleOfferAction(offer.itemId, offer.offerId, 'Counter', evaluation.counterPrice, ruleContext, undefined, offer.quantity)
     }
   }
 

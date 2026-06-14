@@ -1084,7 +1084,8 @@ export async function respondToOffer(
   itemId: string,
   action: 'Accept' | 'Decline' | 'Counter',
   counterPrice?: number,
-  sellerMessage?: string
+  sellerMessage?: string,
+  counterQuantity?: number
 ): Promise<{ success: boolean; error?: string }> {
   await getUserId()
   
@@ -1118,6 +1119,12 @@ export async function respondToOffer(
       ? `<SellerResponse>${escapeXml(trimmedMessage)}</SellerResponse>`
       : ''
 
+  // eBay requires CounterOfferQuantity on a counter. Default to 1 if not given.
+  const counterQuantityXml =
+    action === 'Counter'
+      ? `<CounterOfferQuantity>${Math.max(1, Math.floor(counterQuantity || 1))}</CounterOfferQuantity>`
+      : ''
+
   const requestBody = useOAuth
     ? `<?xml version="1.0" encoding="utf-8"?>
 <RespondToBestOfferRequest xmlns="urn:ebay:apis:eBLBaseComponents">
@@ -1125,6 +1132,7 @@ export async function respondToOffer(
   <BestOfferID>${bestOfferId}</BestOfferID>
   <Action>${actionValue}</Action>
   ${counterPrice ? `<CounterOfferPrice currencyID="USD">${counterPrice.toFixed(2)}</CounterOfferPrice>` : ''}
+  ${counterQuantityXml}
   ${sellerResponseXml}
 </RespondToBestOfferRequest>`
     : `<?xml version="1.0" encoding="utf-8"?>
@@ -1136,6 +1144,7 @@ export async function respondToOffer(
   <BestOfferID>${bestOfferId}</BestOfferID>
   <Action>${actionValue}</Action>
   ${counterPrice ? `<CounterOfferPrice currencyID="USD">${counterPrice.toFixed(2)}</CounterOfferPrice>` : ''}
+  ${counterQuantityXml}
   ${sellerResponseXml}
 </RespondToBestOfferRequest>`
 
