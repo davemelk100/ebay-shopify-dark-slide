@@ -389,6 +389,7 @@ export async function simulateOffer(
       matched: boolean
       description: string
     }[]
+    recommendOffEbay?: boolean
   }
   error?: string
 }> {
@@ -441,6 +442,7 @@ export async function simulateOffer(
         marginInfo: evaluation.marginInfo,
         noMatchReasons: evaluation.noMatchReasons,
         evaluations: evaluation.evaluations,
+        recommendOffEbay: evaluation.recommendOffEbay,
       },
     }
   } catch (error) {
