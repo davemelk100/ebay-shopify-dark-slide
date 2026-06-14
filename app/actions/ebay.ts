@@ -3,7 +3,7 @@
 import { auth } from '@/lib/auth'
 import { headers } from 'next/headers'
 import { db } from '@/lib/db'
-import { sales as salesTable } from '@/lib/db/schema'
+import { sales as salesTable, auditLog } from '@/lib/db/schema'
 import { desc, eq, sql } from 'drizzle-orm'
 import {
   extractTagValue,
@@ -1152,9 +1152,18 @@ export async function respondToOffer(
   action: 'Accept' | 'Decline' | 'Counter',
   counterPrice?: number,
   sellerMessage?: string,
-  counterQuantity?: number
+  counterQuantity?: number,
+  // Optional context about the buyer's original offer. When provided, the manual
+  // action is recorded to the audit log on success so it appears in the bid &
+  // offer history thread (Active Bids and Past Sales) alongside automated ones.
+  offerContext?: {
+    offerGross: number
+    binGross?: number
+    buyerHandle?: string
+    quantity?: number
+  }
 ): Promise<{ success: boolean; error?: string }> {
-  await getUserId()
+  const userId = await getUserId()
   
   const ebayToken = process.env.EBAY_AUTH_TOKEN
   
@@ -1225,6 +1234,39 @@ export async function respondToOffer(
     const responseText = await response.text()
     
     if (responseText.includes('<Ack>Success</Ack>') || responseText.includes('<Ack>Warning</Ack>')) {
+      // Record the manual action so it shows up in the bid & offer history
+      // thread. Only logged when offerContext is supplied (the buyer's original
+      // offer amount is a required audit field). A logging failure must not fail
+      // the user's action, so it's best-effort.
+      if (offerContext) {
+        try {
+          const decision =
+            action === 'Accept' ? 'accept' : action === 'Decline' ? 'decline' : 'counter'
+          await db.insert(auditLog).values({
+            bestOfferId,
+            itemId,
+            buyerHandle: offerContext.buyerHandle || null,
+            quantity: offerContext.quantity ?? counterQuantity ?? 1,
+            offerGross: offerContext.offerGross.toFixed(2),
+            binGross: offerContext.binGross != null ? offerContext.binGross.toFixed(2) : null,
+            counterGross: counterPrice != null ? counterPrice.toFixed(2) : null,
+            counterPrice: counterPrice != null ? counterPrice.toFixed(2) : null,
+            // Manual actions aren't driven by a stored ruleset; use sentinel
+            // values for the NOT NULL config columns.
+            feeProfileSnapshot: {},
+            configVersion: 0,
+            decision,
+            correlationId: `manual-${crypto.randomUUID()}`,
+            isDryRun: false,
+            userId,
+          })
+        } catch (logErr) {
+          console.log(
+            '[v0] Failed to log manual offer action:',
+            logErr instanceof Error ? logErr.message : logErr,
+          )
+        }
+      }
       return { success: true }
     } else {
       const errorMatch = responseText.match(/<ShortMessage>([^<]+)<\/ShortMessage>/)

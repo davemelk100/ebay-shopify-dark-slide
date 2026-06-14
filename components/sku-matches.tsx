@@ -337,7 +337,25 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   ) => {
     setActionInProgress(offerId)
     try {
-      const result = await respondToOffer(offerId, itemId, action, counterPrice, sellerMessage, counterQuantity)
+      // Pass the buyer's original offer details so the action is recorded to the
+      // audit log and appears in the bid & offer history thread.
+      const sourceOffer = allOffers.find(o => o.offerId === offerId)
+      const offerContext = sourceOffer
+        ? {
+            offerGross: sourceOffer.offerPrice,
+            buyerHandle: sourceOffer.buyerUserId,
+            quantity: sourceOffer.quantity,
+          }
+        : undefined
+      const result = await respondToOffer(
+        offerId,
+        itemId,
+        action,
+        counterPrice,
+        sellerMessage,
+        counterQuantity,
+        offerContext,
+      )
       // Record the outcome (and which rule drove it, if any) so the user can see
       // what was applied and whether it succeeded.
       setActionResults(prev => new Map(prev).set(offerId, {
