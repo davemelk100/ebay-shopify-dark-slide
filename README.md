@@ -15,8 +15,9 @@ This tool connects your eBay seller account to your Shopify catalog and helps yo
 - **Active Bids dashboard** — Polls eBay for pending Best Offers and auction bids and displays only items whose eBay SKU matches a Shopify product SKU.
 - **Rule engine** — Priority-ordered rules evaluate each offer against gross price, net, margin %, or profit thresholds and recommend accept / decline / counter.
 - **Smart counters** — When an offer fails the rules, the engine solves for the **minimum counter amount** (≥ the buyer's offer, ≤ the BIN price) that would satisfy every active rule and recommends Counter at that price. If no amount can satisfy all rules, it falls back to Decline.
-- **Manual counters** — Send a counter offer directly from a bid card with a custom amount and an optional comment (message) to the buyer.
+- **Manual counters** — Send a counter offer directly from a bid card with a custom amount, the required counter quantity, and an optional comment (message) to the buyer.
 - **Rule testing** — A test dialog lets you simulate an offer against one or multiple selected rules using sample card records (no live products), with a full breakdown of which rules matched and why.
+- **Counter offer testing** — Within the Test Rules dialog, simulate a specific counter amount (with an optional buyer comment) to confirm it would satisfy the selected rules before sending it live.
 - **Rule explanations** — When no rule applies, the UI explains why each active rule was skipped or failed to match.
 - **Action results** — When an action is taken on a bid, the app shows which rule was applied and whether it succeeded.
 - **Deployment resilience** — Server-action calls detect stale bundles after a new deploy and transparently reload into the new build instead of erroring.
@@ -49,7 +50,7 @@ app/
 components/
   sku-matches.tsx              # Active Bids cards + accept/decline/counter/apply-rule
   rules-list.tsx               # Rule management + Test Rules dialog
-  rules-test-dialog.tsx        # Simulate an offer against one or more rules
+  rules-test-dialog.tsx        # Simulate an offer (or a specific counter) against one or more rules
 lib/
   auth.ts auth-client.ts       # Better Auth config + client (hardened pg pools)
   db/                          # Drizzle schema + connection
