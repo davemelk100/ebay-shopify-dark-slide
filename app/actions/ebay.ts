@@ -2,6 +2,9 @@
 
 import { auth } from '@/lib/auth'
 import { headers } from 'next/headers'
+import { db } from '@/lib/db'
+import { sales as salesTable, auditLog } from '@/lib/db/schema'
+import { desc, eq, sql } from 'drizzle-orm'
 import {
   extractTagValue,
   extractAllItems as parseAllItems,
@@ -764,7 +767,7 @@ export interface EbaySalesResponse {
 
 // Get recent sales/transactions
 export async function getEbaySales(): Promise<EbaySalesResponse> {
-  await getUserId()
+  const userId = await getUserId()
   
   const ebayToken = process.env.EBAY_AUTH_TOKEN
   
@@ -943,8 +946,72 @@ export async function getEbaySales(): Promise<EbaySalesResponse> {
     
     // Sort by sale time, newest first
     sales.sort((a, b) => new Date(b.saleTime).getTime() - new Date(a.saleTime).getTime())
-    
-    return { success: true, sales, totalCount: sales.length }
+
+    // Persist every observed sale so the full history accumulates over time
+    // (eBay only returns the trailing 30 days). Upsert by the unique eBay
+    // transaction id so re-fetching the same sale just refreshes its details.
+    if (sales.length > 0) {
+      try {
+        await db
+          .insert(salesTable)
+          .values(
+            sales.map((s) => ({
+              transactionId: s.transactionId,
+              itemId: s.itemId,
+              title: s.title,
+              sku: s.sku,
+              salePrice: s.salePrice.toFixed(2),
+              quantity: s.quantity,
+              buyerUserId: s.buyerUserId || null,
+              saleTime: s.saleTime ? new Date(s.saleTime) : null,
+              orderStatus: s.orderStatus || null,
+              pictureUrl: s.pictureUrl,
+              userId,
+            }))
+          )
+          .onConflictDoUpdate({
+            target: salesTable.transactionId,
+            set: {
+              salePrice: sql`excluded.sale_price`,
+              quantity: sql`excluded.quantity`,
+              orderStatus: sql`excluded.order_status`,
+              pictureUrl: sql`excluded.picture_url`,
+              saleTime: sql`excluded.sale_time`,
+            },
+          })
+      } catch (persistErr) {
+        // Don't fail the request if persistence hiccups — the live data is
+        // still useful. Just log it.
+        console.log('[v0] Failed to persist sales:', persistErr instanceof Error ? persistErr.message : persistErr)
+      }
+    }
+
+    // Return only the 10 most recent sales for display, sourced from the
+    // persisted store so historical sales (beyond eBay's 30-day window) are
+    // included. totalCount reflects the full tracked history.
+    const recentRows = await db
+      .select()
+      .from(salesTable)
+      .where(eq(salesTable.userId, userId))
+      .orderBy(desc(salesTable.saleTime))
+      .limit(10)
+
+    const totalCount = await db.$count(salesTable, eq(salesTable.userId, userId))
+
+    const recent: EbaySale[] = recentRows.map((r) => ({
+      transactionId: r.transactionId,
+      itemId: r.itemId,
+      title: r.title,
+      sku: r.sku,
+      salePrice: Number(r.salePrice),
+      quantity: r.quantity,
+      buyerUserId: r.buyerUserId || '',
+      saleTime: r.saleTime ? r.saleTime.toISOString() : '',
+      orderStatus: r.orderStatus || 'Completed',
+      pictureUrl: r.pictureUrl,
+    }))
+
+    return { success: true, sales: recent, totalCount }
     
   } catch (error) {
     return {
@@ -1085,9 +1152,19 @@ export async function respondToOffer(
   action: 'Accept' | 'Decline' | 'Counter',
   counterPrice?: number,
   sellerMessage?: string,
-  counterQuantity?: number
+  counterQuantity?: number,
+  // Optional context about the buyer's original offer. When provided, the manual
+  // action is recorded to the audit log on success so it appears in the bid &
+  // offer history thread (Active Bids and Past Sales) alongside automated ones.
+  offerContext?: {
+    offerGross: number
+    binGross?: number
+    buyerHandle?: string
+    quantity?: number
+    buyerMessage?: string
+  }
 ): Promise<{ success: boolean; error?: string }> {
-  await getUserId()
+  const userId = await getUserId()
   
   const ebayToken = process.env.EBAY_AUTH_TOKEN
   
@@ -1158,6 +1235,43 @@ export async function respondToOffer(
     const responseText = await response.text()
     
     if (responseText.includes('<Ack>Success</Ack>') || responseText.includes('<Ack>Warning</Ack>')) {
+      // Record the manual action so it shows up in the bid & offer history
+      // thread. Only logged when offerContext is supplied (the buyer's original
+      // offer amount is a required audit field). A logging failure must not fail
+      // the user's action, so it's best-effort.
+      if (offerContext) {
+        try {
+          const decision =
+            action === 'Accept' ? 'accept' : action === 'Decline' ? 'decline' : 'counter'
+          await db.insert(auditLog).values({
+            bestOfferId,
+            itemId,
+            buyerHandle: offerContext.buyerHandle || null,
+            quantity: offerContext.quantity ?? counterQuantity ?? 1,
+            offerGross: offerContext.offerGross.toFixed(2),
+            binGross: offerContext.binGross != null ? offerContext.binGross.toFixed(2) : null,
+            counterGross: counterPrice != null ? counterPrice.toFixed(2) : null,
+            counterPrice: counterPrice != null ? counterPrice.toFixed(2) : null,
+            // Persist the buyer's message on the offer and the seller's reply
+            // (only meaningful on a counter).
+            buyerMessage: offerContext.buyerMessage || null,
+            sellerMessage: action === 'Counter' ? trimmedMessage || null : null,
+            // Manual actions aren't driven by a stored ruleset; use sentinel
+            // values for the NOT NULL config columns.
+            feeProfileSnapshot: {},
+            configVersion: 0,
+            decision,
+            correlationId: `manual-${crypto.randomUUID()}`,
+            isDryRun: false,
+            userId,
+          })
+        } catch (logErr) {
+          console.log(
+            '[v0] Failed to log manual offer action:',
+            logErr instanceof Error ? logErr.message : logErr,
+          )
+        }
+      }
       return { success: true }
     } else {
       const errorMatch = responseText.match(/<ShortMessage>([^<]+)<\/ShortMessage>/)

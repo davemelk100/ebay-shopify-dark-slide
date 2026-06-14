@@ -111,10 +111,38 @@ export const auditLog = pgTable("audit_log", {
   configVersion: integer("config_version").notNull(),
   decision: text("decision").notNull(),
   counterPrice: numeric("counter_price", { precision: 12, scale: 2 }),
+  // Free-text messages exchanged on the offer: the buyer's message attached to
+  // their offer, and the seller's reply sent with a counter.
+  buyerMessage: text("buyer_message"),
+  sellerMessage: text("seller_message"),
+  // eBay's web-layer offer-conversation id (threadId). Not exposed by the
+  // Trading API today, so this is captured opportunistically when present and
+  // left null otherwise. Useful as a stable per-negotiation key / deep link.
+  threadId: text("thread_id"),
   apiResponse: jsonb("api_response"),
   apiError: text("api_error"),
   correlationId: text("correlation_id"),
   isDryRun: boolean("is_dry_run").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  userId: text("userId").notNull(),
+})
+
+// Persisted eBay sales. eBay's API only returns the trailing 30 days, so we
+// upsert every sale we observe here (keyed by the unique eBay transaction id)
+// to build up a complete history over time, even though the UI shows only the
+// 10 most recent.
+export const sales = pgTable("sales", {
+  id: serial("id").primaryKey(),
+  transactionId: text("transaction_id").notNull().unique(),
+  itemId: text("item_id").notNull(),
+  title: text("title").notNull(),
+  sku: text("sku"),
+  salePrice: numeric("sale_price", { precision: 12, scale: 2 }).notNull(),
+  quantity: integer("quantity").notNull().default(1),
+  buyerUserId: text("buyer_user_id"),
+  saleTime: timestamp("sale_time", { withTimezone: true }),
+  orderStatus: text("order_status"),
+  pictureUrl: text("picture_url"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   userId: text("userId").notNull(),
 })
@@ -148,4 +176,6 @@ export type FeeProfile = typeof feeProfiles.$inferSelect
 export type NewFeeProfile = typeof feeProfiles.$inferInsert
 export type AuditLogEntry = typeof auditLog.$inferSelect
 export type NewAuditLogEntry = typeof auditLog.$inferInsert
+export type Sale = typeof sales.$inferSelect
+export type NewSale = typeof sales.$inferInsert
 export type RulesetVersion = typeof rulesetVersions.$inferSelect
