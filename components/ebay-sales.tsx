@@ -15,6 +15,9 @@ interface EbaySalesProps {
 
 export function EbaySales({ onStatsChange }: EbaySalesProps) {
   const [sales, setSales] = useState<EbaySale[]>([])
+  // Full count of sales tracked in the database (the UI only shows the 10 most
+  // recent, but every observed sale is persisted going forward).
+  const [totalTracked, setTotalTracked] = useState(0)
   const [loading, setLoading] = useState(true)
   const [hasFetched, setHasFetched] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -66,6 +69,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
         }
         
         setSales(result.sales)
+        setTotalTracked(result.totalCount)
         setLastUpdated(new Date())
       } else {
         setError(result.error || 'Failed to fetch sales')
@@ -135,10 +139,10 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
   // Calculate total sales value
   const totalSalesValue = sales.reduce((sum, sale) => sum + (sale.salePrice * sale.quantity), 0)
 
-  // Report stats to parent
+  // Report stats to parent (badge shows total tracked sales).
   useEffect(() => {
-    onStatsChange?.(sales.length, totalSalesValue)
-  }, [sales.length, totalSalesValue, onStatsChange])
+    onStatsChange?.(totalTracked, totalSalesValue)
+  }, [totalTracked, totalSalesValue, onStatsChange])
 
   if (!hasFetched) {
     return null
@@ -152,6 +156,12 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
             <Bell className="h-3 w-3" />
             {newSaleIds.size} New!
           </Badge>
+        )}
+        {sales.length > 0 && (
+          <span className="text-sm text-muted-foreground">
+            Showing {sales.length} most recent
+            {totalTracked > sales.length && ` of ${totalTracked.toLocaleString()} tracked`}
+          </span>
         )}
         {sales.length === 0 && (
           <span className="text-sm text-muted-foreground">No recent sales</span>

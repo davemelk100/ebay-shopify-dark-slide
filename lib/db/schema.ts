@@ -119,6 +119,26 @@ export const auditLog = pgTable("audit_log", {
   userId: text("userId").notNull(),
 })
 
+// Persisted eBay sales. eBay's API only returns the trailing 30 days, so we
+// upsert every sale we observe here (keyed by the unique eBay transaction id)
+// to build up a complete history over time, even though the UI shows only the
+// 10 most recent.
+export const sales = pgTable("sales", {
+  id: serial("id").primaryKey(),
+  transactionId: text("transaction_id").notNull().unique(),
+  itemId: text("item_id").notNull(),
+  title: text("title").notNull(),
+  sku: text("sku"),
+  salePrice: numeric("sale_price", { precision: 12, scale: 2 }).notNull(),
+  quantity: integer("quantity").notNull().default(1),
+  buyerUserId: text("buyer_user_id"),
+  saleTime: timestamp("sale_time", { withTimezone: true }),
+  orderStatus: text("order_status"),
+  pictureUrl: text("picture_url"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  userId: text("userId").notNull(),
+})
+
 export const rulesetVersions = pgTable("ruleset_versions", {
   id: serial("id").primaryKey(),
   version: integer("version").notNull(),
@@ -148,4 +168,6 @@ export type FeeProfile = typeof feeProfiles.$inferSelect
 export type NewFeeProfile = typeof feeProfiles.$inferInsert
 export type AuditLogEntry = typeof auditLog.$inferSelect
 export type NewAuditLogEntry = typeof auditLog.$inferInsert
+export type Sale = typeof sales.$inferSelect
+export type NewSale = typeof sales.$inferInsert
 export type RulesetVersion = typeof rulesetVersions.$inferSelect
