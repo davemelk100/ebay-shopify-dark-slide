@@ -58,9 +58,6 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
   // (from the app's own audit log); "ebay-sales" = real recent sales pulled
   // live from eBay.
   const [view, setView] = useState<'all' | 'sales' | 'ebay-sales'>('all')
-  // Count of recent eBay sales, reported up from the EbaySales component for the
-  // toggle badge.
-  const [ebaySalesCount, setEbaySalesCount] = useState(0)
   // Which sold bid thread (by bestOfferId) is expanded to show its timeline.
   const [openThreadId, setOpenThreadId] = useState<string | null>(null)
 
@@ -209,16 +206,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
               }`}
             >
               <ShoppingBag className="h-3.5 w-3.5" />
-              eBay Sales
-              {ebaySalesCount > 0 && (
-                <span
-                  className={`ml-0.5 rounded-full px-1.5 text-[10px] leading-4 ${
-                    view === 'ebay-sales' ? 'bg-primary-foreground/20' : 'bg-muted'
-                  }`}
-                >
-                  {ebaySalesCount}
-                </span>
-              )}
+              Past Sales
             </button>
           </div>
           <Button variant="outline" size="icon" onClick={handleRefresh} disabled={loading} aria-label="Refresh">
@@ -627,7 +615,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
             view is active so its count badge and new-sale notifications keep
             working in the background. */}
         <div className={view === 'ebay-sales' ? '' : 'hidden'}>
-          <EbaySales onStatsChange={(count) => setEbaySalesCount(count)} />
+          <EbaySales />
         </div>
       </CardContent>
     </Card>
