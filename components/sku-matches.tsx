@@ -94,6 +94,10 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   // message to the buyer for each offer.
   const [openCounterId, setOpenCounterId] = useState<string | null>(null)
   const [counterMessages, setCounterMessages] = useState<Map<string, string>>(new Map())
+  // When set, the counter panel for this offer shows a confirmation summary
+  // instead of the edit form. Counters can't be undone once sent, so we require
+  // an explicit confirm step.
+  const [confirmingCounterId, setConfirmingCounterId] = useState<string | null>(null)
   const [evaluatingOfferId, setEvaluatingOfferId] = useState<string | null>(null)
   const [ruleEvaluations, setRuleEvaluations] = useState<Map<string, RuleEvaluation>>(new Map())
   // Outcome of the last action taken on each offer, keyed by offerId. Kept after
@@ -371,8 +375,22 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     }
   }
 
-  // Submit a manual counter offer (price + optional message) entered by the user.
-  const handleManualCounter = async (offer: EbayOffer) => {
+  // Step 1: validate the entered counter and show the confirmation summary.
+  // Counter offers are binding and cannot be retracted once sent, so we require
+  // an explicit confirm step before submitting to eBay.
+  const handleReviewCounter = (offer: EbayOffer) => {
+    const raw = counterPrices.get(offer.offerId)
+    const price = parseFloat(raw ?? '')
+    if (!raw || isNaN(price) || price <= 0) {
+      setError('Enter a valid counter offer amount.')
+      return
+    }
+    setError(null)
+    setConfirmingCounterId(offer.offerId)
+  }
+
+  // Step 2: actually submit the counter offer after the user confirms.
+  const handleConfirmCounter = async (offer: EbayOffer) => {
     const raw = counterPrices.get(offer.offerId)
     const price = parseFloat(raw ?? '')
     if (!raw || isNaN(price) || price <= 0) {
@@ -381,7 +399,8 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     }
     const message = counterMessages.get(offer.offerId)
     await handleOfferAction(offer.itemId, offer.offerId, 'Counter', price, undefined, message, offer.quantity)
-    // Collapse the panel after submitting.
+    // Collapse the panel and clear the confirmation after submitting.
+    setConfirmingCounterId(null)
     setOpenCounterId(null)
   }
 
@@ -637,9 +656,10 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           size="sm"
                           variant="outline"
                           className="w-full sm:w-auto sm:min-w-[110px] sm:px-6 text-xs border-blue-300 text-blue-700 hover:bg-blue-100 dark:border-blue-700 dark:text-blue-300 dark:hover:bg-blue-900/40"
-                          onClick={() =>
+                          onClick={() => {
+                            setConfirmingCounterId(null)
                             setOpenCounterId(prev => (prev === offer.offerId ? null : offer.offerId))
-                          }
+                          }}
                           disabled={actionInProgress === offer.offerId}
                           aria-expanded={openCounterId === offer.offerId}
                         >
@@ -667,76 +687,130 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                     {openCounterId === offer.offerId &&
                       (offer.offerStatus === 'Pending' || offer.offerStatus === 'Active' || !offer.offerStatus) && (
                       <div className="mt-3 p-3 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800">
-                        <p className="text-xs font-medium text-foreground mb-2">Send a counter offer to the buyer</p>
-                        <div className="flex flex-col gap-3">
-                          <div className="flex flex-col gap-1">
-                            <label
-                              htmlFor={`counter-amount-${offer.offerId}`}
-                              className="text-xs font-medium text-muted-foreground"
-                            >
-                              Counter amount (USD)
-                            </label>
-                            <div className="relative">
-                              <DollarSign className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                              <Input
-                                id={`counter-amount-${offer.offerId}`}
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                inputMode="decimal"
-                                placeholder={offer.offerPrice.toFixed(2)}
-                                className="pl-7 h-9 text-sm"
-                                value={counterPrices.get(offer.offerId) ?? ''}
-                                onChange={e =>
-                                  setCounterPrices(prev => new Map(prev).set(offer.offerId, e.target.value))
-                                }
-                              />
+                        {confirmingCounterId === offer.offerId ? (
+                          // Confirmation summary — counters can't be undone once sent.
+                          <div className="flex flex-col gap-3">
+                            <div className="flex items-start gap-2">
+                              <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-500 mt-0.5 shrink-0" />
+                              <p className="text-xs font-medium text-foreground">
+                                Confirm this counter offer. Once sent, it&apos;s binding and can&apos;t be undone.
+                              </p>
+                            </div>
+                            <dl className="rounded-md bg-background/60 border border-blue-200 dark:border-blue-800 p-2.5 text-xs">
+                              <div className="flex items-center justify-between py-0.5">
+                                <dt className="text-muted-foreground">Counter amount</dt>
+                                <dd className="font-semibold text-foreground">
+                                  ${parseFloat(counterPrices.get(offer.offerId) || '0').toFixed(2)}
+                                </dd>
+                              </div>
+                              <div className="flex items-center justify-between py-0.5">
+                                <dt className="text-muted-foreground">Quantity</dt>
+                                <dd className="font-medium text-foreground">{offer.quantity}</dd>
+                              </div>
+                              <div className="flex items-start justify-between py-0.5 gap-3">
+                                <dt className="text-muted-foreground shrink-0">Comment</dt>
+                                <dd className="text-foreground text-right break-words">
+                                  {counterMessages.get(offer.offerId)?.trim() || (
+                                    <span className="text-muted-foreground italic">None</span>
+                                  )}
+                                </dd>
+                              </div>
+                            </dl>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                size="sm"
+                                className="bg-blue-600 hover:bg-blue-700 text-white text-xs"
+                                onClick={() => handleConfirmCounter(offer)}
+                                disabled={actionInProgress === offer.offerId}
+                              >
+                                {actionInProgress === offer.offerId ? (
+                                  <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                                ) : (
+                                  <Send className="h-3 w-3 mr-1" />
+                                )}
+                                Confirm &amp; Send
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="text-xs text-muted-foreground hover:text-foreground"
+                                onClick={() => setConfirmingCounterId(null)}
+                                disabled={actionInProgress === offer.offerId}
+                              >
+                                Back
+                              </Button>
                             </div>
                           </div>
-                          <div className="flex flex-col gap-1">
-                            <label
-                              htmlFor={`counter-message-${offer.offerId}`}
-                              className="text-xs font-medium text-muted-foreground"
-                            >
-                              Comment to buyer (optional)
-                            </label>
-                            <Textarea
-                              id={`counter-message-${offer.offerId}`}
-                              rows={2}
-                              maxLength={250}
-                              placeholder="Add a short message to the buyer..."
-                              className="text-sm resize-none"
-                              value={counterMessages.get(offer.offerId) ?? ''}
-                              onChange={e =>
-                                setCounterMessages(prev => new Map(prev).set(offer.offerId, e.target.value))
-                              }
-                            />
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <Button
-                              size="sm"
-                              className="bg-blue-600 hover:bg-blue-700 text-white text-xs"
-                              onClick={() => handleManualCounter(offer)}
-                              disabled={actionInProgress === offer.offerId}
-                            >
-                              {actionInProgress === offer.offerId ? (
-                                <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                              ) : (
-                                <Send className="h-3 w-3 mr-1" />
-                              )}
-                              Send Counter
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="text-xs text-muted-foreground hover:text-foreground"
-                              onClick={() => setOpenCounterId(null)}
-                              disabled={actionInProgress === offer.offerId}
-                            >
-                              Cancel
-                            </Button>
-                          </div>
-                        </div>
+                        ) : (
+                          <>
+                            <p className="text-xs font-medium text-foreground mb-2">Send a counter offer to the buyer</p>
+                            <div className="flex flex-col gap-3">
+                              <div className="flex flex-col gap-1">
+                                <label
+                                  htmlFor={`counter-amount-${offer.offerId}`}
+                                  className="text-xs font-medium text-muted-foreground"
+                                >
+                                  Counter amount (USD)
+                                </label>
+                                <div className="relative">
+                                  <DollarSign className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                                  <Input
+                                    id={`counter-amount-${offer.offerId}`}
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    inputMode="decimal"
+                                    placeholder={offer.offerPrice.toFixed(2)}
+                                    className="pl-7 h-9 text-sm"
+                                    value={counterPrices.get(offer.offerId) ?? ''}
+                                    onChange={e =>
+                                      setCounterPrices(prev => new Map(prev).set(offer.offerId, e.target.value))
+                                    }
+                                  />
+                                </div>
+                              </div>
+                              <div className="flex flex-col gap-1">
+                                <label
+                                  htmlFor={`counter-message-${offer.offerId}`}
+                                  className="text-xs font-medium text-muted-foreground"
+                                >
+                                  Comment to buyer (optional)
+                                </label>
+                                <Textarea
+                                  id={`counter-message-${offer.offerId}`}
+                                  rows={2}
+                                  maxLength={250}
+                                  placeholder="Add a short message to the buyer..."
+                                  className="text-sm resize-none"
+                                  value={counterMessages.get(offer.offerId) ?? ''}
+                                  onChange={e =>
+                                    setCounterMessages(prev => new Map(prev).set(offer.offerId, e.target.value))
+                                  }
+                                />
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  size="sm"
+                                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs"
+                                  onClick={() => handleReviewCounter(offer)}
+                                  disabled={actionInProgress === offer.offerId}
+                                >
+                                  <Send className="h-3 w-3 mr-1" />
+                                  Review Counter
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="text-xs text-muted-foreground hover:text-foreground"
+                                  onClick={() => setOpenCounterId(null)}
+                                  disabled={actionInProgress === offer.offerId}
+                                >
+                                  Cancel
+                                </Button>
+                              </div>
+                            </div>
+                          </>
+                        )}
                       </div>
                     )}
 
