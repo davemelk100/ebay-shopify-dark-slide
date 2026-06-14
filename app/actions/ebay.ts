@@ -1161,6 +1161,7 @@ export async function respondToOffer(
     binGross?: number
     buyerHandle?: string
     quantity?: number
+    buyerMessage?: string
   }
 ): Promise<{ success: boolean; error?: string }> {
   const userId = await getUserId()
@@ -1251,6 +1252,10 @@ export async function respondToOffer(
             binGross: offerContext.binGross != null ? offerContext.binGross.toFixed(2) : null,
             counterGross: counterPrice != null ? counterPrice.toFixed(2) : null,
             counterPrice: counterPrice != null ? counterPrice.toFixed(2) : null,
+            // Persist the buyer's message on the offer and the seller's reply
+            // (only meaningful on a counter).
+            buyerMessage: offerContext.buyerMessage || null,
+            sellerMessage: action === 'Counter' ? trimmedMessage || null : null,
             // Manual actions aren't driven by a stored ruleset; use sentinel
             // values for the NOT NULL config columns.
             feeProfileSnapshot: {},

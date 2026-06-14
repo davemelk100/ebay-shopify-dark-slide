@@ -111,6 +111,10 @@ export const auditLog = pgTable("audit_log", {
   configVersion: integer("config_version").notNull(),
   decision: text("decision").notNull(),
   counterPrice: numeric("counter_price", { precision: 12, scale: 2 }),
+  // Free-text messages exchanged on the offer: the buyer's message attached to
+  // their offer, and the seller's reply sent with a counter.
+  buyerMessage: text("buyer_message"),
+  sellerMessage: text("seller_message"),
   apiResponse: jsonb("api_response"),
   apiError: text("api_error"),
   correlationId: text("correlation_id"),

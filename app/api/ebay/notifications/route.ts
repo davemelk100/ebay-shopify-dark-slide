@@ -65,6 +65,7 @@ interface ParsedNotification {
   bestOfferId: string
   itemId: string
   buyerUserId: string
+  buyerMessage: string
   offerPrice: number
   quantity: number
   binPrice: number
@@ -104,6 +105,7 @@ function parseEbayNotification(xml: string): ParsedNotification | null {
       bestOfferId: getTagValue('BestOfferID'),
       itemId: getTagValue('ItemID'),
       buyerUserId: getNestedValue('Buyer', 'UserID'),
+      buyerMessage: getNestedValue('BestOffer', 'BuyerMessage'),
       offerPrice: parseFloat(getNestedValue('BestOffer', 'Price') || '0'),
       quantity: parseInt(getNestedValue('BestOffer', 'Quantity') || '1', 10),
       binPrice: parseFloat(getNestedValue('Item', 'BuyItNowPrice') || getNestedValue('Item', 'CurrentPrice') || '0'),
@@ -227,6 +229,7 @@ export async function POST(request: NextRequest) {
         bestOfferId: notification.bestOfferId,
         itemId: notification.itemId,
         buyerHandle: notification.buyerUserId,
+        buyerMessage: notification.buyerMessage || null,
         quantity: notification.quantity,
         offerGross: notification.offerPrice.toString(),
         binGross: notification.binPrice.toString(),
@@ -322,6 +325,7 @@ export async function POST(request: NextRequest) {
       bestOfferId: notification.bestOfferId,
       itemId: notification.itemId,
       buyerHandle: notification.buyerUserId,
+      buyerMessage: notification.buyerMessage || null,
       quantity: notification.quantity,
       offerGross: notification.offerPrice.toString(),
       binGross: notification.binPrice.toString(),

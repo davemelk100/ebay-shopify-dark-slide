@@ -345,6 +345,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
             offerGross: sourceOffer.offerPrice,
             buyerHandle: sourceOffer.buyerUserId,
             quantity: sourceOffer.quantity,
+            buyerMessage: sourceOffer.message,
           }
         : undefined
       const result = await respondToOffer(
@@ -1144,6 +1145,16 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                                         </span>
                                       )}
                                     </div>
+                                    {entry.buyerMessage && (
+                                      <p className="mt-1 text-[11px] text-muted-foreground">
+                                        <span className="font-medium text-foreground">Buyer:</span> &ldquo;{entry.buyerMessage}&rdquo;
+                                      </p>
+                                    )}
+                                    {entry.sellerMessage && (
+                                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                        <span className="font-medium text-foreground">You:</span> &ldquo;{entry.sellerMessage}&rdquo;
+                                      </p>
+                                    )}
                                     {failed && (
                                       <p className="mt-0.5 text-[11px] text-red-600">Failed: {entry.apiError}</p>
                                     )}
