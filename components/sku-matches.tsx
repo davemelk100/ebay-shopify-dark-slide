@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, respondToOffer, type EbayOffer } from '@/app/actions/ebay'
 import { findShopifyProductBySku } from '@/app/actions/shopify'
 import { sendBidNotificationIfMatched } from '@/app/actions/email'
-import { simulateOffer } from '@/app/actions/rules'
+import { simulateOffer, getAuditLogsForItems, type AuditLog } from '@/app/actions/rules'
 import {
   isStaleServerActionError,
   reloadForStaleDeployment,
@@ -12,7 +12,7 @@ import {
 } from '@/lib/stale-deployment'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Loader2, RefreshCw, Check, X, DollarSign, Gavel, Zap, Undo2, ExternalLink, CheckCircle2, AlertCircle, Send } from 'lucide-react'
+import { Loader2, RefreshCw, Check, X, DollarSign, Gavel, Zap, Undo2, ExternalLink, CheckCircle2, AlertCircle, Send, History, ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -105,6 +105,12 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   // the action succeeded.
   const [actionResults, setActionResults] = useState<Map<string, ActionResult>>(new Map())
   const [shopifyMatches, setShopifyMatches] = useState<Map<string, ShopifyMatch>>(new Map())
+  // Offer history (eBay-style timeline) per offer card. Lazily loaded from the
+  // audit log when the user expands the section, keyed by offerId.
+  const [openHistoryId, setOpenHistoryId] = useState<string | null>(null)
+  const [historyByOffer, setHistoryByOffer] = useState<Map<string, AuditLog[]>>(new Map())
+  const [historyLoadingId, setHistoryLoadingId] = useState<string | null>(null)
+  const [historyErrorId, setHistoryErrorId] = useState<string | null>(null)
   // True while we're still resolving Shopify SKU matches for the current offers.
   // visibleOffers requires a confirmed Shopify match, so without this the UI would
   // briefly render "0 bids" between the eBay fetch finishing and matching completing.
@@ -481,6 +487,58 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           return next
         })
       }
+    }
+  }
+
+  // Toggle the eBay-style offer history timeline for a card. Lazily loads the
+  // audit-log entries for this item the first time it's opened, then filters to
+  // this specific offer thread (matching bestOfferId) so the timeline mirrors
+  // eBay's per-thread Summary view.
+  const toggleHistory = async (offer: EbayOffer) => {
+    if (openHistoryId === offer.offerId) {
+      setOpenHistoryId(null)
+      return
+    }
+    setOpenHistoryId(offer.offerId)
+    setHistoryErrorId(null)
+
+    // Already loaded — just expand.
+    if (historyByOffer.has(offer.offerId)) return
+
+    setHistoryLoadingId(offer.offerId)
+    try {
+      const res = await getAuditLogsForItems([offer.itemId])
+      if (res.success && res.logs) {
+        // Prefer entries for this exact offer thread; fall back to all entries
+        // for the item if none reference this bestOfferId (older records).
+        const forThread = res.logs.filter(l => l.bestOfferId === offer.offerId)
+        const logs = forThread.length > 0 ? forThread : res.logs
+        setHistoryByOffer(prev => new Map(prev).set(offer.offerId, logs))
+      } else {
+        setHistoryErrorId(offer.offerId)
+      }
+    } catch {
+      setHistoryErrorId(offer.offerId)
+    } finally {
+      setHistoryLoadingId(null)
+    }
+  }
+
+  // Maps an audit-log entry to an eBay-style timeline label describing what
+  // action was taken (and by whom, from the seller's perspective).
+  const describeHistoryEntry = (entry: AuditLog): string => {
+    const dryRun = entry.isDryRun ? ' (dry run)' : ''
+    switch (entry.decision) {
+      case 'accept':
+        return `You accepted the offer${dryRun}`
+      case 'decline':
+        return `You declined the offer${dryRun}`
+      case 'counter':
+        return `You responded with a counteroffer${dryRun}`
+      case 'no_match':
+        return `Evaluated — no matching rule${dryRun}`
+      default:
+        return `${entry.decision.charAt(0).toUpperCase() + entry.decision.slice(1)}${dryRun}`
     }
   }
 
@@ -971,6 +1029,114 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                         Expires: {format(new Date(offer.expirationTime), 'MMM d, h:mm a')}
                       </p>
                     )}
+
+                    {/* Offer history (eBay-style timeline) */}
+                    <div className="mt-3 pt-3 border-t">
+                      <button
+                        type="button"
+                        onClick={() => toggleHistory(offer)}
+                        className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                        aria-expanded={openHistoryId === offer.offerId}
+                      >
+                        <History className="h-3.5 w-3.5" />
+                        Offer history
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 transition-transform ${
+                            openHistoryId === offer.offerId ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+
+                      {openHistoryId === offer.offerId && (
+                        <div className="mt-2">
+                          {historyLoadingId === offer.offerId ? (
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground py-2">
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              Loading history...
+                            </div>
+                          ) : historyErrorId === offer.offerId ? (
+                            <p className="text-xs text-red-600 py-2">Couldn&apos;t load offer history.</p>
+                          ) : (historyByOffer.get(offer.offerId)?.length ?? 0) === 0 ? (
+                            <p className="text-xs text-muted-foreground py-2">
+                              No recorded activity yet. Actions you take on this offer will appear here.
+                            </p>
+                          ) : (
+                            <ol className="relative border-l border-muted-foreground/20 pl-4 space-y-3">
+                              {historyByOffer.get(offer.offerId)!.map((entry) => {
+                                const counter =
+                                  entry.counterPrice != null
+                                    ? Number(entry.counterPrice)
+                                    : entry.counterGross != null
+                                    ? Number(entry.counterGross)
+                                    : null
+                                const failed = !!entry.apiError
+                                return (
+                                  <li key={entry.id} className="relative">
+                                    <span
+                                      className={`absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-background ${
+                                        failed
+                                          ? 'bg-red-500'
+                                          : entry.decision === 'accept'
+                                          ? 'bg-green-500'
+                                          : entry.decision === 'decline'
+                                          ? 'bg-red-500'
+                                          : entry.decision === 'counter'
+                                          ? 'bg-blue-500'
+                                          : 'bg-muted-foreground/40'
+                                      }`}
+                                      aria-hidden="true"
+                                    />
+                                    <div className="flex items-start justify-between gap-2">
+                                      <p className="text-xs font-medium text-foreground">
+                                        {describeHistoryEntry(entry)}
+                                      </p>
+                                      {entry.createdAt && (
+                                        <p className="text-[11px] text-muted-foreground whitespace-nowrap">
+                                          {format(new Date(entry.createdAt), 'MMM d, yyyy h:mm a')}
+                                        </p>
+                                      )}
+                                    </div>
+                                    <div className="mt-1 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
+                                      <span>
+                                        Buyer offer:{' '}
+                                        <span className="font-medium text-foreground">
+                                          ${Number(entry.offerGross).toFixed(2)}
+                                        </span>{' '}
+                                        ({entry.quantity} × ${Number(entry.offerGross).toFixed(2)})
+                                      </span>
+                                      {counter != null && (
+                                        <span>
+                                          Counter price:{' '}
+                                          <span className="font-medium text-foreground">
+                                            ${counter.toFixed(2)}
+                                          </span>
+                                        </span>
+                                      )}
+                                      {entry.ruleName && (
+                                        <span>
+                                          Rule: <span className="font-medium text-foreground">{entry.ruleName}</span>
+                                        </span>
+                                      )}
+                                      {entry.estimatedNet != null && (
+                                        <span>
+                                          Est. net:{' '}
+                                          <span className="font-medium text-foreground">
+                                            ${Number(entry.estimatedNet).toFixed(2)}
+                                          </span>
+                                        </span>
+                                      )}
+                                    </div>
+                                    {failed && (
+                                      <p className="mt-0.5 text-[11px] text-red-600">Failed: {entry.apiError}</p>
+                                    )}
+                                  </li>
+                                )
+                              })}
+                            </ol>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )
               })}
