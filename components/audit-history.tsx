@@ -21,9 +21,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Download, Search, RefreshCw, Receipt, ChevronDown, CheckCircle2 } from 'lucide-react'
+import { Download, Search, RefreshCw, Receipt, ChevronDown, CheckCircle2, ShoppingBag } from 'lucide-react'
 import { format } from 'date-fns'
 import type { AuditLogEntry } from '@/lib/db/schema'
+import { EbaySales } from '@/components/ebay-sales'
 
 interface AuditHistoryProps {
   initialLogs: AuditLogEntry[]
@@ -53,8 +54,13 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
   const [logs, setLogs] = useState<AuditLogEntry[]>(initialLogs)
   const [loading, setLoading] = useState(false)
   const [filters, setFilters] = useState<AuditFilters>({})
-  // "all" = flat activity table; "sales" = bid threads that resulted in a sale.
-  const [view, setView] = useState<'all' | 'sales'>('all')
+  // "all" = flat activity table; "sales" = bid threads that resulted in a sale
+  // (from the app's own audit log); "ebay-sales" = real recent sales pulled
+  // live from eBay.
+  const [view, setView] = useState<'all' | 'sales' | 'ebay-sales'>('all')
+  // Count of recent eBay sales, reported up from the EbaySales component for the
+  // toggle badge.
+  const [ebaySalesCount, setEbaySalesCount] = useState(0)
   // Which sold bid thread (by bestOfferId) is expanded to show its timeline.
   const [openThreadId, setOpenThreadId] = useState<string | null>(null)
 
@@ -188,6 +194,29 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
                   }`}
                 >
                   {salesThreads.length}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'ebay-sales'}
+              onClick={() => setView('ebay-sales')}
+              className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-[5px] transition-colors ${
+                view === 'ebay-sales'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <ShoppingBag className="h-3.5 w-3.5" />
+              eBay Sales
+              {ebaySalesCount > 0 && (
+                <span
+                  className={`ml-0.5 rounded-full px-1.5 text-[10px] leading-4 ${
+                    view === 'ebay-sales' ? 'bg-primary-foreground/20' : 'bg-muted'
+                  }`}
+                >
+                  {ebaySalesCount}
                 </span>
               )}
             </button>
@@ -593,6 +622,13 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
             </p>
           </div>
         )}
+
+        {/* Recent eBay sales (pulled live). Kept mounted but hidden when another
+            view is active so its count badge and new-sale notifications keep
+            working in the background. */}
+        <div className={view === 'ebay-sales' ? '' : 'hidden'}>
+          <EbaySales onStatsChange={(count) => setEbaySalesCount(count)} />
+        </div>
       </CardContent>
     </Card>
   )
