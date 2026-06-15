@@ -15,7 +15,10 @@ This tool connects your eBay seller account to your Shopify catalog and helps yo
 - **Active Bids dashboard** — Polls eBay for pending Best Offers and auction bids and displays only items whose eBay SKU matches a Shopify product SKU.
 - **Rule engine** — Priority-ordered rules evaluate each offer against gross price, net, margin %, or profit thresholds and recommend accept / decline / counter.
 - **Smart counters** — When an offer fails the rules, the engine solves for the **minimum counter amount** (≥ the buyer's offer, ≤ the BIN price) that would satisfy every active rule and recommends Counter at that price. If no amount can satisfy all rules, it falls back to Decline.
+- **Off-eBay deal suggestion** — When an offer is recommended for counter or decline, the engine re-checks it under a zero-fee scenario; if the same offer would satisfy every active rule with no marketplace fees, the bid card surfaces a suggestion to move the deal off eBay.
 - **Manual counters** — Send a counter offer directly from a bid card with a custom amount, the required counter quantity, and an optional comment (message) to the buyer.
+- **Bid & offer history** — Each Active Bid and sold item can expand an eBay-style timeline of every recorded offer, counter, decline, and accept — including the buyer's message and your reply. Manual and automated (webhook) actions are both logged, so multi-offer negotiations accumulate over time.
+- **Past Sales** — Pulls recent sold listings live from eBay and persists every observed sale to the database (keyed by eBay transaction id) so history accrues beyond eBay's 30-day window. The UI shows the 10 most recent and reports the full tracked count.
 - **Rule testing** — A test dialog lets you simulate an offer against one or multiple selected rules using sample card records (no live products), with a full breakdown of which rules matched and why.
 - **Counter offer testing** — Within the Test Rules dialog, simulate a specific counter amount (with an optional buyer comment) to confirm it would satisfy the selected rules before sending it live.
 - **Rule explanations** — When no rule applies, the UI explains why each active rule was skipped or failed to match.
@@ -23,7 +26,7 @@ This tool connects your eBay seller account to your Shopify catalog and helps yo
 - **Deployment resilience** — Server-action calls detect stale bundles after a new deploy and transparently reload into the new build instead of erroring.
 - **Fee & margin calculator** — Estimates eBay final-value fees (including tiered rates and Top-Rated-Seller discount) and net proceeds; computes margin against Shopify cost.
 - **Fee profiles** — Reusable fee configurations applied during evaluation.
-- **Audit history** — Every evaluation and action is logged and exportable.
+- **Audit history** — Every evaluation and action is logged and exportable, with three views: a flat activity table, app-recorded **Sales** threads grouped by offer, and live **Past Sales** pulled from eBay.
 - **eBay notification webhook** — Secured endpoint that can evaluate/respond to offers as they arrive (with a dry-run mode).
 - **Authentication** — Invite-only email/password auth via Better Auth, with an in-app allowlist manager, password reset, and route protection middleware.
 
@@ -48,13 +51,15 @@ app/
   api/auth/[...all]/           # Better Auth handler
   api/ebay/notifications/      # Secured eBay notification webhook
 components/
-  sku-matches.tsx              # Active Bids cards + accept/decline/counter/apply-rule
+  sku-matches.tsx              # Active Bids cards + accept/decline/counter/apply-rule + bid history
+  audit-history.tsx            # Audit log views: All Activity, Sales threads, Past Sales
+  ebay-sales.tsx               # Past Sales list (live eBay sales) + per-item bid/offer history
   rules-list.tsx               # Rule management + Test Rules dialog
   rules-test-dialog.tsx        # Simulate an offer (or a specific counter) against one or more rules
 lib/
   auth.ts auth-client.ts       # Better Auth config + client (hardened pg pools)
   db/                          # Drizzle schema + connection
-  fee-calculator.ts            # Fee/margin math, rule evaluation + minimum-counter solver
+  fee-calculator.ts            # Fee/margin math, rule evaluation, minimum-counter solver + off-eBay check
   sample-cards.ts              # Sample card records used by the rule tester
   stale-deployment.ts          # Detects/recovers from stale server-action bundles
   ebay/ inventory-store.ts     # eBay helpers
@@ -139,7 +144,7 @@ You can get every key below from a web dashboard, and most providers also offer 
 
 ## Database
 
-The schema is defined with Drizzle ORM in `lib/db/schema.ts`, and the connection/`db` client lives in `lib/db/index.ts`. The repo does not include migration tooling — tables are provisioned directly in Neon (via the [Neon Console](https://console.neon.tech/) SQL editor or `neonctl`). If you want versioned migrations, add [`drizzle-kit`](https://orm.drizzle.team/docs/kit-overview) and a `drizzle.config.ts`, then use `drizzle-kit generate` / `drizzle-kit push`.
+The schema is defined with Drizzle ORM in `lib/db/schema.ts`, and the connection/`db` client lives in `lib/db/index.ts`. Core tables include `rules`, `fee_profiles`, `audit_log` (evaluations/actions, including buyer/seller messages and an opportunistic eBay `thread_id`), `sales` (persisted eBay sales history), `ruleset_versions`, `allowed_email` (invite allowlist), plus the Better Auth tables. The repo does not include migration tooling — tables are provisioned directly in Neon (via the [Neon Console](https://console.neon.tech/) SQL editor or `neonctl`). If you want versioned migrations, add [`drizzle-kit`](https://orm.drizzle.team/docs/kit-overview) and a `drizzle.config.ts`, then use `drizzle-kit generate` / `drizzle-kit push`.
 
 ## Scripts
 
@@ -161,8 +166,10 @@ node --env-file=.env.local scripts/make-reauth-user.mjs   # Force a user to re-a
 node --env-file=.env.local make-test-user.mjs             # Create a test user
 ```
 
+<!--
 ## Built with v0
 
 This repository is linked to a [v0](https://v0.app) project. You can continue developing by visiting the link below -- start new chats to make changes, and v0 will push commits directly to this repo. Every merge to `main` will automatically deploy.
 
 [Continue working on v0 →](https://v0.app/chat/projects/prj_yNKSp9N2za20Vr8F5MMpugUsTVLi)
+-->
