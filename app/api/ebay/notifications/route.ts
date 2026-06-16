@@ -6,6 +6,7 @@ import { eq, desc, and } from 'drizzle-orm'
 import { evaluateOffer } from '@/lib/fee-calculator'
 import { findShopifyProductBySku } from '@/app/actions/shopify'
 import { getEbayItemDetails } from '@/app/actions/ebay'
+import { sendBidNotificationToAllUsers, type ShopifyMatchInfo } from '@/app/actions/email'
 
 /**
  * Constant-time comparison of two strings to avoid timing attacks.
@@ -246,6 +247,20 @@ export async function POST(request: NextRequest) {
         userId,
       })
 
+      // Still notify users of the incoming bid even when no rules are set up.
+      try {
+        await sendBidNotificationToAllUsers({
+          itemTitle: `Item ${notification.itemId}`,
+          itemId: notification.itemId,
+          itemSku: null,
+          bidPrice: notification.offerPrice,
+          bidderUserId: notification.buyerUserId,
+          offerType: 'best_offer',
+        })
+      } catch (emailErr) {
+        console.error('[v0] Failed to send bid notifications to users:', emailErr)
+      }
+
       return NextResponse.json({ status: 'no_rules_configured' })
     }
 
@@ -274,17 +289,34 @@ export async function POST(request: NextRequest) {
       trsFvfDiscount: string
     }
 
-    // Try to get Shopify cost for this item's SKU
+    // Try to get Shopify cost for this item's SKU. Also capture the item title,
+    // SKU, and matched Shopify product so we can email all users about the bid.
     let shopifyCost: number | null = null
+    let itemTitle = ''
+    let itemSku: string | null = null
+    let shopifyMatch: ShopifyMatchInfo | null = null
     try {
       // First get the eBay item details to find the SKU
       const ebayItem = await getEbayItemDetails(notification.itemId)
-      if (ebayItem.success && ebayItem.item?.sku) {
-        // Look up the Shopify product by SKU
-        const shopifyResult = await findShopifyProductBySku(ebayItem.item.sku)
-        if (shopifyResult.success && shopifyResult.product) {
-          const variant = shopifyResult.product.variants.find(v => v.sku === ebayItem.item?.sku)
-          shopifyCost = variant?.cost ?? null
+      if (ebayItem.success && ebayItem.item) {
+        itemTitle = ebayItem.item.title
+        itemSku = ebayItem.item.sku
+        if (ebayItem.item.sku) {
+          // Look up the Shopify product by SKU
+          const shopifyResult = await findShopifyProductBySku(ebayItem.item.sku)
+          if (shopifyResult.success && shopifyResult.product) {
+            const variant = shopifyResult.product.variants.find(v => v.sku === ebayItem.item?.sku)
+            shopifyCost = variant?.cost ?? null
+            if (variant) {
+              shopifyMatch = {
+                productTitle: shopifyResult.product.title,
+                productId: shopifyResult.product.id,
+                price: variant.price,
+                cost: variant.cost ?? null,
+                inventoryQuantity: variant.inventoryQuantity,
+              }
+            }
+          }
         }
       }
     } catch {
@@ -353,6 +385,25 @@ export async function POST(request: NextRequest) {
       isDryRun,
       userId,
     })
+
+    // Notify every registered user of the new bid, server-side, so alerts are
+    // delivered regardless of who has the app open. Never let an email failure
+    // fail the webhook.
+    try {
+      await sendBidNotificationToAllUsers(
+        {
+          itemTitle: itemTitle || `Item ${notification.itemId}`,
+          itemId: notification.itemId,
+          itemSku,
+          bidPrice: notification.offerPrice,
+          bidderUserId: notification.buyerUserId,
+          offerType: 'best_offer',
+        },
+        shopifyMatch,
+      )
+    } catch (emailErr) {
+      console.error('[v0] Failed to send bid notifications to users:', emailErr)
+    }
 
     return NextResponse.json({
       status: 'processed',
