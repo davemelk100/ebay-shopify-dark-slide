@@ -24,6 +24,11 @@ pool.on("error", (err) => {
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null
 
+// Resend's shared `onboarding@resend.dev` sender only delivers to the Resend
+// account owner. Set RESEND_FROM_EMAIL (an address on a domain you've verified
+// at https://resend.com/domains) so password-reset emails reach every user.
+const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "eBay Automation <onboarding@resend.dev>"
+
 const getBaseURL = () => {
   if (process.env.BETTER_AUTH_URL) return process.env.BETTER_AUTH_URL
   if (process.env.VERCEL_PROJECT_PRODUCTION_URL)
@@ -52,27 +57,13 @@ const getTrustedOrigins = () => {
   return origins
 }
 
-/**
- * Invite/allowlist gate: an email may only create an account if it exists in
- * the `allowed_email` table. This is enforced at the database-hook level so it
- * holds even if the sign-up HTTP endpoint is called directly.
- */
-async function isEmailAllowed(email: string): Promise<boolean> {
-  const normalized = email.trim().toLowerCase()
-  const { rows } = await pool.query(
-    'SELECT 1 FROM "allowed_email" WHERE lower("email") = $1 LIMIT 1',
-    [normalized],
-  )
-  return rows.length > 0
-}
-
 export const auth = betterAuth({
   database: pool,
   baseURL: getBaseURL(),
   trustedOrigins: getTrustedOrigins(),
   emailAndPassword: {
     enabled: true,
-    // Open registration is disabled via the allowlist hook below; login + reset stay on.
+    // Open registration: any email may create an account. Login + reset are on.
     minPasswordLength: 10,
     sendResetPassword: async ({ user, url }) => {
       if (!resend) {
@@ -80,7 +71,7 @@ export const auth = betterAuth({
         return
       }
       await resend.emails.send({
-        from: "eBay Automation <onboarding@resend.dev>",
+        from: FROM_EMAIL,
         to: [user.email],
         subject: "Reset your password",
         html: `
@@ -114,15 +105,10 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async (user) => {
-          const allowed = await isEmailAllowed(user.email)
-          if (!allowed) {
-            throw new Error("Registration is invite-only. This email is not on the allowlist.")
-          }
-          return { data: user }
-        },
         after: async (user) => {
-          // Mark the invite as consumed so it can't be reused.
+          // Registration is open to any email. If the user happened to be on the
+          // allowlist (e.g. a pre-existing invite), mark that invite consumed so
+          // it can't be reused. For self-serve signups this is a harmless no-op.
           await pool.query(
             'UPDATE "allowed_email" SET "usedAt" = now() WHERE lower("email") = $1 AND "usedAt" IS NULL',
             [user.email.trim().toLowerCase()],

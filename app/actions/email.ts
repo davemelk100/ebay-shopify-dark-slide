@@ -7,6 +7,18 @@ import { findShopifyProductBySku } from './shopify'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
+/**
+ * The "from" address for notification emails.
+ *
+ * IMPORTANT: Resend's shared `onboarding@resend.dev` sender can ONLY deliver to
+ * the email address that owns the Resend account (e.g. davemelk@gmail.com).
+ * That is why allowlisted users never receive notifications. To send to ALL
+ * users, verify your own domain in Resend (https://resend.com/domains) and set
+ * RESEND_FROM_EMAIL to an address on that domain, e.g.
+ *   RESEND_FROM_EMAIL="eBay Bid Alerts <alerts@yourdomain.com>"
+ */
+const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || 'eBay Bid Alerts <onboarding@resend.dev>'
+
 export interface BidNotificationData {
   itemTitle: string
   itemId: string
@@ -87,7 +99,7 @@ export async function sendBidNotificationIfMatched(bid: BidNotificationData): Pr
   
   try {
     const { error } = await resend.emails.send({
-      from: 'eBay Bid Alerts <onboarding@resend.dev>',
+      from: FROM_EMAIL,
       to: [recipientEmail],
       subject: `SKU Match! $${bid.bidPrice.toFixed(2)} ${offerTypeLabel} on ${bid.itemTitle.substring(0, 40)}...`,
       html: `
@@ -190,7 +202,7 @@ export async function sendBidNotificationEmail(bid: Omit<BidNotificationData, 'i
   
   try {
     const { error } = await resend.emails.send({
-      from: 'eBay Bid Alerts <onboarding@resend.dev>',
+      from: FROM_EMAIL,
       to: [recipientEmail],
       subject: `New ${offerTypeLabel}: $${bid.bidPrice.toFixed(2)} on ${bid.itemTitle.substring(0, 50)}...`,
       html: `
