@@ -2,11 +2,11 @@
 
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { rules, feeProfiles, auditLog, rulesetVersions } from '@/lib/db/schema'
+import { rules, feeProfiles, auditLog, rulesetVersions, ruleAdmins } from '@/lib/db/schema'
 import { and, desc, eq, gte, lte, sql } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
-import type { Rule, FeeProfile, AuditLogEntry } from '@/lib/db/schema'
+import type { Rule, FeeProfile, AuditLogEntry, RuleAdmin } from '@/lib/db/schema'
 import type { AuditFilters } from '@/components/audit-history'
 import { evaluateOffer, type EvaluationResult } from '@/lib/fee-calculator'
 import { SHARED_RULES_OWNER_ID } from '@/lib/shared-rules'
@@ -15,6 +15,13 @@ async function getUserId() {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) throw new Error('Unauthorized')
   return session.user.id
+}
+
+// Returns the current session's { id, email }, requiring authentication.
+async function getSessionUser() {
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (!session?.user) throw new Error('Unauthorized')
+  return { id: session.user.id, email: session.user.email }
 }
 
 // Rules and fee profiles are a single shared set across all accounts. Any
@@ -26,15 +33,36 @@ async function getRulesOwnerId() {
   return SHARED_RULES_OWNER_ID
 }
 
-// Only the shared-ruleset owner (Sam) may MODIFY rules or fee profiles. All
-// other accounts can read the shared ruleset but cannot change it. Returns the
-// shared owner id so writes still scope to the canonical rows.
+// Whether the given session user may edit the shared ruleset: true for the
+// primary owner (Sam) or any email Sam has designated as a backup admin.
+async function isRulesEditor(sessionUser: { id: string; email: string }): Promise<boolean> {
+  if (sessionUser.id === SHARED_RULES_OWNER_ID) return true
+  if (!sessionUser.email) return false
+  const [admin] = await db
+    .select()
+    .from(ruleAdmins)
+    .where(eq(ruleAdmins.email, sessionUser.email.trim().toLowerCase()))
+    .limit(1)
+  return !!admin
+}
+
+// Only Sam or a designated backup admin may MODIFY rules or fee profiles. All
+// other accounts can read the shared ruleset but cannot change it. Writes still
+// scope to the canonical shared-owner rows, so there remains ONE ruleset.
 async function requireRulesEditor() {
-  const userId = await getUserId()
-  if (userId !== SHARED_RULES_OWNER_ID) {
-    throw new Error('Only the ruleset owner can modify rules.')
+  const sessionUser = await getSessionUser()
+  if (!(await isRulesEditor(sessionUser))) {
+    throw new Error('Only the ruleset owner or a designated admin can modify rules.')
   }
   return SHARED_RULES_OWNER_ID
+}
+
+// Managing the backup-admin list is restricted to the primary owner (Sam).
+async function requirePrimaryOwner() {
+  const userId = await getUserId()
+  if (userId !== SHARED_RULES_OWNER_ID) {
+    throw new Error('Only the ruleset owner can manage admins.')
+  }
 }
 
 // Rules actions
@@ -529,3 +557,70 @@ export async function getAuditLogsForItems(itemIds: string[]): Promise<{
 
 // Type re-export for components
 export type { AuditLogEntry as AuditLog } from '@/lib/db/schema'
+
+// ---------------------------------------------------------------------------
+// Backup / alternate rule admins
+// ---------------------------------------------------------------------------
+
+// Permissions for the current session, used by the UI to decide what to render.
+export async function getRulePermissions(): Promise<{
+  canEdit: boolean
+  isPrimaryOwner: boolean
+}> {
+  try {
+    const sessionUser = await getSessionUser()
+    return {
+      canEdit: await isRulesEditor(sessionUser),
+      isPrimaryOwner: sessionUser.id === SHARED_RULES_OWNER_ID,
+    }
+  } catch {
+    return { canEdit: false, isPrimaryOwner: false }
+  }
+}
+
+// List designated backup admins (visible to the primary owner only).
+export async function getRuleAdmins(): Promise<RuleAdmin[]> {
+  await requirePrimaryOwner()
+  return db.select().from(ruleAdmins).orderBy(desc(ruleAdmins.createdAt))
+}
+
+// Designate a backup admin by email. Only the primary owner (Sam) may do this.
+export async function addRuleAdmin(
+  email: string,
+): Promise<{ success: boolean; admin?: RuleAdmin; error?: string }> {
+  try {
+    await requirePrimaryOwner()
+    const normalized = email.trim().toLowerCase()
+    if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+      return { success: false, error: 'Please enter a valid email address.' }
+    }
+
+    const session = await auth.api.getSession({ headers: await headers() })
+    const [admin] = await db
+      .insert(ruleAdmins)
+      .values({ email: normalized, addedBy: session?.user?.email ?? null })
+      .onConflictDoNothing({ target: ruleAdmins.email })
+      .returning()
+
+    if (!admin) {
+      return { success: false, error: 'That email is already an admin.' }
+    }
+
+    revalidatePath('/')
+    return { success: true, admin }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+  }
+}
+
+// Remove a designated backup admin. Only the primary owner (Sam) may do this.
+export async function removeRuleAdmin(id: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    await requirePrimaryOwner()
+    await db.delete(ruleAdmins).where(eq(ruleAdmins.id, id))
+    revalidatePath('/')
+    return { success: true }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+  }
+}
