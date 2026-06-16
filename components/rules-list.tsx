@@ -25,6 +25,7 @@ import type { Rule } from '@/lib/db/schema'
 
 interface RulesListProps {
   initialRules: Rule[]
+  canEdit?: boolean
 }
 
 const CONDITION_LABELS: Record<string, string> = {
@@ -48,7 +49,7 @@ const ACTION_COLORS: Record<string, string> = {
   counter: 'bg-amber-500/10 text-amber-600 border-amber-500/20',
 }
 
-export function RulesList({ initialRules }: RulesListProps) {
+export function RulesList({ initialRules, canEdit = false }: RulesListProps) {
   const [rules, setRules] = useState<Rule[]>(initialRules)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [testDialogOpen, setTestDialogOpen] = useState(false)
@@ -157,7 +158,14 @@ export function RulesList({ initialRules }: RulesListProps) {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-lg">Automation Rules</CardTitle>
+        <div className="flex items-center gap-2">
+          <CardTitle className="text-lg">Automation Rules</CardTitle>
+          {!canEdit && (
+            <Badge variant="outline" className="text-muted-foreground">
+              Read-only
+            </Badge>
+          )}
+        </div>
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
@@ -167,17 +175,19 @@ export function RulesList({ initialRules }: RulesListProps) {
             <FlaskConical className="h-4 w-4 mr-2" />
             Test Rules
           </Button>
-          <Button
-            size="icon"
-            aria-label="Add Rule"
-            onClick={() => {
-              setEditingRule(null)
-              setDialogOpen(true)
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            <span className="sr-only">Add Rule</span>
-          </Button>
+          {canEdit && (
+            <Button
+              size="icon"
+              aria-label="Add Rule"
+              onClick={() => {
+                setEditingRule(null)
+                setDialogOpen(true)
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              <span className="sr-only">Add Rule</span>
+            </Button>
+          )}
         </div>
       </CardHeader>
       <CardContent>
@@ -197,25 +207,31 @@ export function RulesList({ initialRules }: RulesListProps) {
                   }`}
                 >
                   <div className="flex flex-col gap-0.5 shrink-0">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-5 w-5"
-                      onClick={() => handleMoveUp(index)}
-                      disabled={index === 0 || isReordering}
-                    >
-                      <ChevronUp className="h-3 w-3" />
-                    </Button>
-                    <GripVertical className="h-4 w-4 text-muted-foreground" />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-5 w-5"
-                      onClick={() => handleMoveDown(index)}
-                      disabled={index === rules.length - 1 || isReordering}
-                    >
-                      <ChevronDown className="h-3 w-3" />
-                    </Button>
+                    {canEdit ? (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-5 w-5"
+                          onClick={() => handleMoveUp(index)}
+                          disabled={index === 0 || isReordering}
+                        >
+                          <ChevronUp className="h-3 w-3" />
+                        </Button>
+                        <GripVertical className="h-4 w-4 text-muted-foreground" />
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-5 w-5"
+                          onClick={() => handleMoveDown(index)}
+                          disabled={index === rules.length - 1 || isReordering}
+                        >
+                          <ChevronDown className="h-3 w-3" />
+                        </Button>
+                      </>
+                    ) : (
+                      <GripVertical className="h-4 w-4 text-muted-foreground" />
+                    )}
                   </div>
 
                   <div className="flex-1 min-w-0 flex flex-col gap-3">
@@ -226,27 +242,42 @@ export function RulesList({ initialRules }: RulesListProps) {
                       </div>
 
                       <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-                        <Switch
-                          checked={rule.isActive}
-                          onCheckedChange={() => handleToggleActive(rule)}
-                        />
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => {
-                            setEditingRule(rule)
-                            setDialogOpen(true)
-                          }}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleDelete(rule.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        {canEdit ? (
+                          <>
+                            <Switch
+                              checked={rule.isActive}
+                              onCheckedChange={() => handleToggleActive(rule)}
+                            />
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => {
+                                setEditingRule(rule)
+                                setDialogOpen(true)
+                              }}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDelete(rule.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </>
+                        ) : (
+                          <Badge
+                            variant="outline"
+                            className={
+                              rule.isActive
+                                ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
+                                : 'text-muted-foreground'
+                            }
+                          >
+                            {rule.isActive ? 'Active' : 'Inactive'}
+                          </Badge>
+                        )}
                       </div>
                     </div>
 

@@ -11,12 +11,14 @@ interface PublishControlProps {
   currentVersion: number
   hasUnpublishedChanges: boolean
   isDryRun: boolean
+  canEdit?: boolean
 }
 
 export function PublishControl({
   currentVersion,
   hasUnpublishedChanges,
   isDryRun: initialDryRun,
+  canEdit = false,
 }: PublishControlProps) {
   const [isPublishing, setIsPublishing] = useState(false)
   const [isDryRun, setIsDryRun] = useState(initialDryRun)
@@ -86,13 +88,15 @@ export function PublishControl({
           </div>
         )}
 
-        <Button
-          className="w-full"
-          onClick={handlePublish}
-          disabled={isPublishing || !hasChanges}
-        >
-          {isPublishing ? 'Publishing...' : 'Publish Changes'}
-        </Button>
+        {canEdit && (
+          <Button
+            className="w-full"
+            onClick={handlePublish}
+            disabled={isPublishing || !hasChanges}
+          >
+            {isPublishing ? 'Publishing...' : 'Publish Changes'}
+          </Button>
+        )}
 
         <div className="border-t pt-4">
           <div className="flex items-center justify-between">

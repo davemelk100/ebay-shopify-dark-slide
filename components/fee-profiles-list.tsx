@@ -18,9 +18,10 @@ import type { FeeProfile } from '@/lib/db/schema'
 
 interface FeeProfilesListProps {
   initialProfiles: FeeProfile[]
+  canEdit?: boolean
 }
 
-export function FeeProfilesList({ initialProfiles }: FeeProfilesListProps) {
+export function FeeProfilesList({ initialProfiles, canEdit = false }: FeeProfilesListProps) {
   const [profiles, setProfiles] = useState<FeeProfile[]>(initialProfiles)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [isAdding, setIsAdding] = useState(false)
@@ -253,8 +254,15 @@ export function FeeProfilesList({ initialProfiles }: FeeProfilesListProps) {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-lg">Fee Profiles</CardTitle>
-        {!isAdding && (
+        <div className="flex items-center gap-2">
+          <CardTitle className="text-lg">Fee Profiles</CardTitle>
+          {!canEdit && (
+            <Badge variant="outline" className="text-muted-foreground">
+              Read-only
+            </Badge>
+          )}
+        </div>
+        {canEdit && !isAdding && (
           <Button
             size="sm"
             variant="outline"
@@ -290,39 +298,43 @@ export function FeeProfilesList({ initialProfiles }: FeeProfilesListProps) {
                     {profile.isActive && <Badge variant="default">Active</Badge>}
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    {profile.isActive ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDeactivate(profile.id)}
-                      >
-                        Deactivate
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleSetActive(profile.id)}
-                      >
-                        Set Active
-                      </Button>
+                    {canEdit && (
+                      <>
+                        {profile.isActive ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDeactivate(profile.id)}
+                          >
+                            Deactivate
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleSetActive(profile.id)}
+                          >
+                            Set Active
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Edit profile"
+                          onClick={() => startEdit(profile)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Delete profile"
+                          onClick={() => handleDelete(profile.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </>
                     )}
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Edit profile"
-                      onClick={() => startEdit(profile)}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Delete profile"
-                      onClick={() => handleDelete(profile.id)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
                   </div>
                 </div>
 
