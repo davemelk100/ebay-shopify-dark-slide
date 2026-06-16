@@ -24,6 +24,11 @@ pool.on("error", (err) => {
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null
 
+// Resend's shared `onboarding@resend.dev` sender only delivers to the Resend
+// account owner. Set RESEND_FROM_EMAIL (an address on a domain you've verified
+// at https://resend.com/domains) so password-reset emails reach every user.
+const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "eBay Automation <onboarding@resend.dev>"
+
 const getBaseURL = () => {
   if (process.env.BETTER_AUTH_URL) return process.env.BETTER_AUTH_URL
   if (process.env.VERCEL_PROJECT_PRODUCTION_URL)
@@ -80,7 +85,7 @@ export const auth = betterAuth({
         return
       }
       await resend.emails.send({
-        from: "eBay Automation <onboarding@resend.dev>",
+        from: FROM_EMAIL,
         to: [user.email],
         subject: "Reset your password",
         html: `
