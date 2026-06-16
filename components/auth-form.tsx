@@ -106,15 +106,28 @@ export function AuthForm({ mode, defaultEmail = "" }: { mode: "sign-in" | "sign-
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? "Loading..." : mode === "sign-in" ? "Sign In" : "Sign Up"}
           </Button>
-          {mode === "sign-in" && (
-            <div className="text-center">
+          {mode === "sign-in" ? (
+            <div className="space-y-2 text-center">
               <Link
                 href="/forgot-password"
-                className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+                className="block text-sm text-muted-foreground underline-offset-4 hover:underline"
               >
                 Forgot password?
               </Link>
+              <p className="text-sm text-muted-foreground">
+                Don&apos;t have an account?{" "}
+                <Link href="/sign-up" className="text-foreground underline-offset-4 hover:underline">
+                  Sign up
+                </Link>
+              </p>
             </div>
+          ) : (
+            <p className="text-center text-sm text-muted-foreground">
+              Already have an account?{" "}
+              <Link href="/sign-in" className="text-foreground underline-offset-4 hover:underline">
+                Sign in
+              </Link>
+            </p>
           )}
         </form>
       </CardContent>
