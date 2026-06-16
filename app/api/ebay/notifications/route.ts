@@ -7,6 +7,7 @@ import { evaluateOffer } from '@/lib/fee-calculator'
 import { findShopifyProductBySku } from '@/app/actions/shopify'
 import { getEbayItemDetails } from '@/app/actions/ebay'
 import { sendBidNotificationToAllUsers, type ShopifyMatchInfo } from '@/app/actions/email'
+import { SHARED_RULES_OWNER_ID } from '@/lib/shared-rules'
 
 /**
  * Constant-time comparison of two strings to avoid timing attacks.
@@ -220,11 +221,14 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Get the active ruleset version
+    // Get the active ruleset version. Rules are shared across all accounts, so
+    // we always read the published ruleset owned by SHARED_RULES_OWNER_ID
+    // (sourced from sam@legacycardz.net), regardless of which seller the offer
+    // belongs to. The resulting audit log is still recorded under that seller.
     const [latestVersion] = await db
       .select()
       .from(rulesetVersions)
-      .where(and(eq(rulesetVersions.userId, userId), eq(rulesetVersions.isPublished, true)))
+      .where(and(eq(rulesetVersions.userId, SHARED_RULES_OWNER_ID), eq(rulesetVersions.isPublished, true)))
       .orderBy(desc(rulesetVersions.version))
       .limit(1)
 

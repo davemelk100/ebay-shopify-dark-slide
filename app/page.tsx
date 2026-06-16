@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { rules, feeProfiles, auditLog, rulesetVersions } from '@/lib/db/schema'
 import { eq, desc } from 'drizzle-orm'
+import { SHARED_RULES_OWNER_ID } from '@/lib/shared-rules'
 import { RulesList } from '@/components/rules-list'
 import { FeeProfilesList } from '@/components/fee-profiles-list'
 import { FeeCalculator } from '@/components/fee-calculator'
@@ -25,13 +26,16 @@ export default async function DashboardPage() {
   if (!session?.user) redirect('/sign-in')
 
   const userId = session.user.id
+  // Rules and fee profiles are a single shared set across all accounts; audit
+  // logs remain per-user.
+  const rulesOwnerId = SHARED_RULES_OWNER_ID
 
   // Fetch all data in parallel
   const [userRules, userFeeProfiles, recentLogs, latestVersion, allowedEmails] = await Promise.all([
-    db.select().from(rules).where(eq(rules.userId, userId)).orderBy(rules.priority),
-    db.select().from(feeProfiles).where(eq(feeProfiles.userId, userId)),
+    db.select().from(rules).where(eq(rules.userId, rulesOwnerId)).orderBy(rules.priority),
+    db.select().from(feeProfiles).where(eq(feeProfiles.userId, rulesOwnerId)),
     db.select().from(auditLog).where(eq(auditLog.userId, userId)).orderBy(desc(auditLog.createdAt)).limit(100),
-    db.select().from(rulesetVersions).where(eq(rulesetVersions.userId, userId)).orderBy(desc(rulesetVersions.version)).limit(1),
+    db.select().from(rulesetVersions).where(eq(rulesetVersions.userId, rulesOwnerId)).orderBy(desc(rulesetVersions.version)).limit(1),
     getAllowedEmails(),
   ])
 
