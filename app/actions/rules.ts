@@ -18,11 +18,22 @@ async function getUserId() {
 }
 
 // Rules and fee profiles are a single shared set across all accounts. Any
-// logged-in user reads/writes the same ruleset (owned by SHARED_RULES_OWNER_ID).
+// logged-in user READS the same ruleset (owned by SHARED_RULES_OWNER_ID).
 // We still require a valid session, then scope rule/fee-profile rows to the
 // shared owner. Audit logs stay per-user (use getUserId for those).
 async function getRulesOwnerId() {
   await getUserId() // require authentication
+  return SHARED_RULES_OWNER_ID
+}
+
+// Only the shared-ruleset owner (Sam) may MODIFY rules or fee profiles. All
+// other accounts can read the shared ruleset but cannot change it. Returns the
+// shared owner id so writes still scope to the canonical rows.
+async function requireRulesEditor() {
+  const userId = await getUserId()
+  if (userId !== SHARED_RULES_OWNER_ID) {
+    throw new Error('Only the ruleset owner can modify rules.')
+  }
   return SHARED_RULES_OWNER_ID
 }
 
@@ -38,10 +49,10 @@ export async function getRules(): Promise<Rule[]> {
 
 export async function createRule(
   formData: FormData
-): Promise<{ success: boolean; rule?: Rule; error?: string }> {
+  ): Promise<{ success: boolean; rule?: Rule; error?: string }> {
   try {
-    const userId = await getRulesOwnerId()
-    
+    const userId = await requireRulesEditor()
+
     const [result] = await db
       .insert(rules)
       .values({
@@ -67,9 +78,9 @@ export async function createRule(
 
 export async function updateRule(
   formData: FormData
-): Promise<{ success: boolean; rule?: Rule; error?: string }> {
+  ): Promise<{ success: boolean; rule?: Rule; error?: string }> {
   try {
-    const userId = await getRulesOwnerId()
+    const userId = await requireRulesEditor()
     const id = parseInt(formData.get('id') as string, 10)
 
     const [result] = await db
@@ -96,9 +107,9 @@ export async function updateRule(
   }
 }
 
-export async function deleteRule(id: number): Promise<{ success: boolean; error?: string }> {
+  export async function deleteRule(id: number): Promise<{ success: boolean; error?: string }> {
   try {
-    const userId = await getRulesOwnerId()
+    const userId = await requireRulesEditor()
     await db.delete(rules).where(and(eq(rules.id, id), eq(rules.userId, userId)))
     revalidatePath('/')
     return { success: true }
@@ -107,9 +118,9 @@ export async function deleteRule(id: number): Promise<{ success: boolean; error?
   }
 }
 
-export async function reorderRules(ruleIds: number[]): Promise<{ success: boolean; error?: string }> {
+  export async function reorderRules(ruleIds: number[]): Promise<{ success: boolean; error?: string }> {
   try {
-    const userId = await getRulesOwnerId()
+    const userId = await requireRulesEditor()
     for (let i = 0; i < ruleIds.length; i++) {
       await db
         .update(rules)
@@ -135,9 +146,9 @@ export async function getFeeProfiles(): Promise<FeeProfile[]> {
 
 export async function createFeeProfile(
   formData: FormData
-): Promise<{ success: boolean; profile?: FeeProfile; error?: string }> {
+  ): Promise<{ success: boolean; profile?: FeeProfile; error?: string }> {
   try {
-    const userId = await getRulesOwnerId()
+    const userId = await requireRulesEditor()
 
     const [result] = await db
       .insert(feeProfiles)
@@ -162,9 +173,9 @@ export async function createFeeProfile(
 
 export async function updateFeeProfile(
   formData: FormData
-): Promise<{ success: boolean; profile?: FeeProfile; error?: string }> {
+  ): Promise<{ success: boolean; profile?: FeeProfile; error?: string }> {
   try {
-    const userId = await getRulesOwnerId()
+    const userId = await requireRulesEditor()
     const id = parseInt(formData.get('id') as string, 10)
 
     const [result] = await db
@@ -188,9 +199,9 @@ export async function updateFeeProfile(
   }
 }
 
-export async function deleteFeeProfile(id: number): Promise<{ success: boolean; error?: string }> {
+  export async function deleteFeeProfile(id: number): Promise<{ success: boolean; error?: string }> {
   try {
-    const userId = await getRulesOwnerId()
+    const userId = await requireRulesEditor()
     await db.delete(feeProfiles).where(and(eq(feeProfiles.id, id), eq(feeProfiles.userId, userId)))
     revalidatePath('/')
     return { success: true }
@@ -199,9 +210,9 @@ export async function deleteFeeProfile(id: number): Promise<{ success: boolean; 
   }
 }
 
-export async function setActiveFeeProfile(id: number): Promise<{ success: boolean; error?: string }> {
+  export async function setActiveFeeProfile(id: number): Promise<{ success: boolean; error?: string }> {
   try {
-    const userId = await getRulesOwnerId()
+    const userId = await requireRulesEditor()
     
     // Deactivate all profiles
     await db
@@ -222,9 +233,9 @@ export async function setActiveFeeProfile(id: number): Promise<{ success: boolea
   }
 }
 
-export async function deactivateFeeProfile(id: number): Promise<{ success: boolean; error?: string }> {
+  export async function deactivateFeeProfile(id: number): Promise<{ success: boolean; error?: string }> {
   try {
-    const userId = await getRulesOwnerId()
+    const userId = await requireRulesEditor()
 
     await db
       .update(feeProfiles)
@@ -306,9 +317,9 @@ export async function exportAuditLogs(filters: AuditFilters): Promise<string> {
 }
 
 // Publish actions
-export async function publishRuleset(): Promise<{ success: boolean; version?: number; error?: string }> {
+  export async function publishRuleset(): Promise<{ success: boolean; version?: number; error?: string }> {
   try {
-    const userId = await getRulesOwnerId()
+    const userId = await requireRulesEditor()
 
     // Get current rules and active fee profile
     const currentRules = await db

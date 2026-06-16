@@ -27,8 +27,9 @@ export default async function DashboardPage() {
 
   const userId = session.user.id
   // Rules and fee profiles are a single shared set across all accounts; audit
-  // logs remain per-user.
+  // logs remain per-user. Only the shared-ruleset owner (Sam) may edit them.
   const rulesOwnerId = SHARED_RULES_OWNER_ID
+  const canEditRules = userId === SHARED_RULES_OWNER_ID
 
   // Fetch all data in parallel
   const [userRules, userFeeProfiles, recentLogs, latestVersion, allowedEmails] = await Promise.all([
@@ -55,13 +56,14 @@ export default async function DashboardPage() {
           <TabsContent value="rules" className="space-y-6">
             <div className="grid lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2">
-                <RulesList initialRules={userRules} />
+                <RulesList initialRules={userRules} canEdit={canEditRules} />
               </div>
               <div className="space-y-6">
                 <PublishControl
                   currentVersion={currentVersion}
                   hasUnpublishedChanges={hasUnpublishedChanges}
                   isDryRun={true}
+                  canEdit={canEditRules}
                 />
                 <FeeCalculator profile={activeProfile} />
               </div>
@@ -71,7 +73,7 @@ export default async function DashboardPage() {
           <TabsContent value="fees">
             <div className="grid lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2">
-                <FeeProfilesList initialProfiles={userFeeProfiles} />
+                <FeeProfilesList initialProfiles={userFeeProfiles} canEdit={canEditRules} />
               </div>
               <div>
                 <FeeCalculator profile={activeProfile} />
