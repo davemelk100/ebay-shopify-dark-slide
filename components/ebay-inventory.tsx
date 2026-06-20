@@ -253,7 +253,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
           <>
             {totalPages > 1 && (
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4 pb-4 border-b">
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                   <span>Show</span>
                   <Select value={String(entriesPerPage)} onValueChange={handleEntriesPerPageChange}>
                     <SelectTrigger className="w-[70px] h-8">
@@ -267,7 +267,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     </SelectContent>
                   </Select>
                   <span>per page</span>
-                  <span className="ml-2">
+                  <span className="hidden sm:inline sm:ml-2">
                     Showing {startItem}-{endItem} of {totalCount}
                   </span>
                 </div>
@@ -298,6 +298,11 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     <ChevronRight className="h-5 w-5" />
                   </Button>
                 </div>
+
+                {/* Mobile-only count, below the paginator button row */}
+                <span className="sm:hidden w-full text-center text-sm text-muted-foreground">
+                  Showing {startItem}-{endItem} of {totalCount}
+                </span>
 
                 {/* Desktop paginator: full controls with page numbers */}
                 <div className="hidden sm:flex items-center gap-1">
