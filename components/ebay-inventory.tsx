@@ -394,7 +394,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                         >
                           {item.title}
                         </a>
-                        <p className="text-sm sm:text-xs text-muted-foreground mt-1 sm:mt-0.5">
+                        <p className="text-sm text-muted-foreground mt-1 sm:mt-0.5">
                           SKU: {item.sku || item.itemId}
                         </p>
                         <div className="flex flex-col mt-2 sm:mt-1">

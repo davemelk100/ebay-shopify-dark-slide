@@ -97,7 +97,7 @@ export function EbayApiUsage() {
               </dl>
             )}
 
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Limits reset daily at midnight Pacific Time
               {usage.resetTime ? ` (period: ${usage.resetTime})` : ''}.
             </p>

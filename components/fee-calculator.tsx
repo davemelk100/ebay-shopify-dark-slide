@@ -109,7 +109,7 @@ export function FeeCalculator({ profile }: FeeCalculatorProps) {
           </div>
         )}
 
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Using profile: {profile.name}
         </p>
       </CardContent>

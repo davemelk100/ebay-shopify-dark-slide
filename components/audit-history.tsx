@@ -442,7 +442,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
           )}
         </div>
 
-        <p className="text-xs text-muted-foreground mt-4">
+        <p className="text-sm text-muted-foreground mt-4">
           Showing {filteredLogs.length} of {logs.length} records
         </p>
         </div>
@@ -468,7 +468,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
               <div className="border rounded-lg py-12 text-center">
                 <Receipt className="h-8 w-8 mx-auto text-muted-foreground/50 mb-3" />
                 <p className="text-sm font-medium text-foreground">No sales yet</p>
-                <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
+                <p className="text-sm text-muted-foreground mt-1 max-w-xs mx-auto">
                   When an offer is accepted, the full bid thread will appear here so you can
                   review how the deal was reached.
                 </p>
@@ -494,7 +494,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
                             <p className="text-sm font-medium text-foreground">
                               Sold to {sale.buyerHandle || 'buyer'}
                             </p>
-                            <p className="text-xs text-muted-foreground truncate">
+                            <p className="text-sm text-muted-foreground truncate">
                               Item {sale.itemId}
                               {' · '}
                               {entries.length} {entries.length === 1 ? 'event' : 'events'}
@@ -546,7 +546,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
                                     aria-hidden="true"
                                   />
                                   <div className="flex items-start justify-between gap-2">
-                                    <p className="text-xs font-medium text-foreground">
+                                    <p className="text-sm font-medium text-foreground">
                                       {describeEntry(entry)}
                                     </p>
                                     {entry.createdAt && (
@@ -605,7 +605,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
               </div>
             )}
 
-            <p className="text-xs text-muted-foreground mt-4">
+            <p className="text-sm text-muted-foreground mt-4">
               {salesThreads.length} {salesThreads.length === 1 ? 'sale' : 'sales'} found
             </p>
           </div>

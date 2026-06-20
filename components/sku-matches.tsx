@@ -667,7 +667,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                         <Badge variant={offer.offerStatus === 'Pending' ? 'default' : 'secondary'} className="text-xs">
                           {offer.offerStatus || 'Unknown Status'}
                         </Badge>
-                        <p className="text-xs text-muted-foreground mt-1">{offer.offerType}</p>
+                        <p className="text-sm text-muted-foreground mt-1">{offer.offerType}</p>
                       </div>
                     </div>
 
@@ -773,7 +773,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           <div className="flex flex-col gap-3">
                             <div className="flex items-start gap-2">
                               <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-500 mt-0.5 shrink-0" />
-                              <p className="text-xs font-medium text-foreground">
+                              <p className="text-sm font-medium text-foreground">
                                 Confirm this counter offer. Once sent, it&apos;s binding and can&apos;t be undone.
                               </p>
                             </div>
@@ -824,7 +824,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           </div>
                         ) : (
                           <>
-                            <p className="text-xs font-medium text-foreground mb-2">Send a counter offer to the buyer</p>
+                            <p className="text-sm font-medium text-foreground mb-2">Send a counter offer to the buyer</p>
                             <div className="flex flex-col gap-3">
                               <div className="flex flex-col gap-1">
                                 <label
@@ -962,7 +962,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           (evaluation.decision === 'counter' || evaluation.decision === 'decline') && (
                             <div className="mt-2 flex items-start gap-2 rounded-md bg-amber-100/70 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-800 p-2">
                               <ExternalLink className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400 mt-0.5 flex-shrink-0" />
-                              <p className="text-xs text-amber-900 dark:text-amber-200">
+                              <p className="text-sm text-amber-900 dark:text-amber-200">
                                 <span className="font-medium">Consider moving this deal off eBay.</span>{' '}
                                 This offer of ${offer.offerPrice.toFixed(2)} fails your rules on eBay
                                 because of marketplace fees, but it would meet all of them if completed
@@ -984,7 +984,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                         </div>
                         {evaluation.evaluations && evaluation.evaluations.length > 0 && (
                           <div className="mt-2 pt-2 border-t border-purple-200 dark:border-purple-800">
-                            <p className="text-xs font-medium text-muted-foreground mb-1">
+                            <p className="text-sm font-medium text-muted-foreground mb-1">
                               Rules processed ({evaluation.evaluations.filter(e => e.matched).length}/{evaluation.evaluations.length} matched):
                             </p>
                             <ul className="space-y-1">
@@ -1054,13 +1054,13 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                     )}
                     
                     {offer.createdTime && (
-                      <p className="text-xs text-muted-foreground mt-2">
+                      <p className="text-sm text-muted-foreground mt-2">
                         Placed: {format(new Date(offer.createdTime), 'MMM d, h:mm a')}
                       </p>
                     )}
 
                     {offer.expirationTime && (
-                      <p className="text-xs text-muted-foreground mt-2">
+                      <p className="text-sm text-muted-foreground mt-2">
                         Expires: {format(new Date(offer.expirationTime), 'MMM d, h:mm a')}
                       </p>
                     )}
@@ -1090,9 +1090,9 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                               Loading history...
                             </div>
                           ) : historyErrorId === offer.offerId ? (
-                            <p className="text-xs text-red-600 py-2">Couldn&apos;t load offer history.</p>
+                            <p className="text-sm text-red-600 py-2">Couldn&apos;t load offer history.</p>
                           ) : (historyByOffer.get(offer.offerId)?.length ?? 0) === 0 ? (
-                            <p className="text-xs text-muted-foreground py-2">
+                            <p className="text-sm text-muted-foreground py-2">
                               No recorded activity yet. Actions you take on this offer will appear here.
                             </p>
                           ) : (
@@ -1122,7 +1122,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                                       aria-hidden="true"
                                     />
                                     <div className="flex items-start justify-between gap-2">
-                                      <p className="text-xs font-medium text-foreground">
+                                      <p className="text-sm font-medium text-foreground">
                                         {describeHistoryEntry(entry)}
                                       </p>
                                       {entry.createdAt && (
