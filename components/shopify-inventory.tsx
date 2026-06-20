@@ -119,16 +119,17 @@ export function ShopifyInventory() {
 
   const hasActiveFilters = searchQuery || statusFilter !== 'all' || stockFilter !== 'all'
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status: string, large = false) => {
+    const size = large ? 'text-sm px-3 py-1' : 'text-xs h-5'
     switch (status.toLowerCase()) {
       case 'active':
-        return <Badge variant="default" className="text-xs h-5">Active</Badge>
+        return <Badge variant="default" className={size}>Active</Badge>
       case 'draft':
-        return <Badge variant="secondary" className="text-xs h-5">Draft</Badge>
+        return <Badge variant="secondary" className={size}>Draft</Badge>
       case 'archived':
-        return <Badge variant="outline" className="text-xs h-5 text-muted-foreground">Archived</Badge>
+        return <Badge variant="outline" className={`${size} text-muted-foreground`}>Archived</Badge>
       default:
-        return <Badge variant="outline" className="text-xs h-5">{status}</Badge>
+        return <Badge variant="outline" className={size}>{status}</Badge>
     }
   }
 
@@ -244,62 +245,58 @@ export function ShopifyInventory() {
                 {filteredProducts.map((product) => (
                   <div
                     key={product.id}
-                    className="flex flex-col p-4 border rounded-lg hover:bg-muted/50 transition-colors"
+                    className="flex flex-col p-4 border rounded-lg hover:bg-muted/50 transition-colors text-left"
                   >
-                    <div className="flex items-start gap-3 mb-3">
-                      {product.imageUrl ? (
-                        <img
-                          src={product.imageUrl}
-                          alt={product.imageAlt || product.title}
-                          loading="lazy"
-                          className="w-16 lg:w-24 h-auto object-contain rounded shrink-0"
-                          onError={(e) => {
-                            e.currentTarget.src = ''
-                            e.currentTarget.className = 'hidden'
-                          }}
-                        />
-                      ) : (
-                        <div className="h-16 w-16 lg:h-24 lg:w-24 bg-muted rounded flex items-center justify-center shrink-0">
-                          <Package className="h-6 w-6 lg:h-8 lg:w-8 text-muted-foreground" />
-                        </div>
-                      )}
-                      <div className="flex-1 min-w-0 text-left">
-                        <a
-                          href={getAdminUrl(product)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-medium text-sm line-clamp-2 hover:text-primary hover:underline"
-                          title={product.title}
-                        >
-                          {product.title}
-                        </a>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          SKU: {product.variants[0]?.sku || '-'}
-                        </p>
-                        <div className="flex flex-col mt-1">
-                          <span className="text-lg font-bold text-green-600">
-                            {getPriceDisplay(product)}
-                          </span>
-                          <span className={`text-xs ${product.totalInventory <= 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
-                            Inventory: {product.totalInventory}
-                          </span>
-                          <span className="text-xs text-muted-foreground mt-0.5">
-                            {product.variants.length} variant{product.variants.length === 1 ? '' : 's'}
-                          </span>
-                          {product.createdAt && (
-                            <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                              <Clock className="h-3 w-3" />
-                              Created {format(new Date(product.createdAt), 'MMM d, yyyy')}
-                            </span>
-                          )}
-                        </div>
+                    {product.imageUrl ? (
+                      <img
+                        src={product.imageUrl}
+                        alt={product.imageAlt || product.title}
+                        loading="lazy"
+                        className="w-32 h-auto object-contain rounded mb-4"
+                        onError={(e) => {
+                          e.currentTarget.src = ''
+                          e.currentTarget.className = 'hidden'
+                        }}
+                      />
+                    ) : (
+                      <div className="h-32 w-32 bg-muted rounded flex items-center justify-center mb-4">
+                        <Package className="h-8 w-8 text-muted-foreground" />
                       </div>
-                    </div>
+                    )}
 
-                    <div className="flex items-center gap-2 mt-auto">
-                      {getStatusBadge(product.status)}
+                    <a
+                      href={getAdminUrl(product)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold text-xl leading-tight text-balance hover:text-primary hover:underline"
+                      title={product.title}
+                    >
+                      {product.title}
+                    </a>
+                    <p className="text-sm text-muted-foreground mt-2">
+                      SKU: {product.variants[0]?.sku || '-'}
+                    </p>
+
+                    <span className="text-2xl font-bold text-green-600 mt-3">
+                      {getPriceDisplay(product)}
+                    </span>
+                    <span className={`text-sm mt-1 ${product.totalInventory <= 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+                      Inventory: {product.totalInventory}
+                    </span>
+                    <span className="text-sm text-muted-foreground mt-0.5">
+                      {product.variants.length} variant{product.variants.length === 1 ? '' : 's'}
+                    </span>
+                    {product.createdAt && (
+                      <span className="text-sm text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                        <Clock className="h-4 w-4" />
+                        Created {format(new Date(product.createdAt), 'MMM d, yyyy')}
+                      </span>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2 mt-4">
+                      {getStatusBadge(product.status, true)}
                       {product.productType && (
-                        <Badge variant="outline" className="text-xs h-5">
+                        <Badge variant="outline" className="text-sm px-3 py-1 font-semibold">
                           {product.productType}
                         </Badge>
                       )}
