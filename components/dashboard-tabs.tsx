@@ -37,7 +37,7 @@ export function DashboardTabs({ children }: { children: React.ReactNode }) {
       {/* Mobile: dropdown menu */}
       <div className="md:hidden">
         <Select value={value} onValueChange={setValue}>
-          <SelectTrigger className="w-full" aria-label="Select section">
+          <SelectTrigger className="w-full !h-[60px]" aria-label="Select section">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
