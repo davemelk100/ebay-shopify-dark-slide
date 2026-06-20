@@ -221,7 +221,7 @@ export function EbayOffers() {
                     <SelectTrigger className="w-[70px] h-8">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="[&_[role=option]]:py-3 sm:[&_[role=option]]:py-1.5">
                       <SelectItem value="6">6</SelectItem>
                       <SelectItem value="9">9</SelectItem>
                       <SelectItem value="12">12</SelectItem>

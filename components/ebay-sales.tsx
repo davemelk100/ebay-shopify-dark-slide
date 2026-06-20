@@ -386,7 +386,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                     <SelectTrigger className="w-[70px] h-8">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="[&_[role=option]]:py-3 sm:[&_[role=option]]:py-1.5">
                       <SelectItem value="10">10</SelectItem>
                       <SelectItem value="25">25</SelectItem>
                       <SelectItem value="50">50</SelectItem>
