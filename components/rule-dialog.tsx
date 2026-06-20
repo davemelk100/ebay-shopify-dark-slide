@@ -158,7 +158,7 @@ export function RuleDialog({
                 required
               />
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {conditionType === 'margin_percent'
                 ? 'Enter margin % (e.g., 20 means offer must yield 20% profit over cost)'
                 : conditionType === 'min_profit'
@@ -207,7 +207,7 @@ export function RuleDialog({
                   required
                 />
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {counterFormula === 'gross_percent'
                   ? 'Counter at this % of the BIN price'
                   : counterFormula === 'net_target'

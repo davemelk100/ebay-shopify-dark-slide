@@ -292,7 +292,7 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
               )}
             </div>
             {activeRules.length === 0 ? (
-              <p className="text-xs text-muted-foreground rounded-lg border border-dashed p-3 text-center">
+              <p className="text-sm text-muted-foreground rounded-lg border border-dashed p-3 text-center">
                 No active rules. Add and activate a rule to test it.
               </p>
             ) : (
@@ -317,7 +317,7 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
                       )}
                       <div className="min-w-0">
                         <p className="font-medium text-sm">{rule.name}</p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           Priority {rule.priority + 1} &middot;{' '}
                           {CONDITION_LABELS[rule.conditionType] ?? rule.conditionType}{' '}
                           {rule.conditionOperator} {rule.conditionValue} &rarr;{' '}
@@ -329,7 +329,7 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
                 })}
               </div>
             )}
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {selectedRuleIds.length} of {activeRules.length} rule
               {activeRules.length === 1 ? '' : 's'} selected
             </p>
@@ -364,12 +364,12 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
                 )}
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">{offerPctOfBin}% of BIN price</p>
+            <p className="text-sm text-muted-foreground">{offerPctOfBin}% of BIN price</p>
           </div>
 
           {/* Quick presets */}
           <div className="flex gap-2 flex-wrap">
-            <span className="text-xs text-muted-foreground self-center">Quick:</span>
+            <span className="text-sm text-muted-foreground self-center">Quick:</span>
             {[95, 90, 85, 80, 75].map((pct) => (
               <Button
                 key={pct}
@@ -417,7 +417,7 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
 
               {/* Fee breakdown */}
               <div className="bg-muted/30 rounded-lg p-3">
-                <p className="text-xs font-medium text-muted-foreground mb-2">
+                <p className="text-sm font-medium text-muted-foreground mb-2">
                   Fee Breakdown
                 </p>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -464,7 +464,7 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
               {/* Margin info */}
               {result.marginInfo && (
                 <div className="bg-muted/30 rounded-lg p-3">
-                  <p className="text-xs font-medium text-muted-foreground mb-2">
+                  <p className="text-sm font-medium text-muted-foreground mb-2">
                     Margin Analysis (from Shopify Cost)
                   </p>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -499,7 +499,7 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
               )}
 
               {result.marginInfo == null && selectedCard.shopifyCost === null && (
-                <p className="text-xs text-muted-foreground text-center">
+                <p className="text-sm text-muted-foreground text-center">
                   No cost data on this sample card &mdash; margin rules can&apos;t be evaluated.
                 </p>
               )}
@@ -507,7 +507,7 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
               {/* All rules evaluated */}
               {result.evaluations && result.evaluations.length > 0 ? (
                 <div className="bg-muted/30 rounded-lg p-3">
-                  <p className="text-xs font-medium text-muted-foreground mb-2">
+                  <p className="text-sm font-medium text-muted-foreground mb-2">
                     Rules Tested (
                     {result.evaluations.filter((e) => e.matched).length}/
                     {result.evaluations.length} matched)
@@ -529,7 +529,7 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
                   </ul>
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground text-center">
+                <p className="text-sm text-muted-foreground text-center">
                   No active rules to evaluate. Add and activate a rule first.
                 </p>
               )}
@@ -540,7 +540,7 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
                   <MessageSquare className="h-4 w-4 text-amber-600" />
                   <p className="text-sm font-medium text-foreground">Test a Counter Offer</p>
                 </div>
-                <p className="text-xs text-muted-foreground mb-3">
+                <p className="text-sm text-muted-foreground mb-3">
                   Simulate countering at a specific price to confirm it satisfies the
                   selected rules before sending it to a buyer.
                 </p>

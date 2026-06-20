@@ -97,7 +97,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
       )
     }
     if (historyErrorId === itemId) {
-      return <p className="text-xs text-red-600 py-2">Couldn&apos;t load bid history.</p>
+      return <p className="text-sm text-red-600 py-2">Couldn&apos;t load bid history.</p>
     }
     const entries = historyByItem.get(itemId) ?? []
     if (entries.length === 0) {
@@ -110,7 +110,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
               aria-hidden="true"
             />
             <div className="flex items-start justify-between gap-2">
-              <p className="text-xs font-medium text-foreground">Sale completed on eBay</p>
+              <p className="text-sm font-medium text-foreground">Sale completed on eBay</p>
               {sale.saleTime && (
                 <p className="text-[11px] text-muted-foreground whitespace-nowrap">
                   {format(new Date(sale.saleTime), 'MMM d, yyyy h:mm a')}
@@ -174,7 +174,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                 aria-hidden="true"
               />
               <div className="flex items-start justify-between gap-2">
-                <p className="text-xs font-medium text-foreground">{describeHistoryEntry(entry)}</p>
+                <p className="text-sm font-medium text-foreground">{describeHistoryEntry(entry)}</p>
                 {entry.createdAt && (
                   <p className="text-[11px] text-muted-foreground whitespace-nowrap">
                     {format(new Date(entry.createdAt), 'MMM d, yyyy h:mm a')}
@@ -478,8 +478,8 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                   </div>
                 </div>
                 
-                {/* View Mode Toggle - Mobile */}
-                <div className="flex lg:hidden items-center gap-1 border rounded-lg p-1">
+                {/* View Mode Toggle - small tablet only (hidden on mobile) */}
+                <div className="hidden sm:flex lg:hidden items-center gap-1 border rounded-lg p-1">
                   <Button
                     variant={viewMode === 'card' ? 'default' : 'ghost'}
                     size="sm"
@@ -504,7 +504,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
             
             {/* View Mode Toggle - when pagination is hidden (single page) */}
             {totalPages <= 1 && sales.length > 0 && (
-              <div className="flex justify-end mb-2">
+              <div className="hidden sm:flex justify-end mb-2">
                 <div className="flex items-center gap-1 border rounded-lg p-1">
                   <Button
                     variant={viewMode === 'card' ? 'default' : 'ghost'}
@@ -568,7 +568,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                           {sale.title}
                         </a>
                         {sale.sku && (
-                          <p className="text-xs text-muted-foreground mt-0.5">
+                          <p className="text-sm text-muted-foreground mt-0.5">
                             SKU: {sale.sku}
                           </p>
                         )}
@@ -588,13 +588,13 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                     
                     <div className="flex flex-col gap-1 mt-auto text-xs text-muted-foreground">
                       {sale.buyerUserId && (
-                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                        <span className="text-sm text-muted-foreground flex items-center gap-1">
                           <User className="h-3 w-3" />
                           {sale.buyerUserId}
                         </span>
                       )}
                       {sale.saleTime && (
-                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                        <span className="text-sm text-muted-foreground flex items-center gap-1">
                           <Clock className="h-3 w-3" />
                           Sold {format(new Date(sale.saleTime), 'MMM d, yyyy')}
                         </span>

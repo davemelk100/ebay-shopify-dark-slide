@@ -114,7 +114,7 @@ export function AllowlistManager({ initialEntries }: AllowlistManagerProps) {
                       </Badge>
                     )}
                     {entry.invitedBy && (
-                      <span className="text-xs text-muted-foreground truncate">
+                      <span className="text-sm text-muted-foreground truncate">
                         invited by {entry.invitedBy}
                       </span>
                     )}

@@ -237,7 +237,7 @@ export function RulesList({ initialRules, canEdit = false }: RulesListProps) {
                   <div className="flex-1 min-w-0 flex flex-col gap-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground">Rule Name</p>
+                        <p className="text-sm font-medium text-muted-foreground">Rule Name</p>
                         <span className="font-medium break-words">{rule.name}</span>
                       </div>
 
@@ -283,12 +283,12 @@ export function RulesList({ initialRules, canEdit = false }: RulesListProps) {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground">Condition</p>
+                        <p className="text-sm font-medium text-muted-foreground">Condition</p>
                         <p className="text-sm break-words">If {formatCondition(rule)}</p>
                       </div>
 
                       <div className="space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground">Action</p>
+                        <p className="text-sm font-medium text-muted-foreground">Action</p>
                         <Badge
                           variant="outline"
                           className={ACTION_COLORS[rule.actionType]}
@@ -299,7 +299,7 @@ export function RulesList({ initialRules, canEdit = false }: RulesListProps) {
 
                       {rule.actionType === 'counter' && formatCounterFormula(rule) && (
                         <div className="space-y-1">
-                          <p className="text-xs font-medium text-muted-foreground">Counter Formula</p>
+                          <p className="text-sm font-medium text-muted-foreground">Counter Formula</p>
                           <p className="text-sm break-words">{formatCounterFormula(rule)}</p>
                         </div>
                       )}

@@ -77,6 +77,9 @@
 @theme inline {
   --font-sans: var(--font-roboto), 'Roboto', sans-serif;
   --font-mono: var(--font-roboto-mono), 'Roboto Mono', monospace;
+  /* Make the `text-sm` utility render at 1rem */
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.5rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -120,9 +123,18 @@
     @apply border-border outline-ring/50;
   }
   html {
-    font-size: 18px;
+    font-size: 1rem;
   }
   body {
     @apply bg-background text-foreground;
+  }
+  p {
+    @apply text-sm;
+  }
+  a {
+    @apply text-sm;
+  }
+  span {
+    @apply text-sm;
   }
 }

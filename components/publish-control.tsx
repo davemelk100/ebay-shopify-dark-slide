@@ -67,7 +67,7 @@ export function PublishControl({
               <p className="text-sm font-medium text-amber-600">
                 Unpublished Changes
               </p>
-              <p className="text-xs text-amber-600/80">
+              <p className="text-sm text-amber-600/80">
                 Your rules or fee profiles have changed since the last publish.
               </p>
             </div>
@@ -81,7 +81,7 @@ export function PublishControl({
               <p className="text-sm font-medium text-emerald-600">
                 Up to Date
               </p>
-              <p className="text-xs text-emerald-600/80">
+              <p className="text-sm text-emerald-600/80">
                 All changes have been published.
               </p>
             </div>

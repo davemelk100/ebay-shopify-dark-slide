@@ -44,7 +44,7 @@ export function DashboardTabs({ children }: { children: React.ReactNode }) {
             {TABS.map((tab) => (
               <SelectItem key={tab.value} value={tab.value}>
                 <span className="flex items-center gap-2">
-                  <tab.icon className="h-4 w-4" />
+                  <tab.icon className="h-4 w-4 fill-primary/20 text-primary" />
                   {tab.label}
                 </span>
               </SelectItem>
@@ -55,10 +55,14 @@ export function DashboardTabs({ children }: { children: React.ReactNode }) {
 
       {/* Tablet & desktop: tab list */}
       <div className="hidden md:block">
-        <TabsList className="flex w-full h-auto">
+        <TabsList aria-label="Main navigation" className="flex w-full h-auto">
           {TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value} className="flex-1 gap-1.5">
-              <tab.icon className="h-4 w-4" />
+            <TabsTrigger
+              key={tab.value}
+              value={tab.value}
+              className="relative flex-1 gap-1.5 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=active]:bg-background/40 data-[state=active]:backdrop-blur-md data-[state=active]:backdrop-saturate-150 data-[state=active]:border-white/40 data-[state=active]:ring-1 data-[state=active]:ring-white/20 data-[state=active]:shadow-lg dark:data-[state=active]:bg-foreground/10 dark:data-[state=active]:border-white/10"
+            >
+              <tab.icon className="h-4 w-4 fill-primary/20 text-primary" />
               {tab.label}
             </TabsTrigger>
           ))}

@@ -330,7 +330,7 @@ export function EbayOffers() {
                     </a>
                     
                     {/* Row 2: SKU */}
-                    <p className="text-xs text-muted-foreground mt-0.5">
+                    <p className="text-sm text-muted-foreground mt-0.5">
                       SKU: {offer.itemSku || offer.itemId}
                     </p>
                     
