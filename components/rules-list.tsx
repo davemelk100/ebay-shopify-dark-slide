@@ -166,10 +166,11 @@ export function RulesList({ initialRules, canEdit = false }: RulesListProps) {
             </Badge>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
           <Button
             variant="outline"
             size="sm"
+            className="w-full sm:w-auto"
             onClick={() => setTestDialogOpen(true)}
           >
             <FlaskConical className="h-4 w-4 mr-2" />
@@ -179,6 +180,7 @@ export function RulesList({ initialRules, canEdit = false }: RulesListProps) {
             <Button
               size="icon"
               aria-label="Add Rule"
+              className="w-full sm:w-9"
               onClick={() => {
                 setEditingRule(null)
                 setDialogOpen(true)
