@@ -155,10 +155,10 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
     <Card>
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle className="text-lg">Audit History</CardTitle>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
           {/* View selector: dropdown on mobile, segmented buttons on larger screens */}
           <Select value={view} onValueChange={(v) => setView(v as 'all' | 'sales' | 'ebay-sales')}>
-            <SelectTrigger className="sm:hidden w-[160px] h-9" aria-label="History view">
+            <SelectTrigger className="sm:hidden w-full h-9" aria-label="History view">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -223,13 +223,13 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
               Past Sales
             </button>
           </div>
-          <Button variant="outline" size="icon" onClick={handleRefresh} disabled={loading} aria-label="Refresh">
+          <Button variant="outline" onClick={handleRefresh} disabled={loading} aria-label="Refresh" className="w-full justify-center sm:w-9 sm:px-0">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            <span className="sr-only">Refresh</span>
+            <span className="sm:sr-only">Refresh</span>
           </Button>
-          <Button variant="outline" size="icon" onClick={handleExport} disabled={loading} aria-label="Export CSV">
+          <Button variant="outline" onClick={handleExport} disabled={loading} aria-label="Export CSV" className="w-full justify-center sm:w-9 sm:px-0">
             <Download className="h-4 w-4" />
-            <span className="sr-only">Export CSV</span>
+            <span className="sm:sr-only">Export CSV</span>
           </Button>
         </div>
       </CardHeader>
