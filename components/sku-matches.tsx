@@ -641,9 +641,9 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             {offer.itemTitle || 'Unknown Item'}
                             <ExternalLink className="h-3 w-3 flex-shrink-0" />
                           </a>
-                          <p className="text-xs text-muted-foreground">Item ID: {offer.itemId}</p>
+                          <p className="text-sm text-muted-foreground">Item ID: {offer.itemId}</p>
                           {offer.itemSku && (
-                            <p className="text-xs text-muted-foreground flex items-center gap-1">
+                            <p className="text-sm text-muted-foreground flex items-center gap-1">
                               eBay SKU: <span className="font-mono bg-muted px-1 rounded">{offer.itemSku}</span>
                               {shopify?.sku && shopify.sku === offer.itemSku && (
                                 <Check className="h-3 w-3 text-green-600" aria-label="SKUs match" />
@@ -651,15 +651,15 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             </p>
                           )}
                           {shopify && (
-                            <p className="text-xs text-muted-foreground flex items-center gap-1">
+                            <p className="text-sm text-muted-foreground flex items-center gap-1">
                               Shopify SKU: <span className="font-mono bg-muted px-1 rounded">{shopify.sku || '—'}</span>
                               {shopify.sku && shopify.sku === offer.itemSku && (
                                 <Check className="h-3 w-3 text-green-600" aria-label="SKUs match" />
                               )}
                             </p>
                           )}
-                          <p className="text-xs text-muted-foreground">Offer ID: {offer.offerId}</p>
-                          <p className="text-xs text-muted-foreground">Buyer: {offer.buyerUserId || 'Unknown'}</p>
+                          <p className="text-sm text-muted-foreground">Offer ID: {offer.offerId}</p>
+                          <p className="text-sm text-muted-foreground">Buyer: {offer.buyerUserId || 'Unknown'}</p>
                         </div>
                       </div>
                       <div className="text-left sm:text-right">
