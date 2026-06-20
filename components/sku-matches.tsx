@@ -598,7 +598,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   return (
     <div>
       {/* Active eBay Bids */}
-      <Card className="mb-6 border-purple-200 bg-purple-50/50 dark:border-purple-900 dark:bg-purple-950/20">
+      <Card className="mb-6 py-0 border-purple-200 bg-purple-50/50 dark:border-purple-900 dark:bg-purple-950/20">
         <CardContent className="p-4">
           <div className="flex items-center gap-2 mb-3">
             <DollarSign className="h-4 w-4 text-purple-600" />
