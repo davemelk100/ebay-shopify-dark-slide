@@ -155,7 +155,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
     <Card>
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle className="text-lg">Audit History</CardTitle>
-        <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+        <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center">
           {/* View selector: dropdown on mobile, segmented buttons on larger screens */}
           <Select value={view} onValueChange={(v) => setView(v as 'all' | 'sales' | 'ebay-sales')}>
             <SelectTrigger className="sm:hidden w-full h-9" aria-label="History view">
