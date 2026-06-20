@@ -46,7 +46,16 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
         <div className="flex h-16 items-center justify-between">
           <div className="flex items-center gap-0 sm:gap-3">
             <div>
-              <h1 className="font-semibold text-lg">Offer Automation</h1>
+              <h1 className="font-semibold text-lg">
+                <span aria-hidden="true">
+                  <span style={{ color: '#E53238' }}>O</span>
+                  <span style={{ color: '#0064D2' }}>f</span>
+                  <span style={{ color: '#F5AF02' }}>f</span>
+                  <span style={{ color: '#86B817' }}>e</span>
+                  <span style={{ color: '#E53238' }}>r</span>
+                </span>
+                <span className="sr-only">Offer</span> Automation
+              </h1>
             </div>
           </div>
 
