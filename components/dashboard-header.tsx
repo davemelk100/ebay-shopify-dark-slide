@@ -53,7 +53,7 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
                   <span style={{ color: '#F5AF02' }}>F</span>
                   <span style={{ color: '#86B817' }}>R</span>
                 </span>
-                <span className="sr-only">Offer</span> Automation
+                <span className="sr-only">Offer</span> AUTOMATION
               </h1>
             </div>
           </div>
