@@ -267,7 +267,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     </SelectContent>
                   </Select>
                   <span>per page</span>
-                  <span className="w-full sm:w-auto sm:ml-2">
+                  <span className="hidden sm:inline sm:ml-2">
                     Showing {startItem}-{endItem} of {totalCount}
                   </span>
                 </div>
@@ -298,6 +298,11 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     <ChevronRight className="h-5 w-5" />
                   </Button>
                 </div>
+
+                {/* Mobile-only count, below the paginator button row */}
+                <span className="sm:hidden w-full text-center text-sm text-muted-foreground">
+                  Showing {startItem}-{endItem} of {totalCount}
+                </span>
 
                 {/* Desktop paginator: full controls with page numbers */}
                 <div className="hidden sm:flex items-center gap-1">
