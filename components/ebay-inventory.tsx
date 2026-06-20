@@ -152,7 +152,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
     <div className={className}>
       
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 mb-4 pb-4 border-b">
+      <div className="flex flex-wrap items-center gap-3 mb-2 pb-4 border-b">
         <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -259,7 +259,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     <SelectTrigger className="w-[70px] h-8">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="[&_[role=option]]:py-3 sm:[&_[role=option]]:py-1.5">
+                    <SelectContent className="[&_[role=option]]:py-3 sm:[&_[role=option]]:py-1.5 [&_[role=option]_svg]:size-6 sm:[&_[role=option]_svg]:size-4">
                       <SelectItem value="10">10</SelectItem>
                       <SelectItem value="25">25</SelectItem>
                       <SelectItem value="50">50</SelectItem>
@@ -309,7 +309,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-8 w-8 rounded-full"
+                    className="h-9 w-9 rounded-full shadow-md"
                     onClick={() => setPage(1)}
                     disabled={page <= 1 || loading}
                   >
@@ -318,7 +318,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-8 w-8 rounded-full"
+                    className="h-9 w-9 rounded-full shadow-md"
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page <= 1 || loading}
                   >
@@ -333,7 +333,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                         key={pageNum}
                         variant={page === pageNum ? "default" : "outline"}
                         size="icon"
-                        className="h-8 w-8 rounded-full"
+                        className="h-9 w-9 rounded-full shadow-md"
                         onClick={() => setPage(pageNum as number)}
                         disabled={loading}
                       >
@@ -345,7 +345,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-8 w-8 rounded-full"
+                    className="h-9 w-9 rounded-full shadow-md"
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     disabled={page >= totalPages || loading}
                   >
@@ -354,7 +354,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-8 w-8 rounded-full"
+                    className="h-9 w-9 rounded-full shadow-md"
                     onClick={() => setPage(totalPages)}
                     disabled={page >= totalPages || loading}
                   >
