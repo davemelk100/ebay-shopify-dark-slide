@@ -46,7 +46,7 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
         <div className="flex h-16 items-center justify-between">
           <div className="flex items-center gap-0 sm:gap-3">
             <div>
-              <h1 className="font-semibold text-2xl">
+              <h1 className="font-semibold text-lg [&_span]:text-[length:inherit]">
                 <span aria-hidden="true">
                   <span style={{ color: '#E53238' }}>O</span>
                   <span style={{ color: '#0064D2' }}>f</span>
