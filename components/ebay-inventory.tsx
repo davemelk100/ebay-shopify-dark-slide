@@ -152,7 +152,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
     <div className={className}>
       
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 mb-4 pb-4 border-b">
+      <div className="flex flex-wrap items-center gap-3 mb-2 pb-4 border-b">
         <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
