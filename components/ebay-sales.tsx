@@ -478,8 +478,8 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                   </div>
                 </div>
                 
-                {/* View Mode Toggle - Mobile */}
-                <div className="flex lg:hidden items-center gap-1 border rounded-lg p-1">
+                {/* View Mode Toggle - small tablet only (hidden on mobile) */}
+                <div className="hidden sm:flex lg:hidden items-center gap-1 border rounded-lg p-1">
                   <Button
                     variant={viewMode === 'card' ? 'default' : 'ghost'}
                     size="sm"
@@ -504,7 +504,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
             
             {/* View Mode Toggle - when pagination is hidden (single page) */}
             {totalPages <= 1 && sales.length > 0 && (
-              <div className="flex justify-end mb-2">
+              <div className="hidden sm:flex justify-end mb-2">
                 <div className="flex items-center gap-1 border rounded-lg p-1">
                   <Button
                     variant={viewMode === 'card' ? 'default' : 'ghost'}
