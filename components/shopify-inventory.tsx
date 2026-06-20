@@ -457,10 +457,7 @@ export function ShopifyInventory() {
                     <span className="text-2xl font-bold text-green-600 mt-3">
                       {getPriceDisplay(product)}
                     </span>
-                    <span className={`text-sm mt-1 ${product.totalInventory <= 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
-                      Inventory: {product.totalInventory}
-                    </span>
-                    <span className="text-sm text-muted-foreground mt-0.5">
+                    <span className="text-sm text-muted-foreground mt-1">
                       {product.variants.length} variant{product.variants.length === 1 ? '' : 's'}
                     </span>
                     {product.createdAt && (
@@ -495,7 +492,6 @@ export function ShopifyInventory() {
                       <TableHead>Product</TableHead>
                       <TableHead>SKU</TableHead>
                       <TableHead className="text-right">Price</TableHead>
-                      <TableHead className="text-center">Inventory</TableHead>
                       <TableHead className="text-center">Variants</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Type</TableHead>
@@ -537,8 +533,7 @@ export function ShopifyInventory() {
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground font-mono">{product.variants[0]?.sku || '-'}</TableCell>
                         <TableCell className="text-right font-bold text-green-600">{getPriceDisplay(product)}</TableCell>
-                        <TableCell className={`text-center ${product.totalInventory <= 0 ? 'text-destructive' : ''}`}>{product.totalInventory}</TableCell>
-                        <TableCell className="text-center">{product.variants.length}</TableCell>
+                          <TableCell className="text-center">{product.variants.length}</TableCell>
                         <TableCell>{getStatusBadge(product.status)}</TableCell>
                         <TableCell className="text-xs">{product.productType || '-'}</TableCell>
                         <TableCell className="text-xs text-muted-foreground">
@@ -609,12 +604,6 @@ export function ShopifyInventory() {
                         <div className="flex flex-col">
                           <dt className="text-xs text-muted-foreground">Price</dt>
                           <dd className="font-bold text-green-600">{getPriceDisplay(product)}</dd>
-                        </div>
-                        <div className="flex flex-col">
-                          <dt className="text-xs text-muted-foreground">Inventory</dt>
-                          <dd className={product.totalInventory <= 0 ? 'text-destructive' : ''}>
-                            {product.totalInventory}
-                          </dd>
                         </div>
                         <div className="flex flex-col">
                           <dt className="text-xs text-muted-foreground">Variants</dt>
