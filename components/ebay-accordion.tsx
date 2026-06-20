@@ -29,11 +29,6 @@ export function EbayAccordion() {
 
   return (
     <div className="space-y-4 px-4">
-      {inventoryCount !== null && inventoryCount > 0 && (
-        <div className="text-sm font-normal text-muted-foreground">
-          {inventoryCount.toLocaleString()} active listings
-        </div>
-      )}
       <EbayInventory onCountChange={handleInventoryCountChange} />
     </div>
   )
