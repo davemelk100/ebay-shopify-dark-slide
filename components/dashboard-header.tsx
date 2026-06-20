@@ -42,7 +42,7 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
 
   return (
     <header className="border-b bg-card">
-      <div className="container mx-auto px-1.5 sm:px-4 max-w-7xl">
+      <div className="container mx-auto px-4 sm:px-6 max-w-7xl">
         <div className="flex h-16 items-center justify-between">
           <div className="flex items-center gap-0 sm:gap-3">
             <div>
