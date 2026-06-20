@@ -44,7 +44,7 @@ export function DashboardTabs({ children }: { children: React.ReactNode }) {
             {TABS.map((tab) => (
               <SelectItem key={tab.value} value={tab.value}>
                 <span className="flex items-center gap-2">
-                  <tab.icon className="size-5 fill-primary/20 text-primary" />
+                  <tab.icon className="size-7 sm:size-5 fill-primary/20 text-primary" />
                   {tab.label}
                 </span>
               </SelectItem>
