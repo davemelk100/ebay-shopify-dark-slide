@@ -1,32 +1,17 @@
 'use client'
 
-import { useState, useCallback, useEffect } from 'react'
-import { Loader2 } from 'lucide-react'
+import { useState, useCallback } from 'react'
 import { EbayInventory } from '@/components/ebay-inventory'
 
 export function EbayAccordion() {
-  const [inventoryCount, setInventoryCount] = useState<number | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-
-  useEffect(() => {
-    // Show loading state briefly on initial mount
-    const timer = setTimeout(() => setIsLoading(false), 500)
-    return () => clearTimeout(timer)
-  }, [])
+  const [, setInventoryCount] = useState<number | null>(null)
 
   const handleInventoryCountChange = useCallback((count: number) => {
     setInventoryCount(prev => prev === count ? prev : count)
   }, [])
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        <span className="ml-3 text-muted-foreground">Loading eBay data...</span>
-      </div>
-    )
-  }
-
+  // Mount EbayInventory immediately — it renders its own skeleton while the
+  // real inventory request is in flight, so no artificial delay is needed.
   return (
     <div className="space-y-4 px-4">
       <EbayInventory onCountChange={handleInventoryCountChange} />
