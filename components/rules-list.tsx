@@ -157,7 +157,7 @@ export function RulesList({ initialRules, canEdit = false }: RulesListProps) {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
         <div className="flex items-center gap-2">
           <CardTitle className="text-lg">Automation Rules</CardTitle>
           {!canEdit && (
