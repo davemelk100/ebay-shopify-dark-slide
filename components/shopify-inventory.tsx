@@ -39,12 +39,16 @@ export function ShopifyInventory() {
     setProducts([])
 
     try {
-      // Fetch every page, but append each page to state as it arrives so the
-      // first products render immediately instead of waiting for the entire
-      // catalog (which can be hundreds of products) to load.
+      // Render the first batch immediately so the user sees products right away,
+      // then keep crawling the rest of the catalog in the background. We
+      // accumulate later pages in a local buffer and flush to state once at the
+      // end instead of calling setProducts on every batch — for large catalogs
+      // that avoids re-rendering (and re-filtering) the entire growing list
+      // dozens of times during load.
       let cursor: string | undefined = undefined
       let hasNextPage = true
       let firstPage = true
+      const allProducts: ShopifyProduct[] = []
 
       while (hasNextPage) {
         const result = await getShopifyProducts(100, cursor)
@@ -57,15 +61,23 @@ export function ShopifyInventory() {
           break
         }
 
-        setProducts(prev => [...prev, ...result.products])
+        allProducts.push(...result.products)
 
         if (firstPage) {
+          // Show the first page and drop the loading skeleton right away.
+          setProducts(result.products)
           setLoading(false)
           firstPage = false
         }
 
         hasNextPage = result.pageInfo?.hasNextPage ?? false
         cursor = result.pageInfo?.endCursor
+      }
+
+      // Single update with the full catalog (covers everything beyond the first
+      // batch). No-op visually when there was only one page.
+      if (allProducts.length > 0) {
+        setProducts(allProducts)
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
