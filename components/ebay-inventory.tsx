@@ -276,26 +276,26 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                 <div className="flex sm:hidden items-center justify-between gap-2 w-full">
                   <Button
                     variant="outline"
-                    size="sm"
-                    className="h-9 flex-1"
+                    size="icon"
+                    className="h-11 w-11 rounded-full shrink-0"
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page <= 1 || loading}
+                    aria-label="Previous page"
                   >
-                    <ChevronLeft className="h-4 w-4 mr-1" />
-                    Prev
+                    <ChevronLeft className="h-5 w-5" />
                   </Button>
                   <span className="text-sm text-muted-foreground whitespace-nowrap px-1">
                     Page {page} of {totalPages}
                   </span>
                   <Button
                     variant="outline"
-                    size="sm"
-                    className="h-9 flex-1"
+                    size="icon"
+                    className="h-11 w-11 rounded-full shrink-0"
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     disabled={page >= totalPages || loading}
+                    aria-label="Next page"
                   >
-                    Next
-                    <ChevronRight className="h-4 w-4 ml-1" />
+                    <ChevronRight className="h-5 w-5" />
                   </Button>
                 </div>
 
