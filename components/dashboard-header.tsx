@@ -47,7 +47,7 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
           <div className="flex items-center gap-0 sm:gap-3">
             <div>
               <h1 className="font-semibold text-lg [&_span]:text-[length:inherit]">
-                <span aria-hidden="true">
+                <span aria-hidden="true" className="!text-2xl">
                   <span style={{ color: '#E53238' }}>O</span>
                   <span style={{ color: '#0064D2' }}>f</span>
                   <span style={{ color: '#F5AF02' }}>f</span>
