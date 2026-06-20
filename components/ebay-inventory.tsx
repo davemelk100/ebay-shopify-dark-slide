@@ -192,8 +192,8 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
           </Button>
         )}
         
-        {/* View Mode Toggle */}
-        <div className="flex items-center gap-1 border rounded-lg p-1 ml-auto">
+        {/* View Mode Toggle (hidden on mobile; card view is forced there) */}
+        <div className="hidden sm:flex items-center gap-1 border rounded-lg p-1 ml-auto">
           <Button
             variant={viewMode === 'card' ? 'default' : 'ghost'}
             size="sm"
