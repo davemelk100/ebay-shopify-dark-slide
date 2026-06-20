@@ -48,11 +48,11 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
             <div>
               <h1 className="font-semibold text-lg [&_span]:text-[length:inherit]">
                 <span aria-hidden="true" className="!text-2xl">
-                  <span style={{ color: '#E53238' }}>O</span>
-                  <span style={{ color: '#0064D2' }}>f</span>
-                  <span style={{ color: '#F5AF02' }}>f</span>
-                  <span style={{ color: '#86B817' }}>e</span>
-                  <span style={{ color: '#E53238' }}>r</span>
+                  <span style={{ color: '#E53238' }}>o</span>
+                  <span style={{ color: '#0064D2' }}>F</span>
+                  <span style={{ color: '#F5AF02' }}>F</span>
+                  <span style={{ color: '#86B817' }}>E</span>
+                  <span style={{ color: '#E53238' }}>R</span>
                 </span>
                 <span className="sr-only">Offer</span> Automation
               </h1>
