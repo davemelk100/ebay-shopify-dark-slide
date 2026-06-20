@@ -309,7 +309,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-8 w-8 rounded-full"
+                    className="h-9 w-9 rounded-full shadow-md"
                     onClick={() => setPage(1)}
                     disabled={page <= 1 || loading}
                   >
@@ -318,7 +318,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-8 w-8 rounded-full"
+                    className="h-9 w-9 rounded-full shadow-md"
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page <= 1 || loading}
                   >
@@ -333,7 +333,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                         key={pageNum}
                         variant={page === pageNum ? "default" : "outline"}
                         size="icon"
-                        className="h-8 w-8 rounded-full"
+                        className="h-9 w-9 rounded-full shadow-md"
                         onClick={() => setPage(pageNum as number)}
                         disabled={loading}
                       >
@@ -345,7 +345,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-8 w-8 rounded-full"
+                    className="h-9 w-9 rounded-full shadow-md"
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     disabled={page >= totalPages || loading}
                   >
@@ -354,7 +354,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-8 w-8 rounded-full"
+                    className="h-9 w-9 rounded-full shadow-md"
                     onClick={() => setPage(totalPages)}
                     disabled={page >= totalPages || loading}
                   >

@@ -362,7 +362,7 @@ export function ShopifyInventory() {
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-8 w-8 rounded-full"
+                    className="h-9 w-9 rounded-full shadow-md"
                     onClick={() => setPage(1)}
                     disabled={currentPage <= 1}
                   >
@@ -371,7 +371,7 @@ export function ShopifyInventory() {
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-8 w-8 rounded-full"
+                    className="h-9 w-9 rounded-full shadow-md"
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={currentPage <= 1}
                   >
@@ -386,7 +386,7 @@ export function ShopifyInventory() {
                         key={pageNum}
                         variant={currentPage === pageNum ? "default" : "outline"}
                         size="icon"
-                        className="h-8 w-8 rounded-full"
+                        className="h-9 w-9 rounded-full shadow-md"
                         onClick={() => setPage(pageNum as number)}
                       >
                         {pageNum}
@@ -397,7 +397,7 @@ export function ShopifyInventory() {
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-8 w-8 rounded-full"
+                    className="h-9 w-9 rounded-full shadow-md"
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     disabled={currentPage >= totalPages}
                   >
@@ -406,7 +406,7 @@ export function ShopifyInventory() {
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-8 w-8 rounded-full"
+                    className="h-9 w-9 rounded-full shadow-md"
                     onClick={() => setPage(totalPages)}
                     disabled={currentPage >= totalPages}
                   >
