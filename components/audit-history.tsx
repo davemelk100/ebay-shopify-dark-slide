@@ -155,9 +155,23 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
     <Card>
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle className="text-lg">Audit History</CardTitle>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center">
+          {/* View selector: dropdown on mobile, segmented buttons on larger screens */}
+          <Select value={view} onValueChange={(v) => setView(v as 'all' | 'sales' | 'ebay-sales')}>
+            <SelectTrigger className="sm:hidden w-full h-9" aria-label="History view">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Activity</SelectItem>
+              <SelectItem value="sales">
+                Sales{salesThreads.length > 0 ? ` (${salesThreads.length})` : ''}
+              </SelectItem>
+              <SelectItem value="ebay-sales">Past Sales</SelectItem>
+            </SelectContent>
+          </Select>
+
           {/* View toggle: all activity vs. sold bid threads */}
-          <div className="inline-flex rounded-md border p-0.5" role="tablist" aria-label="History view">
+          <div className="hidden sm:inline-flex rounded-md border p-0.5" role="tablist" aria-label="History view">
             <button
               type="button"
               role="tab"
@@ -209,13 +223,13 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
               Past Sales
             </button>
           </div>
-          <Button variant="outline" size="icon" onClick={handleRefresh} disabled={loading} aria-label="Refresh">
+          <Button variant="outline" onClick={handleRefresh} disabled={loading} aria-label="Refresh" className="w-full justify-center sm:w-9 sm:px-0">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            <span className="sr-only">Refresh</span>
+            <span className="sm:sr-only">Refresh</span>
           </Button>
-          <Button variant="outline" size="icon" onClick={handleExport} disabled={loading} aria-label="Export CSV">
+          <Button variant="outline" onClick={handleExport} disabled={loading} aria-label="Export CSV" className="w-full justify-center sm:w-9 sm:px-0">
             <Download className="h-4 w-4" />
-            <span className="sr-only">Export CSV</span>
+            <span className="sm:sr-only">Export CSV</span>
           </Button>
         </div>
       </CardHeader>
