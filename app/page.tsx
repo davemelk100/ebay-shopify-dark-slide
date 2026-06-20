@@ -53,7 +53,7 @@ export default async function DashboardPage() {
     <div className="min-h-screen bg-background">
       <DashboardHeader user={session.user} />
 
-      <main className="container mx-auto px-0 py-8 max-w-7xl">
+      <main className="container mx-auto px-0 py-0 max-w-7xl">
         <DashboardTabs>
           <TabsContent value="rules" className="space-y-6">
             <div className="grid lg:grid-cols-3 gap-6">
