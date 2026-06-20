@@ -18,8 +18,9 @@ import { SkuMatches } from '@/components/sku-matches'
 import { AllowlistManager } from '@/components/allowlist-manager'
 import { TabsContent } from '@/components/ui/tabs'
 import { DashboardTabs } from '@/components/dashboard-tabs'
-import { getAuditLogs, exportAuditLogs } from '@/app/actions/rules'
+import { getAuditLogs, exportAuditLogs, getRulePermissions, getRuleAdmins } from '@/app/actions/rules'
 import { getAllowedEmails } from '@/app/actions/allowlist'
+import { RuleAdminsManager } from '@/components/rule-admins-manager'
 
 export default async function DashboardPage() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -27,17 +28,19 @@ export default async function DashboardPage() {
 
   const userId = session.user.id
   // Rules and fee profiles are a single shared set across all accounts; audit
-  // logs remain per-user. Only the shared-ruleset owner (Sam) may edit them.
+  // logs remain per-user. Sam (the primary owner) or any backup admin Sam
+  // designates may edit the one shared ruleset.
   const rulesOwnerId = SHARED_RULES_OWNER_ID
-  const canEditRules = userId === SHARED_RULES_OWNER_ID
+  const { canEdit: canEditRules, isPrimaryOwner } = await getRulePermissions()
 
   // Fetch all data in parallel
-  const [userRules, userFeeProfiles, recentLogs, latestVersion, allowedEmails] = await Promise.all([
+  const [userRules, userFeeProfiles, recentLogs, latestVersion, allowedEmails, ruleAdmins] = await Promise.all([
     db.select().from(rules).where(eq(rules.userId, rulesOwnerId)).orderBy(rules.priority),
     db.select().from(feeProfiles).where(eq(feeProfiles.userId, rulesOwnerId)),
     db.select().from(auditLog).where(eq(auditLog.userId, userId)).orderBy(desc(auditLog.createdAt)).limit(100),
     db.select().from(rulesetVersions).where(eq(rulesetVersions.userId, rulesOwnerId)).orderBy(desc(rulesetVersions.version)).limit(1),
     getAllowedEmails(),
+    isPrimaryOwner ? getRuleAdmins() : Promise.resolve([]),
   ])
 
   const activeProfile = userFeeProfiles.find((p) => p.isActive) || null
@@ -103,7 +106,8 @@ export default async function DashboardPage() {
           </TabsContent>
 
           <TabsContent value="access">
-            <div className="max-w-2xl">
+            <div className="max-w-2xl space-y-6">
+              {isPrimaryOwner && <RuleAdminsManager initialAdmins={ruleAdmins} />}
               <AllowlistManager initialEntries={allowedEmails} />
             </div>
           </TabsContent>

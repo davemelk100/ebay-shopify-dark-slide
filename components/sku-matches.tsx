@@ -618,25 +618,25 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                     className="p-3 rounded-lg bg-white/50 dark:bg-black/20 border"
                   >
                     <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2">
-                      <div className="flex gap-3">
+                      <div className="flex flex-col sm:flex-row gap-3">
                         {offer.itemPictureUrl ? (
                           <img
                             src={offer.itemPictureUrl || "/placeholder.svg"}
                             alt={offer.itemTitle || 'Item'}
-                            className="w-16 h-16 sm:w-20 sm:h-20 rounded flex-shrink-0 border object-contain bg-muted"
+                            className="w-32 h-auto sm:w-20 sm:h-20 rounded flex-shrink-0 border object-contain bg-muted"
                             crossOrigin="anonymous"
                           />
                         ) : (
-                          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-muted rounded flex items-center justify-center flex-shrink-0 border">
-                            <DollarSign className="h-6 w-6 text-muted-foreground" />
+                          <div className="w-32 h-32 sm:w-20 sm:h-20 bg-muted rounded flex items-center justify-center flex-shrink-0 border">
+                            <DollarSign className="h-8 w-8 sm:h-6 sm:w-6 text-muted-foreground" />
                           </div>
                         )}
-                        <div>
+                        <div className="text-left min-w-0">
                           <a
                             href={`https://www.ebay.com/itm/${offer.itemId}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="font-medium text-sm text-primary hover:text-primary/70 transition-colors inline-flex items-center gap-1"
+                            className="font-bold text-lg leading-tight sm:font-medium sm:text-sm text-primary hover:text-primary/70 transition-colors inline-flex items-center gap-1"
                           >
                             {offer.itemTitle || 'Unknown Item'}
                             <ExternalLink className="h-3 w-3 flex-shrink-0" />
@@ -663,7 +663,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                         </div>
                       </div>
                       <div className="text-left sm:text-right">
-                        <p className="text-lg font-bold text-green-600">${offer.offerPrice.toFixed(2)}</p>
+                        <p className="text-2xl sm:text-lg font-bold text-green-600">${offer.offerPrice.toFixed(2)}</p>
                         <Badge variant={offer.offerStatus === 'Pending' ? 'default' : 'secondary'} className="text-xs">
                           {offer.offerStatus || 'Unknown Status'}
                         </Badge>
@@ -672,7 +672,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                     </div>
 
                     {/* Shopify & eBay data points */}
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3 pt-3 border-t text-xs">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3 pt-3 border-t text-xs text-left">
                       <div>
                         <p className="text-muted-foreground">Shopify Created</p>
                         <p className="font-medium text-foreground">

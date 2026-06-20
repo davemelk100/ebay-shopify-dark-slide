@@ -167,8 +167,18 @@ export const allowedEmail = pgTable("allowed_email", {
   createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow(),
 })
 
+// Backup/alternate rule admins. Emails listed here may edit the single shared
+// ruleset in addition to Sam (the primary owner). Only Sam can manage this list.
+export const ruleAdmins = pgTable("rule_admins", {
+  id: text("id").primaryKey().default("gen_random_uuid()"),
+  email: text("email").notNull().unique(),
+  addedBy: text("addedBy"),
+  createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow(),
+})
+
 // Type exports
 export type User = typeof user.$inferSelect
+export type RuleAdmin = typeof ruleAdmins.$inferSelect
 export type AllowedEmail = typeof allowedEmail.$inferSelect
 export type Rule = typeof rules.$inferSelect
 export type NewRule = typeof rules.$inferInsert

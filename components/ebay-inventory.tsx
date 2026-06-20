@@ -272,7 +272,35 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                   </span>
                 </div>
                 
-                <div className="flex items-center gap-1">
+                {/* Mobile paginator: compact Prev / Page X of Y / Next */}
+                <div className="flex sm:hidden items-center justify-between gap-2 w-full">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 flex-1"
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={page <= 1 || loading}
+                  >
+                    <ChevronLeft className="h-4 w-4 mr-1" />
+                    Prev
+                  </Button>
+                  <span className="text-sm text-muted-foreground whitespace-nowrap px-1">
+                    Page {page} of {totalPages}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 flex-1"
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={page >= totalPages || loading}
+                  >
+                    Next
+                    <ChevronRight className="h-4 w-4 ml-1" />
+                  </Button>
+                </div>
+
+                {/* Desktop paginator: full controls with page numbers */}
+                <div className="hidden sm:flex items-center gap-1">
                   <Button
                     variant="outline"
                     size="icon"
