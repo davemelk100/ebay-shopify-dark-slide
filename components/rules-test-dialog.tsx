@@ -369,7 +369,7 @@ export function RulesTestDialog({ open, onOpenChange, rules }: RulesTestDialogPr
 
           {/* Quick presets */}
           <div className="flex gap-2 flex-wrap">
-            <span className="text-xs text-muted-foreground self-center">Quick:</span>
+            <span className="text-sm text-muted-foreground self-center">Quick:</span>
             {[95, 90, 85, 80, 75].map((pct) => (
               <Button
                 key={pct}

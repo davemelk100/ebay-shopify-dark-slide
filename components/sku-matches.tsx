@@ -900,7 +900,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                       <div className="mt-3 p-3 rounded-lg bg-purple-100/60 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-800">
                         <div className="flex items-center justify-between gap-2 flex-wrap">
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-medium text-muted-foreground">Rule recommends:</span>
+                            <span className="text-sm font-medium text-muted-foreground">Rule recommends:</span>
                             <Badge
                               className={`text-xs ${
                                 evaluation.decision === 'accept'

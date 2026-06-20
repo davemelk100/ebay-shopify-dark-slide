@@ -94,7 +94,7 @@ export function RuleAdminsManager({ initialAdmins }: RuleAdminsManagerProps) {
                 <div className="min-w-0">
                   <p className="font-medium truncate">{admin.email}</p>
                   {admin.addedBy && (
-                    <span className="text-xs text-muted-foreground truncate">
+                    <span className="text-sm text-muted-foreground truncate">
                       added by {admin.addedBy}
                     </span>
                   )}

@@ -70,8 +70,8 @@ export function EbayApiUsage() {
               </div>
               <Progress value={percentUsed} />
               <div className="flex items-center justify-between mt-1">
-                <span className="text-xs text-muted-foreground">{percentUsed}% used</span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-sm text-muted-foreground">{percentUsed}% used</span>
+                <span className="text-sm text-muted-foreground">
                   {usage.dailyRemaining.toLocaleString()} remaining
                 </span>
               </div>

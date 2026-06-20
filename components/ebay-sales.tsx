@@ -588,13 +588,13 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                     
                     <div className="flex flex-col gap-1 mt-auto text-xs text-muted-foreground">
                       {sale.buyerUserId && (
-                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                        <span className="text-sm text-muted-foreground flex items-center gap-1">
                           <User className="h-3 w-3" />
                           {sale.buyerUserId}
                         </span>
                       )}
                       {sale.saleTime && (
-                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                        <span className="text-sm text-muted-foreground flex items-center gap-1">
                           <Clock className="h-3 w-3" />
                           Sold {format(new Date(sale.saleTime), 'MMM d, yyyy')}
                         </span>

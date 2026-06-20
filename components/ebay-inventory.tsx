@@ -401,15 +401,15 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                           <span className="text-2xl sm:text-lg font-bold text-green-600">
                             ${item.currentPrice.toFixed(2)}
                           </span>
-                          <span className="text-sm sm:text-xs text-muted-foreground mt-1 sm:mt-0">
+                          <span className="text-sm text-muted-foreground mt-1 sm:mt-0">
                             Qty: {item.quantity - item.quantitySold} / {item.quantity}
                           </span>
-                          <span className="text-sm sm:text-xs text-muted-foreground flex items-center gap-1.5 sm:gap-1 mt-0.5">
+                          <span className="text-sm text-muted-foreground flex items-center gap-1.5 sm:gap-1 mt-0.5">
                             <Eye className="h-4 w-4 sm:h-3 sm:w-3" />
                             {item.watchCount} watching
                           </span>
                           {item.startTime && (
-                            <span className="text-sm sm:text-xs text-muted-foreground flex items-center gap-1.5 sm:gap-1 mt-0.5">
+                            <span className="text-sm text-muted-foreground flex items-center gap-1.5 sm:gap-1 mt-0.5">
                               <Clock className="h-4 w-4 sm:h-3 sm:w-3" />
                               Listed {format(new Date(item.startTime), 'MMM d, yyyy')}
                             </span>

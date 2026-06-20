@@ -134,4 +134,7 @@
   a {
     @apply text-sm;
   }
+  span {
+    @apply text-sm;
+  }
 }

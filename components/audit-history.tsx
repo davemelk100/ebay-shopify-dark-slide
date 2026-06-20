@@ -406,7 +406,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
                         </Badge>
                       )}
                     </div>
-                    <span className="text-xs text-muted-foreground shrink-0">
+                    <span className="text-sm text-muted-foreground shrink-0">
                       {format(new Date(log.createdAt!), 'MMM d, HH:mm')}
                     </span>
                   </div>
