@@ -263,7 +263,7 @@ export function ShopifyInventory() {
                           <Package className="h-6 w-6 lg:h-8 lg:w-8 text-muted-foreground" />
                         </div>
                       )}
-                      <div className="flex-1 min-w-0">
+                      <div className="flex-1 min-w-0 text-left">
                         <a
                           href={getAdminUrl(product)}
                           target="_blank"
@@ -427,7 +427,7 @@ export function ShopifyInventory() {
                           <ExternalLink className="h-4 w-4 text-muted-foreground" />
                         </a>
                       </div>
-                      <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
+                      <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm text-left">
                         <div className="flex flex-col">
                           <dt className="text-xs text-muted-foreground">SKU</dt>
                           <dd className="font-mono text-xs break-all">{product.variants[0]?.sku || '-'}</dd>

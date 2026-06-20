@@ -631,7 +631,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             <DollarSign className="h-6 w-6 text-muted-foreground" />
                           </div>
                         )}
-                        <div>
+                        <div className="text-left min-w-0">
                           <a
                             href={`https://www.ebay.com/itm/${offer.itemId}`}
                             target="_blank"
@@ -672,7 +672,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                     </div>
 
                     {/* Shopify & eBay data points */}
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3 pt-3 border-t text-xs">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3 pt-3 border-t text-xs text-left">
                       <div>
                         <p className="text-muted-foreground">Shopify Created</p>
                         <p className="font-medium text-foreground">
