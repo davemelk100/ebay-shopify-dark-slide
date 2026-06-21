@@ -35,7 +35,7 @@ export function DashboardTabs({ children }: { children: React.ReactNode }) {
   return (
     <Tabs value={value} onValueChange={setValue} className="space-y-6">
       {/* Mobile: dropdown menu */}
-      <div className="md:hidden">
+      <div className="md:hidden pl-4">
         <Select value={value} onValueChange={setValue}>
           <SelectTrigger className="w-full !h-[60px] text-2xl [&>svg:last-child]:size-5 [&_[data-slot=select-value]]:flex [&_[data-slot=select-value]]:items-center" aria-label="Select section">
             <SelectValue />
@@ -54,7 +54,7 @@ export function DashboardTabs({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Tablet & desktop: tab list */}
-      <div className="hidden md:block">
+      <div className="hidden md:block pl-4">
         <TabsList aria-label="Main navigation" className="flex w-full h-auto">
           {TABS.map((tab) => (
             <TabsTrigger
