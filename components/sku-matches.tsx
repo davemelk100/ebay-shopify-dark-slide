@@ -598,11 +598,11 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   return (
     <div>
       {/* Active eBay Bids */}
-      <Card className="mb-6 py-0 border-purple-200 bg-purple-50/50 dark:border-purple-900 dark:bg-purple-950/20">
-        <CardContent className="p-4">
-          <div className="flex items-center gap-2 mb-3">
-            <DollarSign className="h-4 w-4 text-purple-600" />
-            <span className="text-lg font-semibold text-purple-700 dark:text-purple-400">Active eBay Bids</span>
+        <Card className="mb-6 py-0 border-[#0EA5E9]/40 bg-[#0EA5E9]/10 dark:border-[#0369A1] dark:bg-[#0EA5E9]/10">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <DollarSign className="h-4 w-4 fill-[#0EA5E9]/40 text-[#0369A1]" />
+              <span className="text-lg font-semibold text-[#0369A1] dark:text-[#0EA5E9]">Active eBay Bids</span>
             <Badge variant="secondary" className="text-xs">{visibleOffers.length} {visibleOffers.length === 1 ? 'bid' : 'bids'}</Badge>
           </div>
           
