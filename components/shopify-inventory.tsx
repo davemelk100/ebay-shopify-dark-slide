@@ -51,7 +51,9 @@ export function ShopifyInventory() {
       const allProducts: ShopifyProduct[] = []
 
       while (hasNextPage) {
-        const result = await getShopifyProducts(100, cursor)
+        // Pull only 10 on the first request so the initial records render
+        // almost immediately, then crawl the rest in larger background batches.
+        const result = await getShopifyProducts(firstPage ? 10 : 100, cursor)
 
         if (!result.success) {
           // Only surface an error if we have nothing to show yet.
