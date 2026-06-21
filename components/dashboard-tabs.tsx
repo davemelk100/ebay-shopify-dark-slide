@@ -21,7 +21,7 @@ import {
 
 const TABS = [
   { value: 'matches', label: 'Active Bids', icon: Handshake },
-  { value: 'ebay', label: 'eBay', icon: Tag },
+  { value: 'ebay', label: 'eBay', icon: Tag, iconClassName: 'fill-[#F5AF02]/40 text-[#E53238]' },
   { value: 'shopify', label: 'Shopify', icon: ShoppingBag },
   { value: 'rules', label: 'Rules', icon: SlidersHorizontal },
   { value: 'fees', label: 'Fee Profiles', icon: Receipt },
@@ -44,7 +44,7 @@ export function DashboardTabs({ children }: { children: React.ReactNode }) {
             {TABS.map((tab) => (
               <SelectItem key={tab.value} value={tab.value}>
                 <span className="flex items-center gap-2">
-                  <tab.icon className="!h-[34px] !w-auto sm:!h-5 fill-primary/20 text-primary" />
+                  <tab.icon className={`!h-[34px] !w-auto sm:!h-5 ${('iconClassName' in tab && tab.iconClassName) || 'fill-primary/20 text-primary'}`} />
                   {tab.label}
                 </span>
               </SelectItem>
@@ -62,7 +62,7 @@ export function DashboardTabs({ children }: { children: React.ReactNode }) {
               value={tab.value}
               className="relative flex-1 gap-1.5 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=active]:bg-background/40 data-[state=active]:backdrop-blur-md data-[state=active]:backdrop-saturate-150 data-[state=active]:border-white/40 data-[state=active]:ring-1 data-[state=active]:ring-white/20 data-[state=active]:shadow-lg dark:data-[state=active]:bg-foreground/10 dark:data-[state=active]:border-white/10"
             >
-              <tab.icon className="size-5 fill-primary/20 text-primary" />
+              <tab.icon className={`size-5 ${('iconClassName' in tab && tab.iconClassName) || 'fill-primary/20 text-primary'}`} />
               {tab.label}
             </TabsTrigger>
           ))}
