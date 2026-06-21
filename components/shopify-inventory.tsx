@@ -211,18 +211,6 @@ export function ShopifyInventory() {
           />
         </div>
 
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-full sm:w-[160px] h-9">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Statuses</SelectItem>
-            <SelectItem value="active">Active</SelectItem>
-            <SelectItem value="draft">Draft</SelectItem>
-            <SelectItem value="archived">Archived</SelectItem>
-          </SelectContent>
-        </Select>
-
         <Select value={stockFilter} onValueChange={setStockFilter}>
           <SelectTrigger className="w-full sm:w-[140px] h-9">
             <SelectValue placeholder="Stock" />
