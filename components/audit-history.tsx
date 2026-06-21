@@ -177,7 +177,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
               role="tab"
               aria-selected={view === 'all'}
               onClick={() => setView('all')}
-              className={`px-3 py-1.5 text-sm font-medium rounded-[5px] transition-colors ${
+              className={`px-3 py-1.5 text-sm font-light rounded-[5px] transition-colors ${
                 view === 'all'
                   ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground'
@@ -190,7 +190,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
               role="tab"
               aria-selected={view === 'sales'}
               onClick={() => setView('sales')}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium rounded-[5px] transition-colors ${
+              className={`inline-flex items-center gap-1 px-3 py-1.5 text-sm font-light rounded-[5px] transition-colors ${
                 view === 'sales'
                   ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground'
@@ -213,7 +213,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
               role="tab"
               aria-selected={view === 'ebay-sales'}
               onClick={() => setView('ebay-sales')}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium rounded-[5px] transition-colors ${
+              className={`inline-flex items-center gap-1 px-3 py-1.5 text-sm font-light rounded-[5px] transition-colors ${
                 view === 'ebay-sales'
                   ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground'
