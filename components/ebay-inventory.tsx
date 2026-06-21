@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { ExternalLink, Eye, Package, AlertCircle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, X, Clock, CheckCircle2, LayoutGrid, Table2 } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { getEbayInventory, type EbayListing } from '@/app/actions/ebay'
+import { getEbayInventory, getAllEbayInventory, type EbayListing } from '@/app/actions/ebay'
 import { format } from 'date-fns'
 
 interface EbayInventoryProps {
@@ -32,40 +32,57 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
   const [bestOfferFilter, setBestOfferFilter] = useState<string>('all')
   const [viewMode, setViewMode] = useState<'card' | 'table'>('card')
 
-  const fetchInventory = async (pageNum: number, append = false) => {
-    if (append) {
-      setLoadingMore(true)
-    } else {
-      setLoading(true)
-    }
+  // Guard against React Strict Mode running the fetch effect twice.
+  const fetchingRef = useRef(false)
+
+  const fetchInventory = async () => {
+    if (fetchingRef.current) return
+    fetchingRef.current = true
+    setLoading(true)
     setError(null)
-    
+
     try {
-      const result = await getEbayInventory(pageNum, entriesPerPage)
-      
-      if (result.success) {
-        if (append) {
-          setItems(prev => [...prev, ...result.items])
-        } else {
-          setItems(result.items)
+      // 1) Pull a small first batch (10) and show it immediately so the page
+      //    renders fast instead of waiting for the entire inventory.
+      const PREVIEW_SIZE = 10
+      const preview = await getEbayInventory(1, PREVIEW_SIZE)
+
+      if (!preview.success) {
+        setError(preview.error || 'Failed to fetch inventory')
+        setItems([])
+        return
+      }
+
+      setItems(preview.items)
+      setTotalCount(preview.totalCount)
+      setLoading(false)
+
+      // 2) Background-load the full inventory in a SINGLE server action (it
+      //    pages server-side), then replace the list. Crawling on the server
+      //    avoids many serialized client->server round trips that would
+      //    otherwise saturate the request queue and delay this (and other
+      //    pages') initial render.
+      if (preview.totalCount > preview.items.length) {
+        setLoadingMore(true)
+        const all = await getAllEbayInventory()
+        if (all.success && all.items.length > 0) {
+          setItems(all.items)
+          setTotalCount(all.totalCount)
         }
-        setTotalCount(result.totalCount)
-      } else {
-        setError(result.error || 'Failed to fetch inventory')
-        if (!append) setItems([])
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error')
-      if (!append) setItems([])
+      setItems([])
     } finally {
       setLoading(false)
       setLoadingMore(false)
+      fetchingRef.current = false
     }
   }
 
   useEffect(() => {
-    fetchInventory(page)
-  }, [page, entriesPerPage])
+    fetchInventory()
+  }, [])
 
   // Report count to parent
   useEffect(() => {
@@ -112,9 +129,21 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
 
   const hasActiveFilters = searchQuery || listingTypeFilter !== 'all' || bestOfferFilter !== 'all'
 
-  const totalPages = Math.ceil(totalCount / entriesPerPage)
-  const startItem = (page - 1) * entriesPerPage + 1
-  const endItem = Math.min(page * entriesPerPage, totalCount)
+  // Client-side pagination over the (background-loaded) filtered list.
+  const filteredCount = filteredItems.length
+  const totalPages = Math.max(1, Math.ceil(filteredCount / entriesPerPage))
+  const currentPage = Math.min(page, totalPages)
+  const startItem = filteredCount === 0 ? 0 : (currentPage - 1) * entriesPerPage + 1
+  const endItem = Math.min(currentPage * entriesPerPage, filteredCount)
+  const paginatedItems = filteredItems.slice(
+    (currentPage - 1) * entriesPerPage,
+    currentPage * entriesPerPage,
+  )
+
+  // Reset to the first page whenever filters or page size change.
+  useEffect(() => {
+    setPage(1)
+  }, [searchQuery, listingTypeFilter, bestOfferFilter, entriesPerPage])
 
   const handleEntriesPerPageChange = (value: string) => {
     setEntriesPerPage(Number(value))
@@ -129,18 +158,18 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
     if (totalPages <= maxVisiblePages) {
       for (let i = 1; i <= totalPages; i++) pages.push(i)
     } else {
-      if (page <= 3) {
+      if (currentPage <= 3) {
         for (let i = 1; i <= 4; i++) pages.push(i)
         pages.push('...')
         pages.push(totalPages)
-      } else if (page >= totalPages - 2) {
+      } else if (currentPage >= totalPages - 2) {
         pages.push(1)
         pages.push('...')
         for (let i = totalPages - 3; i <= totalPages; i++) pages.push(i)
       } else {
         pages.push(1)
         pages.push('...')
-        for (let i = page - 1; i <= page + 1; i++) pages.push(i)
+        for (let i = currentPage - 1; i <= currentPage + 1; i++) pages.push(i)
         pages.push('...')
         pages.push(totalPages)
       }
@@ -218,7 +247,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
       {/* Filter results count */}
       {hasActiveFilters && !loading && (
         <div className="text-sm text-muted-foreground mb-4">
-          Showing {filteredItems.length} of {items.length} items on this page
+          Showing {filteredItems.length} of {items.length} items
         </div>
       )}
       
@@ -268,7 +297,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                   </Select>
                   <span>per page</span>
                   <span className="hidden sm:inline sm:ml-2">
-                    Showing {startItem}-{endItem} of {totalCount}
+                    Showing {startItem}-{endItem} of {filteredCount}
                   </span>
                 </div>
                 
@@ -279,20 +308,20 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     size="icon"
                     className="h-11 w-11 rounded-full shrink-0"
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page <= 1 || loading}
+                    disabled={currentPage <= 1}
                     aria-label="Previous page"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </Button>
                   <span className="text-sm text-muted-foreground whitespace-nowrap px-1">
-                    Page {page} of {totalPages}
+                    Page {currentPage} of {totalPages}
                   </span>
                   <Button
                     variant="outline"
                     size="icon"
                     className="h-11 w-11 rounded-full shrink-0"
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={page >= totalPages || loading}
+                    disabled={currentPage >= totalPages}
                     aria-label="Next page"
                   >
                     <ChevronRight className="h-5 w-5" />
@@ -301,7 +330,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
 
                 {/* Mobile-only count, below the paginator button row */}
                 <span className="sm:hidden w-full text-center text-sm text-muted-foreground">
-                  Showing {startItem}-{endItem} of {totalCount}
+                  Showing {startItem}-{endItem} of {filteredCount}
                 </span>
 
                 {/* Desktop paginator: full controls with page numbers */}
@@ -311,7 +340,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     size="icon"
                     className="h-9 w-9 rounded-full shadow-md"
                     onClick={() => setPage(1)}
-                    disabled={page <= 1 || loading}
+                    disabled={currentPage <= 1}
                   >
                     <ChevronsLeft className="h-4 w-4" />
                   </Button>
@@ -320,7 +349,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     size="icon"
                     className="h-9 w-9 rounded-full shadow-md"
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page <= 1 || loading}
+                    disabled={currentPage <= 1}
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
@@ -331,11 +360,10 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     ) : (
                       <Button
                         key={pageNum}
-                        variant={page === pageNum ? "default" : "outline"}
+                        variant={currentPage === pageNum ? "default" : "outline"}
                         size="icon"
                         className="h-9 w-9 rounded-full shadow-md"
                         onClick={() => setPage(pageNum as number)}
-                        disabled={loading}
                       >
                         {pageNum}
                       </Button>
@@ -347,7 +375,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     size="icon"
                     className="h-9 w-9 rounded-full shadow-md"
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={page >= totalPages || loading}
+                    disabled={currentPage >= totalPages}
                   >
                     <ChevronRight className="h-4 w-4" />
                   </Button>
@@ -356,7 +384,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     size="icon"
                     className="h-9 w-9 rounded-full shadow-md"
                     onClick={() => setPage(totalPages)}
-                    disabled={page >= totalPages || loading}
+                    disabled={currentPage >= totalPages}
                   >
                     <ChevronsRight className="h-4 w-4" />
                   </Button>
@@ -367,7 +395,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
             {/* Card View */}
             {viewMode === 'card' && (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredItems.map((item) => (
+                {paginatedItems.map((item) => (
                   <div
                     key={item.itemId}
                     className="flex flex-col p-4 border rounded-lg hover:bg-muted/50 transition-colors"
@@ -424,19 +452,12 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     </div>
                     
                     <div className="flex flex-wrap items-center gap-2 mt-4 sm:mt-auto">
-                      {item.bestOfferEnabled ? (
+                      {item.bestOfferEnabled && (
                         <Badge variant="default" className="text-sm px-3 py-1 sm:text-xs sm:px-2.5 sm:py-0.5 sm:h-5">
                           <CheckCircle2 className="h-3 w-3 mr-1" />
                           Best Offer
                         </Badge>
-                      ) : (
-                        <Badge variant="secondary" className="text-sm px-3 py-1 sm:text-xs sm:px-2.5 sm:py-0.5 sm:h-5">
-                          No Best Offer
-                        </Badge>
                       )}
-                      <Badge variant="outline" className="text-sm px-3 py-1 sm:text-xs sm:px-2.5 sm:py-0.5 sm:h-5">
-                        {item.listingType}
-                      </Badge>
                       <a
                         href={item.viewItemUrl || `https://www.ebay.com/itm/${item.itemId}`}
                         target="_blank"
@@ -472,7 +493,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredItems.map((item) => (
+                    {paginatedItems.map((item) => (
                       <TableRow key={item.itemId}>
                         <TableCell>
                           {item.pictureUrl ? (

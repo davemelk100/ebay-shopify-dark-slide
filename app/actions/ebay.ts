@@ -233,6 +233,31 @@ export async function getEbayInventory(pageNumber: number = 1, entriesPerPage: n
   }
 }
 
+// Fetch the entire active inventory in a single server action by paging
+// server-side. This collapses what used to be many serialized client->server
+// round trips into one request, so it no longer floods Next.js's server-action
+// queue and block other requests (including the fast initial preview).
+export async function getAllEbayInventory(): Promise<EbayInventoryResponse> {
+  const PAGE_SIZE = 200 // eBay GetMyeBaySelling max entries per page
+  const first = await getEbayInventory(1, PAGE_SIZE)
+
+  if (!first.success) {
+    return first
+  }
+
+  const all = [...first.items]
+  const totalCount = first.totalCount
+  const totalPages = Math.ceil(totalCount / PAGE_SIZE)
+
+  for (let p = 2; p <= totalPages; p++) {
+    const res = await getEbayInventory(p, PAGE_SIZE)
+    if (!res.success) break
+    all.push(...res.items)
+  }
+
+  return { success: true, items: all, totalCount }
+}
+
 export interface EbayOffer {
   offerId: string
   itemId: string
