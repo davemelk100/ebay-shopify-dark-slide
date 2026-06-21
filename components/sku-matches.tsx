@@ -704,19 +704,19 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                     {/* Shopify & eBay data points */}
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3 pt-3 border-t text-xs text-left">
                       <div>
-                        <p className="text-muted-foreground">Shopify Created</p>
+                        <p className="font-light text-muted-foreground">Shopify Created</p>
                         <p className="font-medium text-foreground">
                           {shopify ? format(new Date(shopify.createdAt), 'MMM d, yyyy') : '—'}
                         </p>
                       </div>
                       <div>
-                        <p className="text-muted-foreground">Shopify Cost</p>
+                        <p className="font-light text-muted-foreground">Shopify Cost</p>
                         <p className="font-medium text-foreground">
                           {shopify && shopify.cost != null ? `$${shopify.cost.toFixed(2)}` : '—'}
                         </p>
                       </div>
                       <div>
-                        <p className="text-muted-foreground">Shopify Price</p>
+                        <p className="font-light text-muted-foreground">Shopify Price</p>
                         <p className="font-medium text-foreground">
                           {shopify ? `$${shopify.price.toFixed(2)}` : '—'}
                         </p>

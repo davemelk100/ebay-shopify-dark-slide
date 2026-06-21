@@ -50,7 +50,7 @@ export function PublishControl({
       <CardContent className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <p className="font-medium">Current Version</p>
+            <p className="font-light">Current Version</p>
             <p className="text-sm text-muted-foreground">
               Published ruleset version
             </p>
