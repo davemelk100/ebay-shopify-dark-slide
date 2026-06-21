@@ -233,11 +233,14 @@ export async function getEbayInventory(pageNumber: number = 1, entriesPerPage: n
   }
 }
 
-// Fetch the entire active inventory in a single server action by paging
-// server-side. This collapses what used to be many serialized client->server
-// round trips into one request, so it no longer floods Next.js's server-action
-// queue and block other requests (including the fast initial preview).
-export async function getAllEbayInventory(): Promise<EbayInventoryResponse> {
+// Short-lived cache + in-flight de-duplication for the full inventory crawl,
+// so repeated callers (the inventory page plus any re-mounts) share one crawl
+// instead of each kicking off their own serialized multi-page fetch.
+const ALL_INVENTORY_TTL = 60 * 1000 // 60s
+let allInventoryCache: { data: EbayInventoryResponse; expiresAt: number } | null = null
+let allInventoryInFlight: Promise<EbayInventoryResponse> | null = null
+
+async function crawlAllEbayInventory(): Promise<EbayInventoryResponse> {
   const PAGE_SIZE = 200 // eBay GetMyeBaySelling max entries per page
   const first = await getEbayInventory(1, PAGE_SIZE)
 
@@ -256,6 +259,31 @@ export async function getAllEbayInventory(): Promise<EbayInventoryResponse> {
   }
 
   return { success: true, items: all, totalCount }
+}
+
+// Fetch the entire active inventory in a single server action by paging
+// server-side. This collapses what used to be many serialized client->server
+// round trips into one request, so it no longer floods Next.js's server-action
+// queue and block other requests (including the fast initial preview).
+export async function getAllEbayInventory(): Promise<EbayInventoryResponse> {
+  if (allInventoryCache && allInventoryCache.expiresAt > Date.now()) {
+    return allInventoryCache.data
+  }
+
+  if (allInventoryInFlight) {
+    return allInventoryInFlight
+  }
+
+  allInventoryInFlight = crawlAllEbayInventory()
+  try {
+    const data = await allInventoryInFlight
+    if (data.success) {
+      allInventoryCache = { data, expiresAt: Date.now() + ALL_INVENTORY_TTL }
+    }
+    return data
+  } finally {
+    allInventoryInFlight = null
+  }
 }
 
 export interface EbayOffer {

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, respondToOffer, type EbayOffer } from '@/app/actions/ebay'
-import { findShopifyProductBySku } from '@/app/actions/shopify'
+import { getAllShopifyProducts } from '@/app/actions/shopify'
 import { sendBidNotificationIfMatched } from '@/app/actions/email'
 import { simulateOffer, getAuditLogsForItems, type AuditLog } from '@/app/actions/rules'
 import {
@@ -274,43 +274,53 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     // spinner instead of a premature "0 bids" while lookups are in flight.
     setMatching(true)
 
-    // Mark as in-flight immediately so concurrent re-runs (the 15s poll creates a
+    // Mark as in-flight immediately so concurrent re-runs (the poll creates a
     // new allOffers array reference every tick, which re-runs this effect) don't
     // fire duplicate lookups for the same SKU.
     missing.forEach(sku => checkedSkusRef.current.add(sku))
 
     ;(async () => {
       try {
-        const results = await Promise.all(
-          missing.map(async (sku) => {
-            try {
-              const res = await findShopifyProductBySku(sku)
-              // Only an EXACT SKU match counts (per the matching rule), compared
-              // normalized (trim + case-insensitive) so formatting differences
-              // between eBay and Shopify SKUs don't break the join.
-              const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
-              const variant = res.product?.variants?.find(v => norm(v.sku) === norm(sku))
-              if (res.success && res.product && variant) {
-                return [sku, { createdAt: res.product.createdAt, cost: variant.cost ?? null, price: variant.price, sku: variant.sku ?? null }] as const
-              }
-              // Definitive "no match" from a successful query — leave the SKU marked
-              // as checked so we don't loop. (A real network/API error falls through
-              // to the catch below and is un-marked for retry.)
-            } catch {
-              // On failure, allow a retry by un-marking this SKU as checked.
-              checkedSkusRef.current.delete(sku)
+        // Resolve ALL missing SKUs from a SINGLE full-catalog fetch instead of
+        // one server action per SKU. Next.js runs server actions sequentially
+        // per session, so the old per-SKU loop fired dozens of serialized
+        // ~1.5s Shopify calls — saturating the queue and blocking the eBay /
+        // Shopify inventory pages from loading for over a minute. One catalog
+        // fetch + in-memory matching keeps the queue free.
+        const catalog = await getAllShopifyProducts()
+
+        if (!catalog.success) {
+          // Couldn't load the catalog — allow a retry on the next poll.
+          missing.forEach(sku => checkedSkusRef.current.delete(sku))
+          return
+        }
+
+        // Build a normalized variant-SKU -> match map once.
+        const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
+        const bySku = new Map<string, ShopifyMatch>()
+        for (const product of catalog.products) {
+          for (const variant of product.variants) {
+            const key = norm(variant.sku)
+            if (!key) continue
+            // Keep the most recently created product for a given SKU (matches
+            // the previous "most recently created active product" behavior).
+            const existing = bySku.get(key)
+            if (!existing || product.createdAt > existing.createdAt) {
+              bySku.set(key, {
+                createdAt: product.createdAt,
+                cost: variant.cost ?? null,
+                price: variant.price,
+                sku: variant.sku ?? null,
+              })
             }
-            return null
-          })
-        )
-        // IMPORTANT: always write completed results into the map. Previously a poll
-        // firing mid-lookup set `cancelled = true` and discarded the result, while
-        // the SKU stayed permanently marked as checked — so a valid match was lost
-        // and never retried, leaving the bid hidden forever.
+          }
+        }
+
         setShopifyMatches(prev => {
           const next = new Map(prev)
-          for (const r of results) {
-            if (r) next.set(r[0], r[1])
+          for (const sku of missing) {
+            const match = bySku.get(norm(sku))
+            if (match) next.set(sku, match)
           }
           return next
         })
@@ -622,7 +632,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-3">
               <DollarSign className="h-4 w-4 fill-[#0EA5E9]/40 text-[#0369A1]" />
-              <span className="text-lg font-semibold text-[#0369A1] dark:text-[#0EA5E9]">Active eBay Bids</span>
+              <span className="text-lg font-semibold text-[#0369A1] dark:text-[#0EA5E9]">Active Bids</span>
             <Badge variant="secondary" className="text-xs">{visibleOffers.length} {visibleOffers.length === 1 ? 'bid' : 'bids'}</Badge>
           </div>
           
@@ -694,19 +704,19 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                     {/* Shopify & eBay data points */}
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3 pt-3 border-t text-xs text-left">
                       <div>
-                        <p className="text-muted-foreground">Shopify Created</p>
+                        <p className="font-light text-muted-foreground">Shopify Created</p>
                         <p className="font-medium text-foreground">
                           {shopify ? format(new Date(shopify.createdAt), 'MMM d, yyyy') : '—'}
                         </p>
                       </div>
                       <div>
-                        <p className="text-muted-foreground">Shopify Cost</p>
+                        <p className="font-light text-muted-foreground">Shopify Cost</p>
                         <p className="font-medium text-foreground">
                           {shopify && shopify.cost != null ? `$${shopify.cost.toFixed(2)}` : '—'}
                         </p>
                       </div>
                       <div>
-                        <p className="text-muted-foreground">Shopify Price</p>
+                        <p className="font-light text-muted-foreground">Shopify Price</p>
                         <p className="font-medium text-foreground">
                           {shopify ? `$${shopify.price.toFixed(2)}` : '—'}
                         </p>

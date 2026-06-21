@@ -260,12 +260,17 @@ export async function getShopifyProducts(first: number = 25, after?: string): Pr
   }
 }
 
-// Fetch the entire product catalog in a single server action.
-// Looping server-side (instead of from the client) avoids dozens of
-// serialized client->server round trips, which otherwise saturate Next.js's
-// server-action queue and delay every other request (including each page's
-// fast initial preview).
-export async function getAllShopifyProducts(): Promise<ShopifyInventoryResponse> {
+// Short-lived cache + in-flight de-duplication for the full catalog crawl.
+// The catalog is read by both the Shopify inventory page and the Active Bids
+// SKU matcher (which also polls), so without this each caller would kick off
+// its own multi-request crawl. Because Next.js serializes server actions, those
+// redundant crawls would queue up and stall everything. Caching the result for
+// a short window and sharing any in-flight crawl keeps the queue free.
+const ALL_PRODUCTS_TTL = 60 * 1000 // 60s
+let allProductsCache: { data: ShopifyInventoryResponse; expiresAt: number } | null = null
+let allProductsInFlight: Promise<ShopifyInventoryResponse> | null = null
+
+async function crawlAllShopifyProducts(): Promise<ShopifyInventoryResponse> {
   const all: ShopifyProduct[] = []
   let cursor: string | undefined = undefined
   let hasNextPage = true
@@ -287,6 +292,37 @@ export async function getAllShopifyProducts(): Promise<ShopifyInventoryResponse>
   }
 
   return { success: true, products: all }
+}
+
+// Fetch the entire product catalog in a single server action.
+// Looping server-side (instead of from the client) avoids dozens of
+// serialized client->server round trips, which otherwise saturate Next.js's
+// server-action queue and delay every other request (including each page's
+// fast initial preview).
+export async function getAllShopifyProducts(): Promise<ShopifyInventoryResponse> {
+  await getUserId() // Ensure user is authenticated
+
+  // Serve a recent successful crawl from cache.
+  if (allProductsCache && allProductsCache.expiresAt > Date.now()) {
+    return allProductsCache.data
+  }
+
+  // Share an already-running crawl instead of starting a second one.
+  if (allProductsInFlight) {
+    return allProductsInFlight
+  }
+
+  allProductsInFlight = crawlAllShopifyProducts()
+  try {
+    const data = await allProductsInFlight
+    // Only cache successful results so a transient error isn't sticky.
+    if (data.success) {
+      allProductsCache = { data, expiresAt: Date.now() + ALL_PRODUCTS_TTL }
+    }
+    return data
+  } finally {
+    allProductsInFlight = null
+  }
 }
 
 // Find the most recently created active Shopify product with a matching SKU

@@ -60,7 +60,7 @@ export function DashboardTabs({ children }: { children: React.ReactNode }) {
             <TabsTrigger
               key={tab.value}
               value={tab.value}
-              className="relative flex-1 gap-1.5 font-normal focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=active]:bg-background/40 data-[state=active]:backdrop-blur-md data-[state=active]:backdrop-saturate-150 data-[state=active]:border-white/40 data-[state=active]:ring-1 data-[state=active]:ring-white/20 data-[state=active]:shadow-lg dark:data-[state=active]:bg-foreground/10 dark:data-[state=active]:border-white/10"
+              className="relative flex-1 gap-1.5 font-normal transition-all duration-300 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=active]:bg-gradient-to-b data-[state=active]:from-white/55 data-[state=active]:to-white/15 data-[state=active]:backdrop-blur-xl data-[state=active]:backdrop-saturate-200 data-[state=active]:border-white/50 data-[state=active]:ring-1 data-[state=active]:ring-inset data-[state=active]:ring-white/30 data-[state=active]:shadow-[inset_0_1px_1px_rgba(255,255,255,0.7),inset_0_-1px_2px_rgba(255,255,255,0.15),0_10px_28px_-8px_rgba(0,0,0,0.3)] dark:data-[state=active]:from-white/15 dark:data-[state=active]:to-white/5 dark:data-[state=active]:border-white/15 dark:data-[state=active]:ring-white/10 dark:data-[state=active]:shadow-[inset_0_1px_1px_rgba(255,255,255,0.25),inset_0_-1px_2px_rgba(255,255,255,0.05),0_10px_28px_-8px_rgba(0,0,0,0.5)]"
             >
               <tab.icon className={`size-5 ${('iconClassName' in tab && tab.iconClassName) || 'fill-primary/20 text-primary'}`} />
               {tab.label}
