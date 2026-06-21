@@ -13,6 +13,7 @@ This tool connects your eBay seller account to your Shopify catalog and helps yo
 ## Features
 
 - **Active Bids dashboard** — Polls eBay for pending Best Offers and auction bids and displays only items whose eBay SKU matches a Shopify product SKU.
+- **Inventory browsers** — Dedicated **eBay** and **Shopify** tabs browse each catalog directly, with search, filters, card/table views, and client-side pagination. Both render the first records immediately and load the rest in the background (via a single server-side crawl that is cached and shared across the app), then keep the loaded data cached so revisiting a tab doesn't refetch.
 - **Rule engine** — Priority-ordered rules evaluate each offer against gross price, net, margin %, or profit thresholds and recommend accept / decline / counter.
 - **Smart counters** — When an offer fails the rules, the engine solves for the **minimum counter amount** (≥ the buyer's offer, ≤ the BIN price) that would satisfy every active rule and recommends Counter at that price. If no amount can satisfy all rules, it falls back to Decline.
 - **Off-eBay deal suggestion** — When an offer is recommended for counter or decline, the engine re-checks it under a zero-fee scenario; if the same offer would satisfy every active rule with no marketplace fees, the bid card surfaces a suggestion to move the deal off eBay.
@@ -44,7 +45,7 @@ This tool connects your eBay seller account to your Shopify catalog and helps yo
 
 ```
 app/
-  page.tsx                     # Dashboard (Active Bids, Rules, Fee Profiles, Audit, Access tabs)
+  page.tsx                     # Dashboard (Active Bids, eBay, Shopify, Rules, Fee Profiles, Audit, Access tabs)
   sign-in/ sign-up/            # Invite-gated auth pages
   forgot-password/ reset-password/
   actions/                     # Server actions: ebay, shopify, rules, allowlist, email
@@ -52,6 +53,8 @@ app/
   api/ebay/notifications/      # Secured eBay notification webhook
 components/
   sku-matches.tsx              # Active Bids cards + accept/decline/counter/apply-rule + bid history
+  ebay-inventory.tsx           # eBay tab: live listing browser (search, filters, card/table, pagination)
+  shopify-inventory.tsx        # Shopify tab: live product browser (search, filters, card/table, pagination)
   audit-history.tsx            # Audit log views: All Activity, Sales threads, Past Sales
   ebay-sales.tsx               # Past Sales list (live eBay sales) + per-item bid/offer history
   rules-list.tsx               # Rule management + Test Rules dialog
