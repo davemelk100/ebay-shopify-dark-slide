@@ -708,7 +708,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mt-3 pt-3 border-t">
                         <Button
                           size="sm"
-                          className="w-full sm:w-auto sm:min-w-[110px] sm:px-6 bg-green-600 hover:bg-green-700 text-white text-xs"
+                          className="w-full sm:w-auto sm:min-w-[110px] sm:px-6 bg-green-600 hover:bg-green-700 text-white text-sm"
                           onClick={() => handleOfferAction(offer.itemId, offer.offerId, 'Accept')}
                           disabled={actionInProgress === offer.offerId}
                         >
@@ -722,7 +722,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                         <Button
                           size="sm"
                           variant="destructive"
-                          className="w-full sm:w-auto sm:min-w-[110px] sm:px-6 text-xs"
+                          className="w-full sm:w-auto sm:min-w-[110px] sm:px-6 text-sm"
                           onClick={() => handleOfferAction(offer.itemId, offer.offerId, 'Decline')}
                           disabled={actionInProgress === offer.offerId}
                         >
@@ -736,7 +736,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="w-full sm:w-auto sm:min-w-[110px] sm:px-6 text-xs border-blue-300 text-blue-700 hover:bg-blue-100 dark:border-blue-700 dark:text-blue-300 dark:hover:bg-blue-900/40"
+                          className="w-full sm:w-auto sm:min-w-[110px] sm:px-6 text-sm border-blue-300 text-blue-700 hover:bg-blue-100 dark:border-blue-700 dark:text-blue-300 dark:hover:bg-blue-900/40"
                           onClick={() => {
                             setConfirmingCounterId(null)
                             setOpenCounterId(prev => (prev === offer.offerId ? null : offer.offerId))
@@ -750,7 +750,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="w-full sm:w-auto text-xs sm:ml-auto border-purple-300 text-purple-700 hover:bg-purple-100 dark:border-purple-700 dark:text-purple-300 dark:hover:bg-purple-900/40"
+                          className="w-full sm:w-auto text-sm sm:ml-auto border-purple-300 text-purple-700 hover:bg-purple-100 dark:border-purple-700 dark:text-purple-300 dark:hover:bg-purple-900/40"
                           onClick={() => handleApplyRule(offer)}
                           disabled={evaluatingOfferId === offer.offerId || actionInProgress === offer.offerId}
                         >
@@ -800,7 +800,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             <div className="flex items-center gap-2">
                               <Button
                                 size="sm"
-                                className="bg-blue-600 hover:bg-blue-700 text-white text-xs"
+                                className="bg-blue-600 hover:bg-blue-700 text-white text-sm"
                                 onClick={() => handleConfirmCounter(offer)}
                                 disabled={actionInProgress === offer.offerId}
                               >
@@ -814,7 +814,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="text-xs text-muted-foreground hover:text-foreground"
+                                className="text-sm text-muted-foreground hover:text-foreground"
                                 onClick={() => setConfirmingCounterId(null)}
                                 disabled={actionInProgress === offer.offerId}
                               >
@@ -872,7 +872,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                               <div className="flex items-center gap-2">
                                 <Button
                                   size="sm"
-                                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs"
+                                  className="bg-blue-600 hover:bg-blue-700 text-white text-sm"
                                   onClick={() => handleReviewCounter(offer)}
                                   disabled={actionInProgress === offer.offerId}
                                 >
@@ -882,7 +882,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  className="text-xs text-muted-foreground hover:text-foreground"
+                                  className="text-sm text-muted-foreground hover:text-foreground"
                                   onClick={() => setOpenCounterId(null)}
                                   disabled={actionInProgress === offer.offerId}
                                 >
@@ -923,7 +923,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             <div className="flex items-center gap-2">
                               <Button
                                 size="sm"
-                                className="bg-purple-600 hover:bg-purple-700 text-white text-xs"
+                                className="bg-purple-600 hover:bg-purple-700 text-white text-sm"
                                 onClick={() => handleExecuteRule(offer, evaluation)}
                                 disabled={actionInProgress === offer.offerId}
                               >
@@ -937,7 +937,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="text-xs text-muted-foreground hover:text-foreground"
+                                className="text-sm text-muted-foreground hover:text-foreground"
                                 onClick={() => handleUndoRule(offer, evaluation)}
                                 disabled={actionInProgress === offer.offerId}
                               >
@@ -950,7 +950,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="text-xs text-muted-foreground hover:text-foreground"
+                              className="text-sm text-muted-foreground hover:text-foreground"
                               onClick={() => handleUndoRule(offer, evaluation)}
                             >
                               <Undo2 className="h-3 w-3 mr-1" />
@@ -1070,7 +1070,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                       <button
                         type="button"
                         onClick={() => toggleHistory(offer)}
-                        className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                        className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
                         aria-expanded={openHistoryId === offer.offerId}
                       >
                         <History className="h-3.5 w-3.5" />

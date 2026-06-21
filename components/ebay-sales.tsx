@@ -606,7 +606,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                       <button
                         type="button"
                         onClick={() => toggleHistory(sale.itemId)}
-                        className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                        className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
                         aria-expanded={openHistoryId === sale.itemId}
                       >
                         <History className="h-3.5 w-3.5" />
@@ -683,7 +683,7 @@ export function EbaySales({ onStatsChange }: EbaySalesProps) {
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-7 px-2 text-xs"
+                            className="h-7 px-2 text-sm"
                             onClick={() => toggleHistory(sale.itemId)}
                             aria-expanded={openHistoryId === sale.itemId}
                           >

@@ -46,14 +46,14 @@ export default async function DashboardPage() {
   const currentVersion = latestVersion[0]?.version || 0
 
   // Check for unpublished changes
-  const hasUnpublishedChanges = latestVersion.length === 0 || 
+  const hasUnpublishedChanges = latestVersion.length === 0 ||
     (userRules.length > 0 && latestVersion[0]?.isPublished === false)
 
   return (
     <div className="min-h-screen bg-background">
       <DashboardHeader user={session.user} />
-      
-      <main className="container mx-auto px-4 py-8 max-w-7xl">
+
+      <main className="container mx-auto px-0 py-0 max-w-7xl">
         <DashboardTabs>
           <TabsContent value="rules" className="space-y-6">
             <div className="grid lg:grid-cols-3 gap-6">
