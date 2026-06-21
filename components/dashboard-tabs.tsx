@@ -22,7 +22,7 @@ import {
 const TABS = [
   { value: 'matches', label: 'Active Bids', icon: Handshake },
   { value: 'ebay', label: 'eBay', icon: Tag, iconClassName: 'fill-[#F5AF02]/40 text-[#E53238]' },
-  { value: 'shopify', label: 'Shopify', icon: ShoppingBag },
+  { value: 'shopify', label: 'Shopify', icon: ShoppingBag, iconClassName: 'fill-[#95BF47]/40 text-[#5E8E3E]' },
   { value: 'rules', label: 'Rules', icon: SlidersHorizontal },
   { value: 'fees', label: 'Fee Profiles', icon: Receipt },
   { value: 'history', label: 'Audit History', icon: History },
