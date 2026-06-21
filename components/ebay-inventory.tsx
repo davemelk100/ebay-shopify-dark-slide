@@ -446,7 +446,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                           href={`https://www.ebay.com/itm/${item.itemId}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="font-bold text-lg leading-tight sm:font-medium sm:text-sm line-clamp-2 hover:text-primary hover:underline"
+                          className="font-bold text-lg leading-tight sm:text-lg line-clamp-2 hover:text-primary hover:underline"
                           title={item.title}
                         >
                           {item.title}
