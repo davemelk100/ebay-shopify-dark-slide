@@ -422,60 +422,56 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                 {paginatedItems.map((item) => (
                   <div
                     key={item.itemId}
-                    className="flex flex-col p-4 border rounded-lg hover:bg-muted/50 transition-colors"
+                    className="flex flex-col p-4 border rounded-lg hover:bg-muted/50 transition-colors text-left"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-start gap-3 mb-3 text-left">
-                      {item.pictureUrl ? (
-                        <img
-                          src={item.pictureUrl}
-                          alt={item.title}
-                          loading="lazy"
-                          className="w-32 sm:w-16 lg:w-24 h-auto object-contain rounded shrink-0"
-                          onError={(e) => {
-                            e.currentTarget.src = ''
-                            e.currentTarget.className = 'hidden'
-                          }}
-                        />
-                      ) : (
-                        <div className="h-32 w-32 sm:h-16 sm:w-16 lg:h-24 lg:w-24 bg-muted rounded flex items-center justify-center shrink-0">
-                          <Package className="h-8 w-8 sm:h-6 sm:w-6 lg:h-8 lg:w-8 text-muted-foreground" />
-                        </div>
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <a
-                          href={`https://www.ebay.com/itm/${item.itemId}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-bold text-lg leading-tight sm:text-lg line-clamp-2 hover:text-primary hover:underline"
-                          title={item.title}
-                        >
-                          {item.title}
-                        </a>
-                        <p className="text-sm text-muted-foreground mt-1 sm:mt-0.5">
-                          SKU: {item.sku || item.itemId}
-                        </p>
-                        <div className="flex flex-col mt-2 sm:mt-1">
-                          <span className="text-2xl sm:text-lg font-bold text-green-600">
-                            ${item.currentPrice.toFixed(2)}
-                          </span>
-                          <span className="text-sm text-muted-foreground mt-1 sm:mt-0">
-                            Qty: {item.quantity - item.quantitySold} / {item.quantity}
-                          </span>
-                          <span className="text-sm text-muted-foreground flex items-center gap-1.5 sm:gap-1 mt-0.5">
-                            <Eye className="h-4 w-4 sm:h-3 sm:w-3" />
-                            {item.watchCount} watching
-                          </span>
-                          {item.startTime && (
-                            <span className="text-sm text-muted-foreground flex items-center gap-1.5 sm:gap-1 mt-0.5">
-                              <Clock className="h-4 w-4 sm:h-3 sm:w-3" />
-                              Listed {format(new Date(item.startTime), 'MMM d, yyyy')}
-                            </span>
-                          )}
-                        </div>
+                    {item.pictureUrl ? (
+                      <img
+                        src={item.pictureUrl}
+                        alt={item.title}
+                        loading="lazy"
+                        className="w-32 h-auto object-contain rounded mb-4"
+                        onError={(e) => {
+                          e.currentTarget.src = ''
+                          e.currentTarget.className = 'hidden'
+                        }}
+                      />
+                    ) : (
+                      <div className="h-32 w-32 bg-muted rounded flex items-center justify-center mb-4">
+                        <Package className="h-8 w-8 text-muted-foreground" />
                       </div>
-                    </div>
-                    
-                    <div className="flex flex-wrap items-center gap-2 mt-4 sm:mt-auto">
+                    )}
+
+                    <a
+                      href={`https://www.ebay.com/itm/${item.itemId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold text-xl leading-tight text-balance hover:text-primary hover:underline"
+                      title={item.title}
+                    >
+                      {item.title}
+                    </a>
+                    <p className="text-sm text-muted-foreground mt-2">
+                      SKU: {item.sku || item.itemId}
+                    </p>
+
+                    <span className="text-2xl font-bold text-green-600 mt-3">
+                      ${item.currentPrice.toFixed(2)}
+                    </span>
+                    <span className="text-sm text-muted-foreground mt-1">
+                      Qty: {item.quantity - item.quantitySold} / {item.quantity}
+                    </span>
+                    <span className="text-sm text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                      <Eye className="h-4 w-4" />
+                      {item.watchCount} watching
+                    </span>
+                    {item.startTime && (
+                      <span className="text-sm text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                        <Clock className="h-4 w-4" />
+                        Listed {format(new Date(item.startTime), 'MMM d, yyyy')}
+                      </span>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2 mt-4">
                       {item.bestOfferEnabled && (
                         <Badge variant="default" className="text-sm px-3 py-1 sm:text-xs sm:px-2.5 sm:py-0.5 sm:h-5">
                           <CheckCircle2 className="h-3 w-3 mr-1" />
