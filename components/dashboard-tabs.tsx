@@ -69,7 +69,9 @@ export function DashboardTabs({ children }: { children: React.ReactNode }) {
         </TabsList>
       </div>
 
-      {children}
+      <div className="mx-auto w-full max-w-5xl px-4">
+        {children}
+      </div>
     </Tabs>
   )
 }
