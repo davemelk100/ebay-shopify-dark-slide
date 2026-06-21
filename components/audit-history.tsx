@@ -267,7 +267,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
             <div className="relative">
               <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                className="pl-8"
+                className="pl-8 font-light placeholder:font-light"
                 placeholder="Search..."
                 value={filters.itemId || ''}
                 onChange={(e) =>
@@ -470,7 +470,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
               <div className="relative mt-1">
                 <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  className="pl-8"
+                  className="pl-8 font-light placeholder:font-light"
                   placeholder="Search sold items..."
                   value={filters.itemId || ''}
                   onChange={(e) => setFilters((prev) => ({ ...prev, itemId: e.target.value }))}

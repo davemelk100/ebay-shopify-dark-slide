@@ -188,7 +188,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
             placeholder="Search by title, SKU, or item ID..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-9"
+            className="pl-9 h-9 font-light placeholder:font-light"
           />
         </div>
         
