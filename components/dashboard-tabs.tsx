@@ -20,13 +20,13 @@ import {
 } from 'lucide-react'
 
 const TABS = [
-  { value: 'matches', label: 'Active Bids', icon: Handshake },
+  { value: 'matches', label: 'Active Bids', icon: Handshake, iconClassName: 'fill-[#0EA5E9]/40 text-[#0369A1]' },
   { value: 'ebay', label: 'eBay', icon: Tag, iconClassName: 'fill-[#F5AF02]/40 text-[#E53238]' },
   { value: 'shopify', label: 'Shopify', icon: ShoppingBag, iconClassName: 'fill-[#95BF47]/40 text-[#5E8E3E]' },
-  { value: 'rules', label: 'Rules', icon: SlidersHorizontal },
-  { value: 'fees', label: 'Fee Profiles', icon: Receipt },
-  { value: 'history', label: 'Audit History', icon: History },
-  { value: 'access', label: 'Access', icon: Users },
+  { value: 'rules', label: 'Rules', icon: SlidersHorizontal, iconClassName: 'fill-[#A855F7]/40 text-[#7E22CE]' },
+  { value: 'fees', label: 'Fee Profiles', icon: Receipt, iconClassName: 'fill-[#F97316]/40 text-[#C2410C]' },
+  { value: 'history', label: 'Audit History', icon: History, iconClassName: 'fill-[#14B8A6]/40 text-[#0F766E]' },
+  { value: 'access', label: 'Access', icon: Users, iconClassName: 'fill-[#EC4899]/40 text-[#BE185D]' },
 ] as const
 
 export function DashboardTabs({ children }: { children: React.ReactNode }) {
