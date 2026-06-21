@@ -269,6 +269,14 @@ export function ShopifyInventory() {
 
         {loading && products.length === 0 ? (
           <div className="space-y-3">
+            <div className="flex flex-col items-center justify-center gap-3 py-12">
+              <img
+                src="/loading-spinner.png"
+                alt="Loading"
+                className="h-12 w-12 animate-spin [animation-duration:1s]"
+              />
+              <p className="text-sm text-muted-foreground">Fetching Shopify data...</p>
+            </div>
             {[...Array(3)].map((_, i) => (
               <div key={i} className="flex items-center gap-4 p-3 border rounded-lg">
                 <Skeleton className="h-16 w-16 rounded" />
