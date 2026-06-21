@@ -16,6 +16,16 @@ import { Loader2, RefreshCw, Check, X, DollarSign, Gavel, Zap, Undo2, ExternalLi
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { format } from 'date-fns'
 
 const POLL_INTERVAL = 60 * 1000 // Poll every 60 seconds (reduces eBay API rate-limit usage)
@@ -101,6 +111,16 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
   // instead of the edit form. Counters can't be undone once sent, so we require
   // an explicit confirm step.
   const [confirmingCounterId, setConfirmingCounterId] = useState<string | null>(null)
+  // Generic "are you sure?" confirmation for non-reversible actions (Accept,
+  // Decline, and executing a rule's recommendation). When set, an alert dialog
+  // is shown; confirming runs onConfirm.
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string
+    description: string
+    confirmLabel: string
+    destructive?: boolean
+    onConfirm: () => void
+  } | null>(null)
   const [evaluatingOfferId, setEvaluatingOfferId] = useState<string | null>(null)
   const [ruleEvaluations, setRuleEvaluations] = useState<Map<string, RuleEvaluation>>(new Map())
   // Outcome of the last action taken on each offer, keyed by offerId. Kept after
@@ -709,7 +729,14 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                         <Button
                           size="sm"
                           className="w-full sm:w-auto sm:min-w-[110px] sm:px-6 bg-green-600 hover:bg-green-700 text-white text-sm"
-                          onClick={() => handleOfferAction(offer.itemId, offer.offerId, 'Accept')}
+                          onClick={() =>
+                            setPendingConfirm({
+                              title: 'Accept this offer?',
+                              description: `Accepting will sell "${offer.itemTitle || 'this item'}" to ${offer.buyerUserId || 'the buyer'} for $${offer.offerPrice.toFixed(2)}. This is binding and cannot be undone.`,
+                              confirmLabel: 'Accept Offer',
+                              onConfirm: () => handleOfferAction(offer.itemId, offer.offerId, 'Accept'),
+                            })
+                          }
                           disabled={actionInProgress === offer.offerId}
                         >
                           {actionInProgress === offer.offerId ? (
@@ -723,7 +750,15 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                           size="sm"
                           variant="destructive"
                           className="w-full sm:w-auto sm:min-w-[110px] sm:px-6 text-sm"
-                          onClick={() => handleOfferAction(offer.itemId, offer.offerId, 'Decline')}
+                          onClick={() =>
+                            setPendingConfirm({
+                              title: 'Decline this offer?',
+                              description: `Declining will reject ${offer.buyerUserId || 'the buyer'}'s $${offer.offerPrice.toFixed(2)} offer on "${offer.itemTitle || 'this item'}". This cannot be undone.`,
+                              confirmLabel: 'Decline Offer',
+                              destructive: true,
+                              onConfirm: () => handleOfferAction(offer.itemId, offer.offerId, 'Decline'),
+                            })
+                          }
                           disabled={actionInProgress === offer.offerId}
                         >
                           {actionInProgress === offer.offerId ? (
@@ -924,7 +959,19 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                               <Button
                                 size="sm"
                                 className="bg-purple-600 hover:bg-purple-700 text-white text-sm"
-                                onClick={() => handleExecuteRule(offer, evaluation)}
+                                onClick={() => {
+                                  const actionLabel =
+                                    evaluation.decision === 'counter' && evaluation.counterPrice
+                                      ? `counter at $${evaluation.counterPrice.toFixed(2)}`
+                                      : evaluation.decision
+                                  setPendingConfirm({
+                                    title: 'Execute rule recommendation?',
+                                    description: `This will ${actionLabel} ${offer.buyerUserId || 'the buyer'}'s offer on "${offer.itemTitle || 'this item'}"${evaluation.ruleName ? ` based on the "${evaluation.ruleName}" rule` : ''}. This is binding and cannot be undone.`,
+                                    confirmLabel: 'Execute',
+                                    destructive: evaluation.decision === 'decline',
+                                    onConfirm: () => handleExecuteRule(offer, evaluation),
+                                  })
+                                }}
                                 disabled={actionInProgress === offer.offerId}
                               >
                                 {actionInProgress === offer.offerId ? (
@@ -1189,6 +1236,37 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
           )}
         </CardContent>
       </Card>
+
+      {/* Confirmation dialog for binding actions (Accept / Decline / Execute) */}
+      <AlertDialog
+        open={!!pendingConfirm}
+        onOpenChange={(open) => {
+          if (!open) setPendingConfirm(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{pendingConfirm?.title}</AlertDialogTitle>
+            <AlertDialogDescription>{pendingConfirm?.description}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className={
+                pendingConfirm?.destructive
+                  ? 'bg-destructive text-white hover:bg-destructive/90'
+                  : undefined
+              }
+              onClick={() => {
+                pendingConfirm?.onConfirm()
+                setPendingConfirm(null)
+              }}
+            >
+              {pendingConfirm?.confirmLabel}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
