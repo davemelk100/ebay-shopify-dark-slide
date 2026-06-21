@@ -326,7 +326,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                 </div>
                 
                 {/* Mobile paginator: compact Prev / Page X of Y / Next */}
-                <div className="flex sm:hidden items-center justify-between gap-2 w-full">
+                <div className="flex sm:hidden items-center justify-center gap-3 w-full">
                   <Button
                     variant="outline"
                     size="icon"
@@ -366,7 +366,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     onClick={() => setPage(1)}
                     disabled={currentPage <= 1}
                   >
-                    <ChevronsLeft className="h-4 w-4" />
+                    <ChevronsLeft className="h-5 w-5" />
                   </Button>
                   <Button
                     variant="outline"
@@ -375,7 +375,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={currentPage <= 1}
                   >
-                    <ChevronLeft className="h-4 w-4" />
+                    <ChevronLeft className="h-5 w-5" />
                   </Button>
                   
                   {getPageNumbers().map((pageNum, idx) => (
@@ -401,7 +401,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     disabled={currentPage >= totalPages}
                   >
-                    <ChevronRight className="h-4 w-4" />
+                    <ChevronRight className="h-5 w-5" />
                   </Button>
                   <Button
                     variant="outline"
@@ -410,7 +410,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     onClick={() => setPage(totalPages)}
                     disabled={currentPage >= totalPages}
                   >
-                    <ChevronsRight className="h-4 w-4" />
+                    <ChevronsRight className="h-5 w-5" />
                   </Button>
                 </div>
               </div>
