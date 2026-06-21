@@ -326,7 +326,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                 </div>
                 
                 {/* Mobile paginator: compact Prev / Page X of Y / Next */}
-                <div className="flex sm:hidden items-center justify-between gap-2 w-full">
+                <div className="flex sm:hidden items-center justify-center gap-3 w-full">
                   <Button
                     variant="outline"
                     size="icon"
