@@ -260,6 +260,35 @@ export async function getShopifyProducts(first: number = 25, after?: string): Pr
   }
 }
 
+// Fetch the entire product catalog in a single server action.
+// Looping server-side (instead of from the client) avoids dozens of
+// serialized client->server round trips, which otherwise saturate Next.js's
+// server-action queue and delay every other request (including each page's
+// fast initial preview).
+export async function getAllShopifyProducts(): Promise<ShopifyInventoryResponse> {
+  const all: ShopifyProduct[] = []
+  let cursor: string | undefined = undefined
+  let hasNextPage = true
+  let firstError: string | undefined
+
+  while (hasNextPage) {
+    const result = await getShopifyProducts(250, cursor)
+    if (!result.success) {
+      firstError = result.error
+      break
+    }
+    all.push(...result.products)
+    hasNextPage = result.pageInfo?.hasNextPage ?? false
+    cursor = result.pageInfo?.endCursor
+  }
+
+  if (all.length === 0 && firstError) {
+    return { success: false, products: [], error: firstError }
+  }
+
+  return { success: true, products: all }
+}
+
 // Find the most recently created active Shopify product with a matching SKU
 export async function findShopifyProductBySku(sku: string): Promise<{ success: boolean; product?: ShopifyProduct; error?: string }> {
   if (!sku) {

@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { ExternalLink, Eye, Package, AlertCircle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, X, Clock, CheckCircle2, LayoutGrid, Table2 } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { getEbayInventory, type EbayListing } from '@/app/actions/ebay'
+import { getEbayInventory, getAllEbayInventory, type EbayListing } from '@/app/actions/ebay'
 import { format } from 'date-fns'
 
 interface EbayInventoryProps {
@@ -57,24 +57,18 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
       setTotalCount(preview.totalCount)
       setLoading(false)
 
-      // 2) Background-load the remaining records in larger pages, then replace
-      //    the list once the full inventory has been pulled. The first page of
-      //    the full fetch contains the same leading items (same sort order), so
-      //    the initial 10 don't visibly jump.
+      // 2) Background-load the full inventory in a SINGLE server action (it
+      //    pages server-side), then replace the list. Crawling on the server
+      //    avoids many serialized client->server round trips that would
+      //    otherwise saturate the request queue and delay this (and other
+      //    pages') initial render.
       if (preview.totalCount > preview.items.length) {
         setLoadingMore(true)
-        const PAGE_SIZE = 100
-        const pagesToFetch = Math.ceil(preview.totalCount / PAGE_SIZE)
-        const all: EbayListing[] = []
-
-        for (let p = 1; p <= pagesToFetch; p++) {
-          const res = await getEbayInventory(p, PAGE_SIZE)
-          if (!res.success) break
-          all.push(...res.items)
-          setTotalCount(res.totalCount)
+        const all = await getAllEbayInventory()
+        if (all.success && all.items.length > 0) {
+          setItems(all.items)
+          setTotalCount(all.totalCount)
         }
-
-        if (all.length > 0) setItems(all)
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error')

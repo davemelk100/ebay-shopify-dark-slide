@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { getShopifyProducts, type ShopifyProduct } from '@/app/actions/shopify'
+import { getShopifyProducts, getAllShopifyProducts, type ShopifyProduct } from '@/app/actions/shopify'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -39,47 +39,28 @@ export function ShopifyInventory() {
     setProducts([])
 
     try {
-      // Render the first batch immediately so the user sees products right away,
-      // then keep crawling the rest of the catalog in the background. We
-      // accumulate later pages in a local buffer and flush to state once at the
-      // end instead of calling setProducts on every batch — for large catalogs
-      // that avoids re-rendering (and re-filtering) the entire growing list
-      // dozens of times during load.
-      let cursor: string | undefined = undefined
-      let hasNextPage = true
-      let firstPage = true
-      const allProducts: ShopifyProduct[] = []
+      // 1) Fast preview: pull just the first 10 products in one quick request so
+      //    records appear almost immediately and the skeleton clears.
+      const preview = await getShopifyProducts(10)
 
-      while (hasNextPage) {
-        // Pull only 10 on the first request so the initial records render
-        // almost immediately, then crawl the rest in larger background batches.
-        const result = await getShopifyProducts(firstPage ? 10 : 100, cursor)
-
-        if (!result.success) {
-          // Only surface an error if we have nothing to show yet.
-          if (firstPage) {
-            setError(result.error || 'Failed to fetch products')
-          }
-          break
-        }
-
-        allProducts.push(...result.products)
-
-        if (firstPage) {
-          // Show the first page and drop the loading skeleton right away.
-          setProducts(result.products)
-          setLoading(false)
-          firstPage = false
-        }
-
-        hasNextPage = result.pageInfo?.hasNextPage ?? false
-        cursor = result.pageInfo?.endCursor
+      if (!preview.success) {
+        setError(preview.error || 'Failed to fetch products')
+        return
       }
 
-      // Single update with the full catalog (covers everything beyond the first
-      // batch). No-op visually when there was only one page.
-      if (allProducts.length > 0) {
-        setProducts(allProducts)
+      setProducts(preview.products)
+      setLoading(false)
+
+      // 2) Background load the full catalog in a SINGLE server action (it pages
+      //    server-side), then replace the list. Doing the crawl on the server
+      //    avoids many serialized client->server round trips that would
+      //    otherwise saturate the request queue and delay this (and other
+      //    pages') initial render.
+      if (preview.pageInfo?.hasNextPage) {
+        const all = await getAllShopifyProducts()
+        if (all.success && all.products.length > 0) {
+          setProducts(all.products)
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
