@@ -54,7 +54,7 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
                   <span style={{ color: '#86B817' }}>R</span>
                 </span>
                 <span className="sr-only">Offer</span>{' '}
-                <span aria-hidden="true" className="!text-xl font-bold tracking-tight">AUTOMATION</span>
+                <span aria-hidden="true" className="!text-xl font-semibold tracking-tight">AUTOMATION</span>
               </h1>
             </div>
           </div>
