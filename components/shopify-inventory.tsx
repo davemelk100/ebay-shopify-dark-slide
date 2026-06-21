@@ -12,9 +12,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ExternalLink, Package, AlertCircle, Search, X, Clock, LayoutGrid, Table2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { format } from 'date-fns'
 
+// Module-level client cache so the catalog isn't refetched every time the
+// Shopify tab is revisited (the tab unmounts on switch). Persists for the
+// lifetime of the page session; a manual refresh / reload clears it naturally.
+let cachedProducts: ShopifyProduct[] | null = null
+
 export function ShopifyInventory() {
-  const [products, setProducts] = useState<ShopifyProduct[]>([])
-  const [loading, setLoading] = useState(true)
+  const [products, setProducts] = useState<ShopifyProduct[]>(cachedProducts ?? [])
+  // If we already loaded products earlier this session, show them immediately
+  // instead of flashing the loading skeleton again.
+  const [loading, setLoading] = useState(cachedProducts === null)
   const [error, setError] = useState<string | null>(null)
 
   // Filter states
@@ -60,7 +67,11 @@ export function ShopifyInventory() {
         const all = await getAllShopifyProducts()
         if (all.success && all.products.length > 0) {
           setProducts(all.products)
+          cachedProducts = all.products
         }
+      } else {
+        // Single page was the full catalog.
+        cachedProducts = preview.products
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
@@ -71,6 +82,8 @@ export function ShopifyInventory() {
   }
 
   useEffect(() => {
+    // Already loaded this session — reuse the cached catalog, no refetch.
+    if (cachedProducts !== null) return
     fetchProducts()
   }, [])
 

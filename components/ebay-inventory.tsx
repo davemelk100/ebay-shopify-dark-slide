@@ -17,10 +17,18 @@ interface EbayInventoryProps {
   onCountChange?: (count: number) => void
 }
 
+// Module-level client cache so the inventory isn't refetched every time the
+// eBay tab is revisited (the tab unmounts on switch). Persists for the lifetime
+// of the page session; a full reload clears it naturally.
+let cachedItems: EbayListing[] | null = null
+let cachedTotalCount = 0
+
 export function EbayInventory({ className, onCountChange }: EbayInventoryProps) {
-  const [items, setItems] = useState<EbayListing[]>([])
-  const [totalCount, setTotalCount] = useState(0)
-  const [loading, setLoading] = useState(true)
+  const [items, setItems] = useState<EbayListing[]>(cachedItems ?? [])
+  const [totalCount, setTotalCount] = useState(cachedTotalCount)
+  // If we already loaded earlier this session, show it immediately instead of
+  // flashing the loading skeleton again.
+  const [loading, setLoading] = useState(cachedItems === null)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
@@ -68,7 +76,13 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
         if (all.success && all.items.length > 0) {
           setItems(all.items)
           setTotalCount(all.totalCount)
+          cachedItems = all.items
+          cachedTotalCount = all.totalCount
         }
+      } else {
+        // Preview already contained the full inventory.
+        cachedItems = preview.items
+        cachedTotalCount = preview.totalCount
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error')
@@ -81,6 +95,8 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
   }
 
   useEffect(() => {
+    // Already loaded this session — reuse the cached inventory, no refetch.
+    if (cachedItems !== null) return
     fetchInventory()
   }, [])
 
