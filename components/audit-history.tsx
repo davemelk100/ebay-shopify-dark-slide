@@ -177,7 +177,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
               role="tab"
               aria-selected={view === 'all'}
               onClick={() => setView('all')}
-              className={`px-3 py-1.5 text-sm font-medium rounded-[5px] transition-colors ${
+              className={`px-3 py-1.5 text-sm font-light rounded-[5px] transition-colors ${
                 view === 'all'
                   ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground'
@@ -190,7 +190,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
               role="tab"
               aria-selected={view === 'sales'}
               onClick={() => setView('sales')}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium rounded-[5px] transition-colors ${
+              className={`inline-flex items-center gap-1 px-3 py-1.5 text-sm font-light rounded-[5px] transition-colors ${
                 view === 'sales'
                   ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground'
@@ -213,7 +213,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
               role="tab"
               aria-selected={view === 'ebay-sales'}
               onClick={() => setView('ebay-sales')}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium rounded-[5px] transition-colors ${
+              className={`inline-flex items-center gap-1 px-3 py-1.5 text-sm font-light rounded-[5px] transition-colors ${
                 view === 'ebay-sales'
                   ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground'
@@ -267,7 +267,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
             <div className="relative">
               <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                className="pl-8"
+                className="pl-8 font-light placeholder:font-light"
                 placeholder="Search..."
                 value={filters.itemId || ''}
                 onChange={(e) =>
@@ -470,7 +470,7 @@ export function AuditHistory({ initialLogs, onRefresh, onExport }: AuditHistoryP
               <div className="relative mt-1">
                 <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  className="pl-8"
+                  className="pl-8 font-light placeholder:font-light"
                   placeholder="Search sold items..."
                   value={filters.itemId || ''}
                   onChange={(e) => setFilters((prev) => ({ ...prev, itemId: e.target.value }))}

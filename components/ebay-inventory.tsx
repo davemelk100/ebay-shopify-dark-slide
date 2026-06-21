@@ -188,7 +188,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
             placeholder="Search by title, SKU, or item ID..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-9"
+            className="pl-9 h-9 font-light placeholder:font-light"
           />
         </div>
         
@@ -262,6 +262,14 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
 
         {loading ? (
           <div className="space-y-3">
+            <div className="flex flex-col items-center justify-center gap-3 py-12">
+              <img
+                src="/loading-spinner.png"
+                alt="Loading"
+                className="h-12 w-12 animate-spin [animation-duration:1s]"
+              />
+              <p className="text-sm text-muted-foreground">Fetching eBay data...</p>
+            </div>
             {[...Array(3)].map((_, i) => (
               <div key={i} className="flex items-center gap-4 p-3 border rounded-lg">
                 <Skeleton className="h-16 w-16 rounded" />
