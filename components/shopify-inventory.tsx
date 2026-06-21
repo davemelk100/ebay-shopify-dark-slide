@@ -212,7 +212,7 @@ export function ShopifyInventory() {
         </div>
 
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-full sm:w-[140px] h-9">
+          <SelectTrigger className="w-full sm:w-[160px] h-9">
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
