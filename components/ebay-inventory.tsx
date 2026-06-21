@@ -424,19 +424,12 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                     </div>
                     
                     <div className="flex flex-wrap items-center gap-2 mt-4 sm:mt-auto">
-                      {item.bestOfferEnabled ? (
+                      {item.bestOfferEnabled && (
                         <Badge variant="default" className="text-sm px-3 py-1 sm:text-xs sm:px-2.5 sm:py-0.5 sm:h-5">
                           <CheckCircle2 className="h-3 w-3 mr-1" />
                           Best Offer
                         </Badge>
-                      ) : (
-                        <Badge variant="secondary" className="text-sm px-3 py-1 sm:text-xs sm:px-2.5 sm:py-0.5 sm:h-5">
-                          No Best Offer
-                        </Badge>
                       )}
-                      <Badge variant="outline" className="text-sm px-3 py-1 sm:text-xs sm:px-2.5 sm:py-0.5 sm:h-5">
-                        {item.listingType}
-                      </Badge>
                       <a
                         href={item.viewItemUrl || `https://www.ebay.com/itm/${item.itemId}`}
                         target="_blank"

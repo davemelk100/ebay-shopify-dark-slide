@@ -192,7 +192,7 @@ export function ShopifyInventory() {
       case 'draft':
         return <Badge variant="secondary" className={size}>Draft</Badge>
       case 'archived':
-        return <Badge variant="outline" className={`${size} text-muted-foreground`}>Archived</Badge>
+        return null
       default:
         return <Badge variant="outline" className={size}>{status}</Badge>
     }
@@ -469,11 +469,6 @@ export function ShopifyInventory() {
 
                     <div className="flex flex-wrap items-center gap-2 mt-4">
                       {getStatusBadge(product.status, true)}
-                      {product.productType && (
-                        <Badge variant="outline" className="text-sm px-3 py-1 font-semibold">
-                          {product.productType}
-                        </Badge>
-                      )}
                     </div>
                   </div>
                 ))}
