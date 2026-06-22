@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { getShopifyProducts, getAllShopifyProducts, type ShopifyProduct } from '@/app/actions/shopify'
+import { waitForActiveBidsIdle } from '@/lib/load-priority'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -64,6 +65,9 @@ export function ShopifyInventory() {
       //    otherwise saturate the request queue and delay this (and other
       //    pages') initial render.
       if (preview.pageInfo?.hasNextPage) {
+        // Let the Active Bids tab finish its fetch first — the sequential
+        // server-action queue means this heavy crawl would otherwise block it.
+        await waitForActiveBidsIdle()
         const all = await getAllShopifyProducts()
         if (all.success && all.products.length > 0) {
           setProducts(all.products)

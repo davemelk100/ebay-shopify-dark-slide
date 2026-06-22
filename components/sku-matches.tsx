@@ -10,6 +10,7 @@ import {
   reloadForStaleDeployment,
   clearStaleDeploymentGuard,
 } from '@/lib/stale-deployment'
+import { beginActiveBidsCritical, endActiveBidsCritical } from '@/lib/load-priority'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader2, RefreshCw, Check, X, DollarSign, Gavel, Zap, Undo2, ExternalLink, CheckCircle2, AlertCircle, Send, History, ChevronDown } from 'lucide-react'
@@ -148,6 +149,9 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     setLoading(true)
     setError(null)
     
+    // Claim priority on the sequential server-action queue so inventory page
+    // background crawls defer until Active Bids has loaded.
+    beginActiveBidsCritical()
     try {
       const allOffersResult = await getEbayOffers()
       
@@ -176,6 +180,8 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       }
       setError(err instanceof Error ? err.message : 'Failed to fetch data')
       setLoading(false)
+    } finally {
+      endActiveBidsCritical()
     }
   }, [onMatchCountChange])
 
@@ -196,6 +202,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       if (typeof document !== 'undefined' && document.hidden) {
         return
       }
+      beginActiveBidsCritical()
       try {
         const allOffersResult = await getEbayOffers()
         // If the fetch failed (e.g. eBay rate-limited a poll), keep the last good
@@ -239,6 +246,8 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         }
       } catch {
         // Silently fail polling
+      } finally {
+        endActiveBidsCritical()
       }
     }
     
@@ -280,6 +289,10 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     missing.forEach(sku => checkedSkusRef.current.add(sku))
 
     ;(async () => {
+      // Keep Active Bids' priority while it resolves SKUs against the Shopify
+      // catalog. This also warms the shared server-side catalog cache, so when
+      // the Shopify inventory tab later runs its crawl it returns instantly.
+      beginActiveBidsCritical()
       try {
         // Resolve ALL missing SKUs from a SINGLE full-catalog fetch instead of
         // one server action per SKU. Next.js runs server actions sequentially
@@ -326,6 +339,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         })
       } finally {
         setMatching(false)
+        endActiveBidsCritical()
       }
     })()
   }, [allOffers])
