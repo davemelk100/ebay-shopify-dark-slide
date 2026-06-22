@@ -460,12 +460,53 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
   <BestOfferStatus>All</BestOfferStatus>
 </GetBestOffersRequest>`
 
-    const bestOffersResponse = await fetch(getEbayEndpoint(), {
+    // Build the inventory (active listings) request body up front so we can fire
+    // it concurrently with GetBestOffers. These two calls are independent — the
+    // inventory call is the slow one (ReturnAll on up to 200 listings) — so
+    // running them in parallel roughly halves the base wait for Active Bids.
+    const inventoryRequestBody = useOAuth
+      ? `<?xml version="1.0" encoding="utf-8"?>
+<GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <ActiveList>
+    <Include>true</Include>
+    <Pagination>
+      <EntriesPerPage>200</EntriesPerPage>
+      <PageNumber>1</PageNumber>
+    </Pagination>
+  </ActiveList>
+  <DetailLevel>ReturnAll</DetailLevel>
+</GetMyeBaySellingRequest>`
+      : `<?xml version="1.0" encoding="utf-8"?>
+<GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  <RequesterCredentials>
+    <eBayAuthToken>${ebayToken}</eBayAuthToken>
+  </RequesterCredentials>
+  <ActiveList>
+    <Include>true</Include>
+    <Pagination>
+      <EntriesPerPage>200</EntriesPerPage>
+      <PageNumber>1</PageNumber>
+    </Pagination>
+  </ActiveList>
+  <DetailLevel>ReturnAll</DetailLevel>
+</GetMyeBaySellingRequest>`
+
+    // Kick off both requests concurrently.
+    const bestOffersPromise = fetch(getEbayEndpoint(), {
       method: 'POST',
       headers: buildEbayHeaders('GetBestOffers', accessToken),
       body: bestOffersRequestBody,
     })
-    
+    const inventoryPromise = fetch(getEbayEndpoint(), {
+      method: 'POST',
+      headers: buildEbayHeaders('GetMyeBaySelling', accessToken),
+      body: inventoryRequestBody,
+    })
+    // If GetBestOffers fails below we return early without awaiting this promise.
+    // Attach a no-op catch so an in-flight rejection isn't reported as unhandled.
+    inventoryPromise.catch(() => {})
+
+    const bestOffersResponse = await bestOffersPromise
     const bestOffersText = await bestOffersResponse.text()
 
     const allOffers: EbayOffer[] = []
@@ -567,40 +608,9 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
       }
     }
     
-    // Also get auction bids from inventory
-    const inventoryRequestBody = useOAuth 
-      ? `<?xml version="1.0" encoding="utf-8"?>
-<GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
-  <ActiveList>
-    <Include>true</Include>
-    <Pagination>
-      <EntriesPerPage>200</EntriesPerPage>
-      <PageNumber>1</PageNumber>
-    </Pagination>
-  </ActiveList>
-  <DetailLevel>ReturnAll</DetailLevel>
-</GetMyeBaySellingRequest>`
-      : `<?xml version="1.0" encoding="utf-8"?>
-<GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
-  <RequesterCredentials>
-    <eBayAuthToken>${ebayToken}</eBayAuthToken>
-  </RequesterCredentials>
-  <ActiveList>
-    <Include>true</Include>
-    <Pagination>
-      <EntriesPerPage>200</EntriesPerPage>
-      <PageNumber>1</PageNumber>
-    </Pagination>
-  </ActiveList>
-  <DetailLevel>ReturnAll</DetailLevel>
-</GetMyeBaySellingRequest>`
-
-    const inventoryResponse = await fetch(getEbayEndpoint(), {
-      method: 'POST',
-      headers: buildEbayHeaders('GetMyeBaySelling', accessToken),
-      body: inventoryRequestBody,
-    })
-    
+    // Also get auction bids from inventory. This request was already started
+    // concurrently with GetBestOffers above; await its result here.
+    const inventoryResponse = await inventoryPromise
     const inventoryText = await inventoryResponse.text()
 
     // A failure on the inventory call means auction bids and item enrichment
