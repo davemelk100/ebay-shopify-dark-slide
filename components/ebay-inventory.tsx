@@ -10,6 +10,7 @@ import { ExternalLink, Eye, Package, AlertCircle, ChevronLeft, ChevronRight, Che
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { getEbayInventory, getAllEbayInventory, type EbayListing } from '@/app/actions/ebay'
+import { waitForActiveBidsIdle } from '@/lib/load-priority'
 import { format } from 'date-fns'
 
 interface EbayInventoryProps {
@@ -72,6 +73,9 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
       //    pages') initial render.
       if (preview.totalCount > preview.items.length) {
         setLoadingMore(true)
+        // Let the Active Bids tab finish its fetch first — the sequential
+        // server-action queue means this heavy crawl would otherwise block it.
+        await waitForActiveBidsIdle()
         const all = await getAllEbayInventory()
         if (all.success && all.items.length > 0) {
           setItems(all.items)

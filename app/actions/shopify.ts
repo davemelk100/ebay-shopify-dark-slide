@@ -502,6 +502,135 @@ export async function findShopifyProductBySku(sku: string): Promise<{ success: b
   }
 }
 
+// A lightweight SKU -> product info match used by the Active Bids matcher.
+export interface ShopifySkuMatch {
+  createdAt: string
+  cost: number | null
+  price: number
+  sku: string | null
+}
+
+// Resolve many SKUs at once via the productVariants search index.
+//
+// The Active Bids tab only needs to match the handful of SKUs present on the
+// current eBay offers/bids — NOT the entire catalog. Previously it crawled all
+// ~3600 products (sequential cursor pagination, ~1.3s per page), which is what
+// made Active Bids take over a minute. Shopify's variant search accepts OR'd
+// terms (`sku:A OR sku:B ...`), so we batch the requested SKUs into a few
+// queries and run those queries in parallel — typically 1-2 fast calls total.
+export async function findShopifyProductsBySkus(
+  skus: string[]
+): Promise<{ success: boolean; matches?: Record<string, ShopifySkuMatch>; error?: string }> {
+  await getUserId()
+
+  const credentials = getShopifyCredentials()
+  if (!credentials) {
+    return { success: false, error: 'Shopify credentials not configured' }
+  }
+  const { shopDomain, clientId, clientSecret } = credentials
+
+  // De-dupe + normalize the requested SKUs.
+  const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
+  const wanted = Array.from(
+    new Set(skus.map((s) => s.trim()).filter((s) => s.length > 0))
+  )
+  if (wanted.length === 0) {
+    return { success: true, matches: {} }
+  }
+
+  const accessToken = await getShopifyAccessToken(shopDomain, clientId, clientSecret)
+  if (!accessToken) {
+    return { success: false, error: 'Failed to obtain Shopify access token' }
+  }
+
+  const graphqlQuery = String.raw`
+    query findVariantsBySkus($searchQuery: String!) {
+      productVariants(first: 250, query: $searchQuery) {
+        edges {
+          node {
+            price
+            sku
+            inventoryItem {
+              unitCost {
+                amount
+              }
+            }
+            product {
+              createdAt
+            }
+          }
+        }
+      }
+    }
+  `
+
+  type VariantNode = {
+    price: string
+    sku: string | null
+    inventoryItem?: { unitCost?: { amount?: string } }
+    product: { createdAt: string }
+  }
+
+  // Quote each SKU so values containing spaces or special characters stay intact,
+  // and OR them together. Chunk to keep each query's result set under `first: 250`.
+  const CHUNK_SIZE = 40
+  const chunks: string[][] = []
+  for (let i = 0; i < wanted.length; i += CHUNK_SIZE) {
+    chunks.push(wanted.slice(i, i + CHUNK_SIZE))
+  }
+
+  try {
+    const results = await Promise.all(
+      chunks.map(async (chunk) => {
+        const searchQuery = chunk.map((s) => `sku:'${s.replace(/'/g, "\\'")}'`).join(' OR ')
+        const response = await fetch(`https://${shopDomain}/admin/api/2024-01/graphql.json`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Shopify-Access-Token': accessToken,
+          },
+          body: JSON.stringify({ query: graphqlQuery, variables: { searchQuery } }),
+        })
+        if (!response.ok) {
+          throw new Error(`Shopify API error: ${response.status}`)
+        }
+        const data = await response.json()
+        if (data.errors) {
+          throw new Error(data.errors[0]?.message || 'GraphQL error')
+        }
+        return (data.data?.productVariants?.edges || []) as { node: VariantNode }[]
+      })
+    )
+
+    // Build a normalized SKU -> match map, keeping the most recently created
+    // product per SKU (mirrors findShopifyProductBySku's tiebreak).
+    const matches: Record<string, ShopifySkuMatch> = {}
+    for (const edges of results) {
+      for (const { node } of edges) {
+        const key = norm(node.sku)
+        if (!key) continue
+        const candidate: ShopifySkuMatch = {
+          createdAt: node.product.createdAt,
+          cost: node.inventoryItem?.unitCost?.amount
+            ? parseFloat(node.inventoryItem.unitCost.amount)
+            : null,
+          price: parseFloat(node.price),
+          sku: node.sku,
+        }
+        const existing = matches[key]
+        if (!existing || candidate.createdAt > existing.createdAt) {
+          matches[key] = candidate
+        }
+      }
+    }
+
+    return { success: true, matches }
+  } catch (error) {
+    console.log('[v0] Shopify bulk SKU search failed:', error)
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+  }
+}
+
 export async function getShopifyProduct(productId: string): Promise<{ success: boolean; product?: ShopifyProduct; error?: string }> {
   await getUserId()
   
