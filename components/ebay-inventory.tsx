@@ -32,7 +32,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
-  const [entriesPerPage, setEntriesPerPage] = useState(20)
+  const [entriesPerPage, setEntriesPerPage] = useState(25)
   
   // Filter states
   const [searchQuery, setSearchQuery] = useState('')
@@ -309,7 +309,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                   <span>Show</span>
                   <Select value={String(entriesPerPage)} onValueChange={handleEntriesPerPageChange}>
-                    <SelectTrigger className="w-[70px] h-8">
+                    <SelectTrigger className="w-[78px] h-9 border-2 border-input justify-between">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="[&_[role=option]]:py-3 sm:[&_[role=option]]:py-1.5 [&_[role=option]_svg]:size-6 sm:[&_[role=option]_svg]:size-4">
