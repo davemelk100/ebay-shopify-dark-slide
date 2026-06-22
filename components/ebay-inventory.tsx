@@ -32,7 +32,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
-  const [entriesPerPage, setEntriesPerPage] = useState(20)
+  const [entriesPerPage, setEntriesPerPage] = useState(25)
   
   // Filter states
   const [searchQuery, setSearchQuery] = useState('')
@@ -204,12 +204,12 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
             placeholder="Search by title, SKU, or item ID..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-9 font-light placeholder:font-light"
+            className="pl-9 h-9 text-sm font-light placeholder:text-sm placeholder:font-light"
           />
         </div>
         
         <Select value={listingTypeFilter} onValueChange={setListingTypeFilter}>
-          <SelectTrigger className="w-full sm:w-[140px] h-9">
+          <SelectTrigger className="w-full sm:w-[140px] h-9 justify-start sm:justify-between [&_[data-slot=select-value]]:flex-none sm:[&_[data-slot=select-value]]:flex-1">
             <SelectValue placeholder="Listing Type" />
           </SelectTrigger>
           <SelectContent>
@@ -220,7 +220,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
         </Select>
         
         <Select value={bestOfferFilter} onValueChange={setBestOfferFilter}>
-          <SelectTrigger className="w-full sm:w-[140px] h-9">
+          <SelectTrigger className="w-full sm:w-[140px] h-9 justify-start sm:justify-between [&_[data-slot=select-value]]:flex-none sm:[&_[data-slot=select-value]]:flex-1">
             <SelectValue placeholder="Best Offer" />
           </SelectTrigger>
           <SelectContent>
@@ -309,7 +309,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                   <span>Show</span>
                   <Select value={String(entriesPerPage)} onValueChange={handleEntriesPerPageChange}>
-                    <SelectTrigger className="w-[70px] h-8">
+                    <SelectTrigger className="w-[78px] h-9 border-2 border-input justify-between">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="[&_[role=option]]:py-3 sm:[&_[role=option]]:py-1.5 [&_[role=option]_svg]:size-6 sm:[&_[role=option]_svg]:size-4">

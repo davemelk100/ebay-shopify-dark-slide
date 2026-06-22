@@ -32,7 +32,7 @@ export function ShopifyInventory() {
 
   // Pagination states
   const [page, setPage] = useState(1)
-  const [entriesPerPage, setEntriesPerPage] = useState(20)
+  const [entriesPerPage, setEntriesPerPage] = useState(25)
 
   // Guard against React Strict Mode running the fetch effect twice (which would
   // append every page of products to state twice and show duplicates).
@@ -207,32 +207,9 @@ export function ShopifyInventory() {
             placeholder="Search by title, SKU, or vendor..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-9 font-light placeholder:font-light"
+            className="pl-9 h-9 text-sm font-light placeholder:text-sm placeholder:font-light"
           />
         </div>
-
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-full sm:w-[160px] h-9">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Statuses</SelectItem>
-            <SelectItem value="active">Active</SelectItem>
-            <SelectItem value="draft">Draft</SelectItem>
-            <SelectItem value="archived">Archived</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Select value={stockFilter} onValueChange={setStockFilter}>
-          <SelectTrigger className="w-full sm:w-[140px] h-9">
-            <SelectValue placeholder="Stock" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Stock</SelectItem>
-            <SelectItem value="instock">In Stock</SelectItem>
-            <SelectItem value="outofstock">Out of Stock</SelectItem>
-          </SelectContent>
-        </Select>
 
         {hasActiveFilters && (
           <Button variant="ghost" size="sm" onClick={clearFilters} className="h-9">
@@ -313,7 +290,7 @@ export function ShopifyInventory() {
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                   <span>Show</span>
                   <Select value={String(entriesPerPage)} onValueChange={handleEntriesPerPageChange}>
-                    <SelectTrigger className="w-[70px] h-8">
+                    <SelectTrigger className="w-[78px] h-9 border-2 border-input justify-between">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="[&_[role=option]]:py-3 sm:[&_[role=option]]:py-1.5 [&_[role=option]_svg]:size-6 sm:[&_[role=option]_svg]:size-4">

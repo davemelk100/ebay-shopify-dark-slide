@@ -23,7 +23,7 @@ const TABS = [
   { value: 'matches', label: 'Active Bids', icon: Handshake, iconClassName: 'fill-[#0EA5E9]/40 text-[#0369A1]' },
   { value: 'ebay', label: 'eBay', icon: Tag, iconClassName: 'fill-[#F5AF02]/40 text-[#E53238]' },
   { value: 'shopify', label: 'Shopify', icon: ShoppingBag, iconClassName: 'fill-[#95BF47]/40 text-[#5E8E3E]' },
-  { value: 'rules', label: 'Rules', icon: SlidersHorizontal, iconClassName: 'fill-[#A855F7]/40 text-[#7E22CE]' },
+  { value: 'rules', label: 'Rules', icon: SlidersHorizontal, iconClassName: 'fill-[#A855F7]/40 text-[#7E22CE] [&_circle]:fill-[#A855F7]/70' },
   { value: 'fees', label: 'Fee Profiles', icon: Receipt, iconClassName: 'fill-[#F97316]/40 text-[#C2410C]' },
   { value: 'history', label: 'Audit History', icon: History, iconClassName: 'fill-[#14B8A6]/40 text-[#0F766E]' },
   { value: 'access', label: 'Access', icon: Users, iconClassName: 'fill-[#EC4899]/40 text-[#BE185D]' },
@@ -37,7 +37,7 @@ export function DashboardTabs({ children }: { children: React.ReactNode }) {
       {/* Mobile: dropdown menu */}
       <div className="md:hidden px-4">
         <Select value={value} onValueChange={setValue}>
-          <SelectTrigger className="w-full !h-[60px] pl-[5px] text-2xl [&>svg:last-child]:size-5 [&_[data-slot=select-value]]:flex [&_[data-slot=select-value]]:items-center" aria-label="Select section">
+          <SelectTrigger className="w-full !h-[60px] pl-[5px] text-2xl font-semibold uppercase justify-start [&>svg:last-child]:size-5 [&_[data-slot=select-value]]:flex [&_[data-slot=select-value]]:items-center [&_[data-slot=select-value]]:flex-none" aria-label="Select section">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
