@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getEbayOffers, respondToOffer, type EbayOffer } from '@/app/actions/ebay'
-import { getAllShopifyProducts } from '@/app/actions/shopify'
+import { findShopifyProductsBySkus } from '@/app/actions/shopify'
 import { sendBidNotificationIfMatched } from '@/app/actions/email'
 import { simulateOffer, getAuditLogsForItems, type AuditLog } from '@/app/actions/rules'
 import {
@@ -294,45 +294,26 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       // the Shopify inventory tab later runs its crawl it returns instantly.
       beginActiveBidsCritical()
       try {
-        // Resolve ALL missing SKUs from a SINGLE full-catalog fetch instead of
-        // one server action per SKU. Next.js runs server actions sequentially
-        // per session, so the old per-SKU loop fired dozens of serialized
-        // ~1.5s Shopify calls — saturating the queue and blocking the eBay /
-        // Shopify inventory pages from loading for over a minute. One catalog
-        // fetch + in-memory matching keeps the queue free.
-        const catalog = await getAllShopifyProducts()
+        // Resolve ONLY the SKUs on the current bids via Shopify's variant search
+        // index, batched into a couple of parallel queries. The old approach
+        // crawled the entire ~3600-product catalog (sequential, ~1.3s per page),
+        // which made Active Bids take over a minute even though getEbayOffers
+        // itself is ~1.3s. We only ever need a handful of bid SKUs, so a targeted
+        // bulk lookup keeps the server-action queue free and loads near-instantly.
+        const result = await findShopifyProductsBySkus(missing)
 
-        if (!catalog.success) {
-          // Couldn't load the catalog — allow a retry on the next poll.
+        if (!result.success || !result.matches) {
+          // Couldn't resolve the SKUs — allow a retry on the next poll.
           missing.forEach(sku => checkedSkusRef.current.delete(sku))
           return
         }
 
-        // Build a normalized variant-SKU -> match map once.
+        const matches = result.matches
         const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
-        const bySku = new Map<string, ShopifyMatch>()
-        for (const product of catalog.products) {
-          for (const variant of product.variants) {
-            const key = norm(variant.sku)
-            if (!key) continue
-            // Keep the most recently created product for a given SKU (matches
-            // the previous "most recently created active product" behavior).
-            const existing = bySku.get(key)
-            if (!existing || product.createdAt > existing.createdAt) {
-              bySku.set(key, {
-                createdAt: product.createdAt,
-                cost: variant.cost ?? null,
-                price: variant.price,
-                sku: variant.sku ?? null,
-              })
-            }
-          }
-        }
-
         setShopifyMatches(prev => {
           const next = new Map(prev)
           for (const sku of missing) {
-            const match = bySku.get(norm(sku))
+            const match = matches[norm(sku)]
             if (match) next.set(sku, match)
           }
           return next
