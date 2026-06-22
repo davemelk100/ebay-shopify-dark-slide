@@ -209,7 +209,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
         </div>
         
         <Select value={listingTypeFilter} onValueChange={setListingTypeFilter}>
-          <SelectTrigger className="w-full sm:w-[140px] h-9">
+          <SelectTrigger className="w-full sm:w-[140px] h-9 justify-start sm:justify-between [&_[data-slot=select-value]]:flex-none sm:[&_[data-slot=select-value]]:flex-1">
             <SelectValue placeholder="Listing Type" />
           </SelectTrigger>
           <SelectContent>
@@ -220,7 +220,7 @@ export function EbayInventory({ className, onCountChange }: EbayInventoryProps) 
         </Select>
         
         <Select value={bestOfferFilter} onValueChange={setBestOfferFilter}>
-          <SelectTrigger className="w-full sm:w-[140px] h-9">
+          <SelectTrigger className="w-full sm:w-[140px] h-9 justify-start sm:justify-between [&_[data-slot=select-value]]:flex-none sm:[&_[data-slot=select-value]]:flex-1">
             <SelectValue placeholder="Best Offer" />
           </SelectTrigger>
           <SelectContent>
