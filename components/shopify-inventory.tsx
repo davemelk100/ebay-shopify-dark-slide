@@ -207,7 +207,7 @@ export function ShopifyInventory() {
             placeholder="Search by title, SKU, or vendor..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-9 font-light placeholder:font-light"
+            className="pl-9 h-9 text-sm font-light placeholder:text-sm placeholder:font-light"
           />
         </div>
 
