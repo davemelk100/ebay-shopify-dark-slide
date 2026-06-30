@@ -286,6 +286,25 @@ export async function getAllEbayInventory(): Promise<EbayInventoryResponse> {
   }
 }
 
+// A single entry in eBay's own Best Offer negotiation thread for a listing.
+// Unlike the app's audit log (which only records actions THIS app took), this
+// comes straight from eBay's GetBestOffers response and includes the full
+// back-and-forth: the buyer's original offer, seller/buyer counteroffers, and
+// terminal states (accepted/declined/expired/retracted) — regardless of whether
+// the app was involved.
+export interface EbayOfferHistoryEntry {
+  offerId: string
+  price: number
+  quantity: number
+  status: string // Pending, Accepted, Declined, Expired, Countered, Retracted, ...
+  codeType: string // BestOffer, SellerCounterOffer, BuyerCounterOffer
+  buyerUserId: string
+  creationTime: string
+  expirationTime: string
+  buyerMessage?: string
+  sellerMessage?: string
+}
+
 export interface EbayOffer {
   offerId: string
   itemId: string
@@ -304,6 +323,8 @@ export interface EbayOffer {
   bidCount?: number
   listingPrice?: number // The item's eBay listing/current price (asking price)
   message?: string
+  // Full eBay-side negotiation thread for this listing (best offers only).
+  offerHistory?: EbayOfferHistoryEntry[]
 }
 
 export interface EbayOffersResponse {
@@ -510,6 +531,10 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
     const bestOffersText = await bestOffersResponse.text()
 
     const allOffers: EbayOffer[] = []
+    // The complete eBay Best Offer thread per listing (every offer/counter/terminal
+    // state), used to populate each card's "Offer history" timeline. We collect
+    // ALL offers here — not just the live Pending ones pushed into allOffers.
+    const historyByItem = new Map<string, EbayOfferHistoryEntry[]>()
 
     // Helper to surface eBay's own error message from a response body.
     const extractEbayError = (xml: string): string | null => {
@@ -597,7 +622,28 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
               offerType: 'best_offer',
               message: getVal('BuyerMessage') || undefined,
             }
-            
+
+            // Record EVERY parsed offer into the per-item negotiation thread,
+            // regardless of status, so the "Offer history" timeline reflects the
+            // real eBay back-and-forth even when the app never acted on it.
+            if (offer.offerId && itemId) {
+              const entry: EbayOfferHistoryEntry = {
+                offerId: offer.offerId,
+                price: offer.offerPrice,
+                quantity: offer.quantity,
+                status: offer.offerStatus,
+                codeType: offer.bestOfferCodeType,
+                buyerUserId: offer.buyerUserId,
+                creationTime: offer.createdTime,
+                expirationTime: offer.expirationTime,
+                buyerMessage: offer.message,
+                sellerMessage: getVal('SellerMessage') || undefined,
+              }
+              const arr = historyByItem.get(itemId)
+              if (arr) arr.push(entry)
+              else historyByItem.set(itemId, [entry])
+            }
+
             // eBay returns a buyer's actionable Best Offer with status "Pending"
             // (awaiting the seller's response). Accepted/Declined/Expired/Countered/
             // Retracted offers are negotiation history, not live/actionable offers.
@@ -653,6 +699,17 @@ export async function getEbayOffers(): Promise<EbayOffersResponse> {
       }
       allOffers.length = 0
       allOffers.push(...latestByItem.values())
+    }
+
+    // Attach each listing's full Best Offer negotiation thread (newest first) to
+    // its surviving card so the UI can render real offer history.
+    for (const offer of allOffers) {
+      const hist = historyByItem.get(offer.itemId)
+      if (hist && hist.length > 0) {
+        offer.offerHistory = [...hist].sort(
+          (a, b) => (Date.parse(b.creationTime || '') || 0) - (Date.parse(a.creationTime || '') || 0)
+        )
+      }
     }
 
     // Build a map of itemId -> { picture, sku, title } from the active inventory listings,
