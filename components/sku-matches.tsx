@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { getEbayOffers, respondToOffer, type EbayOffer } from '@/app/actions/ebay'
+import { getEbayOffers, respondToOffer, type EbayOffer, type EbayOfferHistoryEntry } from '@/app/actions/ebay'
 import { findShopifyProductsBySkus } from '@/app/actions/shopify'
 import { sendBidNotificationIfMatched } from '@/app/actions/email'
 import { simulateOffer, getAuditLogsForItems, type AuditLog } from '@/app/actions/rules'
@@ -95,6 +95,25 @@ interface ShopifyMatch {
   cost: number | null
   price: number
   sku: string | null
+}
+
+type TimelineDot = 'green' | 'red' | 'blue' | 'gray'
+
+// A normalized offer-history timeline row that can originate from either eBay's
+// negotiation thread or the app's own audit log.
+interface TimelineItem {
+  id: string
+  createdAt: string | null
+  label: string
+  dot: TimelineDot
+  buyerOffer: number | null
+  quantity: number | null
+  counter: number | null
+  ruleName: string | null
+  estimatedNet: number | null
+  buyerMessage: string | null
+  sellerMessage: string | null
+  errorText: string | null
 }
 
 export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
@@ -554,6 +573,10 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
     if (historyByOffer.has(offer.offerId)) return
 
     setHistoryLoadingId(offer.offerId)
+    // The eBay negotiation thread is already on the offer object, so the timeline
+    // can render even if the audit-log lookup (which only adds app-side context)
+    // fails. Only surface an error when there's no eBay thread to fall back on.
+    const hasEbayThread = (offer.offerHistory?.length ?? 0) > 0
     try {
       const res = await getAuditLogsForItems([offer.itemId])
       if (res.success && res.logs) {
@@ -562,11 +585,18 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
         const forThread = res.logs.filter(l => l.bestOfferId === offer.offerId)
         const logs = forThread.length > 0 ? forThread : res.logs
         setHistoryByOffer(prev => new Map(prev).set(offer.offerId, logs))
+      } else if (hasEbayThread) {
+        // Audit lookup failed but we still have eBay's thread — show it.
+        setHistoryByOffer(prev => new Map(prev).set(offer.offerId, []))
       } else {
         setHistoryErrorId(offer.offerId)
       }
     } catch {
-      setHistoryErrorId(offer.offerId)
+      if (hasEbayThread) {
+        setHistoryByOffer(prev => new Map(prev).set(offer.offerId, []))
+      } else {
+        setHistoryErrorId(offer.offerId)
+      }
     } finally {
       setHistoryLoadingId(null)
     }
@@ -588,6 +618,119 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
       default:
         return `${entry.decision.charAt(0).toUpperCase() + entry.decision.slice(1)}${dryRun}`
     }
+  }
+
+  // Normalize a date-ish value (Date | string) to an ISO string, or null.
+  const toIso = (v: unknown): string | null => {
+    if (!v) return null
+    const d = new Date(v as string)
+    return isNaN(d.getTime()) ? null : d.toISOString()
+  }
+
+  // Describe an eBay-side thread entry from the seller's perspective.
+  const describeEbayEntry = (
+    entry: EbayOfferHistoryEntry
+  ): { label: string; dot: TimelineDot } => {
+    const isSellerCounter = entry.codeType === 'SellerCounterOffer'
+    const isBuyerCounter = entry.codeType === 'BuyerCounterOffer'
+    switch (entry.status) {
+      case 'Accepted':
+        return { label: 'Offer accepted', dot: 'green' }
+      case 'Declined':
+        return { label: 'Offer declined', dot: 'red' }
+      case 'Expired':
+        return { label: 'Offer expired', dot: 'gray' }
+      case 'Retracted':
+        return { label: 'Buyer retracted the offer', dot: 'gray' }
+      case 'Countered':
+        return {
+          label: isSellerCounter
+            ? 'You sent a counteroffer'
+            : isBuyerCounter
+            ? 'Buyer sent a counteroffer'
+            : 'Offer countered',
+          dot: 'blue',
+        }
+      case 'Pending':
+        if (isSellerCounter) return { label: 'You sent a counteroffer (awaiting buyer)', dot: 'blue' }
+        if (isBuyerCounter) return { label: 'Buyer sent a counteroffer', dot: 'blue' }
+        return { label: 'Buyer made an offer', dot: 'gray' }
+      default:
+        return { label: entry.status || 'Offer activity', dot: 'gray' }
+    }
+  }
+
+  // Build a single chronological timeline (newest first) for a card by merging
+  // eBay's authoritative negotiation thread with the app's own audit entries.
+  // Executed accept/decline/counter actions already appear in eBay's thread, so
+  // we only add app entries that carry extra context (rule evaluations, dry runs,
+  // and failures) to avoid duplicate rows.
+  const buildTimeline = (offer: EbayOffer, auditLogs: AuditLog[]): TimelineItem[] => {
+    const items: TimelineItem[] = []
+    const hasEbayThread = (offer.offerHistory?.length ?? 0) > 0
+
+    for (const e of offer.offerHistory ?? []) {
+      const { label, dot } = describeEbayEntry(e)
+      items.push({
+        id: `ebay-${e.offerId}-${e.status}`,
+        createdAt: toIso(e.creationTime),
+        label,
+        dot,
+        buyerOffer: Number.isFinite(e.price) ? e.price : null,
+        quantity: e.quantity ?? null,
+        counter: null,
+        ruleName: null,
+        estimatedNet: null,
+        buyerMessage: e.buyerMessage ?? null,
+        sellerMessage: e.sellerMessage ?? null,
+        errorText: null,
+      })
+    }
+
+    for (const log of auditLogs) {
+      const isExecutedAction =
+        !log.isDryRun &&
+        !log.apiError &&
+        (log.decision === 'accept' || log.decision === 'decline' || log.decision === 'counter')
+      if (isExecutedAction && hasEbayThread) continue
+
+      const dot: TimelineDot = log.apiError
+        ? 'red'
+        : log.decision === 'accept'
+        ? 'green'
+        : log.decision === 'decline'
+        ? 'red'
+        : log.decision === 'counter'
+        ? 'blue'
+        : 'gray'
+
+      items.push({
+        id: `app-${log.id}`,
+        createdAt: toIso(log.createdAt),
+        label: describeHistoryEntry(log),
+        dot,
+        buyerOffer: log.offerGross != null ? Number(log.offerGross) : null,
+        quantity: log.quantity ?? null,
+        counter:
+          log.counterPrice != null
+            ? Number(log.counterPrice)
+            : log.counterGross != null
+            ? Number(log.counterGross)
+            : null,
+        ruleName: log.ruleName ?? null,
+        estimatedNet: log.estimatedNet != null ? Number(log.estimatedNet) : null,
+        buyerMessage: log.buyerMessage ?? null,
+        sellerMessage: log.sellerMessage ?? null,
+        errorText: log.apiError ?? null,
+      })
+    }
+
+    items.sort((a, b) => {
+      const ta = a.createdAt ? Date.parse(a.createdAt) : 0
+      const tb = b.createdAt ? Date.parse(b.createdAt) : 0
+      return tb - ta
+    })
+    return items
   }
 
   // Only show a pending item when its eBay SKU has a matching Shopify SKU.
@@ -1134,7 +1277,9 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                         />
                       </button>
 
-                      {openHistoryId === offer.offerId && (
+                      {openHistoryId === offer.offerId && (() => {
+                        const timeline = buildTimeline(offer, historyByOffer.get(offer.offerId) ?? [])
+                        return (
                         <div className="mt-2">
                           {historyLoadingId === offer.offerId ? (
                             <div className="flex items-center gap-2 text-xs text-muted-foreground py-2">
@@ -1143,31 +1288,21 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                             </div>
                           ) : historyErrorId === offer.offerId ? (
                             <p className="text-sm text-red-600 py-2">Couldn&apos;t load offer history.</p>
-                          ) : (historyByOffer.get(offer.offerId)?.length ?? 0) === 0 ? (
+                          ) : timeline.length === 0 ? (
                             <p className="text-sm text-muted-foreground py-2">
                               No recorded activity yet. Actions you take on this offer will appear here.
                             </p>
                           ) : (
                             <ol className="relative border-l border-muted-foreground/20 pl-4 space-y-3">
-                              {historyByOffer.get(offer.offerId)!.map((entry) => {
-                                const counter =
-                                  entry.counterPrice != null
-                                    ? Number(entry.counterPrice)
-                                    : entry.counterGross != null
-                                    ? Number(entry.counterGross)
-                                    : null
-                                const failed = !!entry.apiError
-                                return (
+                              {timeline.map((entry) => (
                                   <li key={entry.id} className="relative">
                                     <span
                                       className={`absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-background ${
-                                        failed
-                                          ? 'bg-red-500'
-                                          : entry.decision === 'accept'
+                                        entry.dot === 'green'
                                           ? 'bg-green-500'
-                                          : entry.decision === 'decline'
+                                          : entry.dot === 'red'
                                           ? 'bg-red-500'
-                                          : entry.decision === 'counter'
+                                          : entry.dot === 'blue'
                                           ? 'bg-blue-500'
                                           : 'bg-muted-foreground/40'
                                       }`}
@@ -1175,7 +1310,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                                     />
                                     <div className="flex items-start justify-between gap-2">
                                       <p className="text-sm font-medium text-foreground">
-                                        {describeHistoryEntry(entry)}
+                                        {entry.label}
                                       </p>
                                       {entry.createdAt && (
                                         <p className="text-[11px] text-muted-foreground whitespace-nowrap">
@@ -1184,18 +1319,20 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                                       )}
                                     </div>
                                     <div className="mt-1 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
-                                      <span>
-                                        Buyer offer:{' '}
-                                        <span className="font-medium text-foreground">
-                                          ${Number(entry.offerGross).toFixed(2)}
-                                        </span>{' '}
-                                        ({entry.quantity} × ${Number(entry.offerGross).toFixed(2)})
-                                      </span>
-                                      {counter != null && (
+                                      {entry.buyerOffer != null && (
+                                        <span>
+                                          Buyer offer:{' '}
+                                          <span className="font-medium text-foreground">
+                                            ${entry.buyerOffer.toFixed(2)}
+                                          </span>
+                                          {entry.quantity != null && ` (${entry.quantity} × $${entry.buyerOffer.toFixed(2)})`}
+                                        </span>
+                                      )}
+                                      {entry.counter != null && (
                                         <span>
                                           Counter price:{' '}
                                           <span className="font-medium text-foreground">
-                                            ${counter.toFixed(2)}
+                                            ${entry.counter.toFixed(2)}
                                           </span>
                                         </span>
                                       )}
@@ -1208,7 +1345,7 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                                         <span>
                                           Est. net:{' '}
                                           <span className="font-medium text-foreground">
-                                            ${Number(entry.estimatedNet).toFixed(2)}
+                                            ${entry.estimatedNet.toFixed(2)}
                                           </span>
                                         </span>
                                       )}
@@ -1223,16 +1360,16 @@ export function SkuMatches({ onMatchCountChange }: SkuMatchesProps) {
                                         <span className="font-medium text-foreground">You:</span> &ldquo;{entry.sellerMessage}&rdquo;
                                       </p>
                                     )}
-                                    {failed && (
-                                      <p className="mt-0.5 text-[11px] text-red-600">Failed: {entry.apiError}</p>
+                                    {entry.errorText && (
+                                      <p className="mt-0.5 text-[11px] text-red-600">Failed: {entry.errorText}</p>
                                     )}
                                   </li>
-                                )
-                              })}
+                              ))}
                             </ol>
                           )}
                         </div>
-                      )}
+                        )
+                      })()}
                     </div>
                   </div>
                 )
